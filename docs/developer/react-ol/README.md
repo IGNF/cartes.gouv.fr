@@ -83,8 +83,10 @@ function ExampleMap({ extent }: { extent: Extent }) {
 - `<MapLoadingIndicator />`, placé sous `<OlMap>`, affiche un indicateur sur la carte pendant le chargement.
 - `@/modules/map/styles` importe le CSS d’OpenLayers, celui des contrôles Géoplateforme et nos ajustements. Un fichier qui crée un contrôle Géoplateforme l’importe.
 
-## Défaut connu en développement
+## Correctif local de `geopf-extensions-openlayers`
 
-Après le double montage de StrictMode, le gestionnaire de couches peut lister ses entrées dans le mauvais ordre. La carte, elle, dessine les couches dans le bon ordre.
+`patches/geopf-extensions-openlayers@1.0.0-beta.16.patch` corrige `LayerSwitcher.removeLayer`, qui cherchait l’entrée du panneau dans le document et ne la trouvait pas quand la carte n’a pas de cible. Sans ce correctif, le gestionnaire de couches liste ses entrées dans le mauvais ordre après le double montage de StrictMode, donc en développement seulement.
 
-La cause est dans `geopf-extensions-openlayers` 1.0.0-beta.16 : `LayerSwitcher.removeLayer` cherche l’entrée du panneau dans le document, et ne la trouve pas quand la carte n’a pas de cible. La production n’est pas touchée : chaque montage y utilise des instances neuves.
+Le correctif est posé par `npm patch` (npm 12) et déclaré dans `patchedDependencies` de `package.json`. npm 11 installe les dépendances sans l’appliquer et sans erreur.
+
+À retirer avec `npm patch rm geopf-extensions-openlayers` quand une version de la bibliothèque contient le correctif.
