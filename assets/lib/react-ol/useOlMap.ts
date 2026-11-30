@@ -3,7 +3,6 @@ import { createContext, useContext } from "react";
 
 export const OlMapContext = createContext<Map | null>(null);
 
-/** Rend la carte du `<OlMap>` englobant. */
 export function useOlMap(): Map {
     const map = useContext(OlMapContext);
     if (map === null) {
