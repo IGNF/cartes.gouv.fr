@@ -18,13 +18,6 @@ use Symfony\Component\Finder\SplFileInfo;
 )]
 class VarDataCleanupCommand extends Command
 {
-    /**
-     * Le nom du dossier contenant les articles dans /var/data, pour éviter de supprimer les articles moissonnés.
-     *
-     * /var/data/articles
-     */
-    public const ARTICLES_DIR_NAME = 'articles';
-
     private readonly string $directory;
     private readonly Filesystem $fs;
 
@@ -64,7 +57,6 @@ class VarDataCleanupCommand extends Command
         $finder
             ->date('before 1 day ago')
             ->in($this->directory)
-            ->exclude(self::ARTICLES_DIR_NAME)
             ->files()
         ;
 
@@ -82,7 +74,6 @@ class VarDataCleanupCommand extends Command
 
         $finder
             ->in($this->directory)
-            ->exclude(self::ARTICLES_DIR_NAME)
             ->directories()
             ->filter(function (SplFileInfo $directory) {
                 $tmpFinder = new Finder();

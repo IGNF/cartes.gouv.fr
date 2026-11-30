@@ -53,7 +53,7 @@ Project vocabulary (membership, snapshot, grant-path...): `docs/developer/glossa
 - Never pass a state setter/toggle directly as a DOM event handler (it would receive the event object): write `onClick={() => toggle()}`. Buttons inside forms that don't submit need `type="button"`.
 - React Query cache: don't build query keys from possibly-undefined ids; don't seed `setQueryData` with placeholder data when the cache is empty; in mutation `onSuccess`, use `variables` when the API returns no body.
 - Import order: third-party, then project (`@/` aliases and relative), then static data/images, then CSS/SCSS.
-- npm dependencies go to `devDependencies` (the front is fully bundled by Vite at build time); `dependencies` is reserved for packages loaded at runtime by the Node cron jobs.
+- npm dependencies go to `devDependencies` (the front is fully bundled by Vite at build time).
 
 ## Backend (Symfony 7.4, PHP 8.2+)
 
