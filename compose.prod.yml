@@ -2,7 +2,7 @@ networks:
     web_dev:
         external: true
 
-# Seul var/data est persistant (uploads, articles…)
+# Seul var/data est persistant (uploads…)
 volumes:
     app_var_data:
 
