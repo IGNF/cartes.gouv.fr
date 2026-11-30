@@ -89,6 +89,8 @@ function ExampleMap({ extent }: { extent: Extent }) {
 
 Le correctif est posé par `npm patch` (npm 12) et déclaré dans `patchedDependencies` de `package.json`. npm 11 installe les dépendances sans l’appliquer et sans erreur.
 
+Pour ajouter, retirer ou mettre à jour une dépendance, utiliser npm 12 (celui du conteneur de développement). Un `npm install` lancé avec npm 11 retire le bloc `patched` de `package-lock.json`, sans message.
+
 Le correctif est lié à la version exacte `1.0.0-beta.16`. À chaque montée de version de `geopf-extensions-openlayers` :
 
 - si la nouvelle version contient le correctif : `npm patch rm geopf-extensions-openlayers` ;
