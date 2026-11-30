@@ -89,4 +89,9 @@ function ExampleMap({ extent }: { extent: Extent }) {
 
 Le correctif est posé par `npm patch` (npm 12) et déclaré dans `patchedDependencies` de `package.json`. npm 11 installe les dépendances sans l’appliquer et sans erreur.
 
-À retirer avec `npm patch rm geopf-extensions-openlayers` quand une version de la bibliothèque contient le correctif.
+Le correctif est lié à la version exacte `1.0.0-beta.16`. À chaque montée de version de `geopf-extensions-openlayers` :
+
+- si la nouvelle version contient le correctif : `npm patch rm geopf-extensions-openlayers` ;
+- sinon : `npm patch update geopf-extensions-openlayers --to <version>`, puis vérifier que le correctif s’applique encore.
+
+Sans cela, `npm install` et `npm ci` échouent avec npm 12 : un correctif déclaré qui ne correspond à aucun paquet installé est une erreur.
