@@ -1,0 +1,31 @@
+/* Centrage de la barre de recherche avec marge horizontales auto et largeur fixe */
+div[id^="GPsearchEngine-"] {
+    position: relative;
+    width: 480px;
+    margin: 0 auto;
+    z-index: -1; /* pour que le composant de recherche ne cache pas autre chose comme les tooltips d'autres controls */
+}
+
+/* pas de scrollbar sur les panneaux de recherche avancée */
+form[id^="GPadvancedSearchForm"],
+form[id^="GPcoordinateSearchForm"] {
+    max-height: unset;
+}
+
+/* MODE MOBILE : les boutons sont en dessous de la barre de recherche qui prend toute la largeur */
+@media (max-width: 576px) {
+    div[id^="GPsearchEngine-"] {
+        top: unset;
+        left: unset;
+        width: 100%;
+    }
+
+    [id^="GPautocompleteResults-"] {
+        height: 70vh;
+    }
+}
+
+/* titres des infobulles à 1,25rem, comme Explorer les cartes */
+.GPgetFeatureInfoAccordionContent :is(h1, h2, h3, h4, h5) {
+    font-size: 1.25rem;
+}

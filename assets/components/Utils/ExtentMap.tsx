@@ -2,40 +2,76 @@ import Alert from "@codegouvfr/react-dsfr/Alert";
 import LayerSwitcher from "geopf-extensions-openlayers/src/packages/Controls/LayerSwitcher/LayerSwitcher";
 import SearchEngine from "geopf-extensions-openlayers/src/packages/Controls/SearchEngine/SearchEngine";
 import GeoportalZoom from "geopf-extensions-openlayers/src/packages/Controls/Zoom/GeoportalZoom";
-import { Feature, View } from "ol";
-import Map from "ol/Map";
+import { Feature } from "ol";
 import { ScaleLine } from "ol/control";
+import type { Extent } from "ol/extent";
 import GeoJSON from "ol/format/GeoJSON";
 import { fromExtent } from "ol/geom/Polygon";
-import { defaults as defaultInteractions } from "ol/interaction";
-import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import { fromLonLat, transformExtent } from "ol/proj";
 import VectorSource from "ol/source/Vector";
-import WMTS, { optionsFromCapabilities } from "ol/source/WMTS";
-import { FC, useEffect, useMemo, useRef } from "react";
+import { FC, useEffect, useMemo } from "react";
+import { tss } from "tss-react";
 
-import type { BoundingBox, JsonNode } from "../../@types/entrepot";
-import olDefaults from "../../data/ol-defaults.json";
-import useCapabilities from "../../hooks/useCapabilities";
+import type { BoundingBox, JsonNode } from "@/@types/entrepot";
+import { useTranslation } from "@/i18n";
+import { OlControl, OlLayer, OlMap, useConst, useOlMap } from "@/lib/react-ol";
+import usePlanIgnWmtsLayer from "@/modules/map/usePlanIgnWmtsLayer";
 
-import "ol/ol.css";
+import olDefaults from "@/data/ol-defaults.json";
 
-import "geopf-extensions-openlayers/css/Dsfr.css";
-
-import "../../sass/components/geopf-ext-ol-custom.scss";
-import "../../sass/components/map-view.scss";
+import "@/modules/map/styles";
 
 type ExtentMapProps = {
     extents?: JsonNode | JsonNode[];
     bbox?: BoundingBox;
 };
 
-const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
-    const mapRef = useRef<Map | undefined>(undefined);
-    const mapTargetRef = useRef<HTMLDivElement>(null);
+const view = {
+    projection: olDefaults.projection,
+    center: fromLonLat(olDefaults.center),
+    zoom: olDefaults.zoom,
+};
 
-    const { data: capabilities } = useCapabilities();
+const FitExtent: FC<{ extent: Extent }> = ({ extent }) => {
+    const map = useOlMap();
+
+    useEffect(() => {
+        // sans borne, une emprise sans surface (un point) cadre au zoom maximal de la vue
+        map.getView().fit(extent, { maxZoom: olDefaults.zoom_levels.BOTTOM });
+    }, [map, extent]);
+
+    return null;
+};
+
+const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
+    const { classes } = useStyles();
+    const { t } = useTranslation("ExtentMap");
+    const extentLayerTitle = t("extent_layer_title");
+
+    const bgLayer = usePlanIgnWmtsLayer();
+    const layerSwitcher = useConst(
+        () =>
+            new LayerSwitcher({
+                options: {
+                    position: "top-right",
+                    collapsed: true,
+                    panel: true,
+                    counter: true,
+                },
+            })
+    );
+    const searchEngine = useConst(
+        () =>
+            new SearchEngine({
+                collapsed: false,
+                displayButtonAdvancedSearch: false,
+                apiKey: "essentiels",
+                zoomTo: "auto",
+            })
+    );
+    const scaleLine = useConst(() => new ScaleLine());
+    const zoom = useConst(() => new GeoportalZoom({ position: "top-left" }));
 
     const extentLayer = useMemo(() => {
         if (bbox !== undefined) {
@@ -59,96 +95,46 @@ const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
             }).readFeatures(ext)
         );
 
-        const extentSource = new VectorSource({
-            features: extentFeatures,
-        });
-
         return new VectorLayer({
-            source: extentSource,
+            source: new VectorSource({
+                features: extentFeatures,
+            }),
         });
     }, [bbox, extents]);
 
-    const extentLayerSource = extentLayer?.getSource();
-    const extentLayerExtent = extentLayerSource?.getExtent();
-    const extentValid = extentLayerExtent?.every((c) => isFinite(c));
-
-    const bgLayer = useMemo(() => {
-        if (!capabilities) return;
-
-        const wmtsOptions = optionsFromCapabilities(capabilities, {
-            layer: olDefaults.default_background_layer,
-        });
-
-        if (!wmtsOptions) return;
-
-        const bgLayer = new TileLayer();
-        bgLayer.setSource(new WMTS(wmtsOptions));
-
-        return bgLayer;
-    }, [capabilities]);
-
+    // hors du useMemo : un changement de langue ne doit ni recréer la couche ni recadrer la carte
     useEffect(() => {
-        if (!bgLayer || !extentLayer) return;
+        extentLayer?.set("title", extentLayerTitle);
+    }, [extentLayer, extentLayerTitle]);
 
-        const layerSwitcher = new LayerSwitcher({
-            layers: [
-                {
-                    layer: bgLayer,
-                    config: {
-                        title: "Plan IGN v2",
-                    },
-                },
-                {
-                    layer: extentLayer,
-                    config: {
-                        title: "Emprise",
-                    },
-                },
-            ],
-            options: {
-                position: "top-right",
-                collapsed: true,
-                panel: true,
-                counter: true,
-            },
-        });
+    const extent = useMemo(() => extentLayer?.getSource()?.getExtent(), [extentLayer]);
 
-        const controls = [
-            layerSwitcher,
-            new SearchEngine({
-                collapsed: false,
-                displayButtonAdvancedSearch: false,
-                apiKey: "essentiels",
-                zoomTo: "auto",
-            }),
-            new ScaleLine(),
-            new GeoportalZoom({ position: "top-left" }),
-        ];
-
-        mapRef.current = new Map({
-            target: mapTargetRef.current as HTMLElement,
-            layers: [bgLayer, extentLayer],
-            interactions: defaultInteractions(),
-            controls: controls,
-            view: new View({
-                projection: olDefaults.projection,
-                center: fromLonLat(olDefaults.center),
-                zoom: olDefaults.zoom,
-            }),
-        });
-
-        if (extentLayerExtent && extentValid === true) {
-            mapRef.current.getView().fit(extentLayerExtent);
-        }
-
-        return () => mapRef.current?.setTarget(undefined);
-    }, [bgLayer, extentLayer, extentLayerExtent, extentValid]);
-
-    if (extentValid === false) {
-        return <Alert title="Emprise invalide" description="L'emprise de la donnée est invalide" severity="warning" />;
+    if (!extentLayer || !extent) {
+        return <div className={classes.map} />;
     }
 
-    return <div ref={mapTargetRef} className="map-view" />;
+    if (!extent.every((c) => isFinite(c))) {
+        return <Alert title={t("invalid_extent.title")} description={t("invalid_extent.description")} severity="warning" />;
+    }
+
+    return (
+        <OlMap className={classes.map} view={view} defaultControls={false}>
+            <OlLayer layer={bgLayer} />
+            <OlLayer layer={extentLayer} />
+            <OlControl control={layerSwitcher} />
+            <OlControl control={searchEngine} />
+            <OlControl control={scaleLine} />
+            <OlControl control={zoom} />
+            <FitExtent extent={extent} />
+        </OlMap>
+    );
 };
 
 export default ExtentMap;
+
+const useStyles = tss.withName({ ExtentMap }).create({
+    map: {
+        flex: 1,
+        height: 500,
+    },
+});

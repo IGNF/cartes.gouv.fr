@@ -117,6 +117,8 @@ WORKDIR ${project_dir}
 
 # Couche dépendances mise en cache grâce aux fichiers package.json et package-lock.json
 COPY package.json package-lock.json ./
+# correctifs déclarés dans patchedDependencies : npm 12 échoue s'ils manquent
+COPY patches patches
 RUN --mount=type=cache,target=/root/.npm npm ci
 
 # Copie du reste du projet pour générer le build Vite (public/build)
@@ -136,6 +138,7 @@ ARG project_dir
 WORKDIR ${project_dir}
 
 COPY package.json package-lock.json ./
+COPY patches patches
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts
 
 #----------------------------------------------------------------------
