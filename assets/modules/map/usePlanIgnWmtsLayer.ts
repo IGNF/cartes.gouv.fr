@@ -9,10 +9,10 @@ import olDefaults from "@/data/ol-defaults.json";
 
 const identifier = olDefaults.default_background_layer;
 
-/** Rend la couche dès le premier rendu, sans source ; la source et le titre arrivent avec les capacités WMTS. */
+/** Rend la couche dès le premier rendu, sans source ; les capacités WMTS apportent la source et remplacent le titre. */
 export default function usePlanIgnWmtsLayer(): TileLayer<WMTS> {
     // titré dès la création : sans titre, le LayerSwitcher affiche un identifiant numérique
-    const layer = useConst(() => new TileLayer<WMTS>({ properties: { name: identifier, title: identifier } }));
+    const layer = useConst(() => new TileLayer<WMTS>({ properties: { name: identifier, title: "Plan IGN" } }));
     const { data: capabilities } = useCapabilities();
 
     useEffect(() => {

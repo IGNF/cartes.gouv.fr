@@ -79,7 +79,7 @@ function ExampleMap({ extent }: { extent: Extent }) {
 
 ## Partie Géoplateforme
 
-- `usePlanIgnWmtsLayer()` rend la couche du fond Plan IGN dès le premier rendu, sans source. La source et le titre arrivent avec les capacités WMTS. Montée en premier, la couche reste en bas.
+- `usePlanIgnWmtsLayer()` rend la couche du fond Plan IGN dès le premier rendu, sans source, titrée « Plan IGN ». Les capacités WMTS apportent la source et remplacent le titre par le leur. Montée en premier, la couche reste en bas.
 - `<MapLoadingIndicator />`, placé sous `<OlMap>`, affiche un indicateur sur la carte pendant le chargement.
 - `@/modules/map/styles` importe le CSS d’OpenLayers, celui des contrôles Géoplateforme et nos ajustements. Un fichier qui crée un contrôle Géoplateforme l’importe.
 
