@@ -43,6 +43,7 @@ export type ComponentKey =
     | import("../entrepot/pages/service/wms-raster-wmts/PyramidRasterGenerateForm/PyramidRasterGenerateForm.locale").I18n
     | import("../entrepot/pages/service/common/TableSelection/TableSelection.locale").I18n
     | import("../components/Utils/Geostyler/UploadStyleFile.locale").I18n
+    | import("../components/Utils/ExtentMap.locale").I18n
     | import("../pages/LoginDisabled/LoginDisabled.locale").I18n
     | import("../espaceco/pages/communities/CommunityList.locale").I18n
     | import("../espaceco/pages/communities/SearchCommunity.locale").I18n

@@ -14,6 +14,7 @@ import { FC, useEffect, useMemo } from "react";
 import { tss } from "tss-react";
 
 import type { BoundingBox, JsonNode } from "@/@types/entrepot";
+import { useTranslation } from "@/i18n";
 import { OlControl, OlLayer, OlMap, useConst, useOlMap } from "@/lib/react-ol";
 import usePlanIgnWmtsLayer from "@/modules/map/usePlanIgnWmtsLayer";
 
@@ -45,6 +46,8 @@ const FitExtent: FC<{ extent: Extent }> = ({ extent }) => {
 
 const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
     const { classes } = useStyles();
+    const { t } = useTranslation("ExtentMap");
+    const extentLayerTitle = t("extent_layer_title");
 
     const bgLayer = usePlanIgnWmtsLayer();
     const layerSwitcher = useConst(
@@ -71,7 +74,7 @@ const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
     const zoom = useConst(() => new GeoportalZoom({ position: "top-left" }));
 
     const extentLayer = useMemo(() => {
-        const properties = { title: "Emprise" };
+        const properties = { title: extentLayerTitle };
 
         if (bbox !== undefined) {
             const feature = new Feature(fromExtent(transformExtent([bbox.west, bbox.south, bbox.east, bbox.north], "EPSG:4326", "EPSG:3857")));
@@ -101,7 +104,7 @@ const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
             }),
             properties,
         });
-    }, [bbox, extents]);
+    }, [bbox, extents, extentLayerTitle]);
 
     const extent = useMemo(() => extentLayer?.getSource()?.getExtent(), [extentLayer]);
 
@@ -110,7 +113,7 @@ const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
     }
 
     if (!extent.every((c) => isFinite(c))) {
-        return <Alert title="Emprise invalide" description="L’emprise de la donnée est invalide" severity="warning" />;
+        return <Alert title={t("invalid_extent.title")} description={t("invalid_extent.description")} severity="warning" />;
     }
 
     return (

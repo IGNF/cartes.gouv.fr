@@ -23,6 +23,7 @@ import { ReuseCommunityConfigFrTranslations } from "@/espaceco/pages/communities
 import { SearchCommunityFrTranslations } from "@/espaceco/pages/communities/SearchCommunity.locale";
 import { DatabasesFrTranslations } from "@/espaceco/pages/communities/management/databases/Databases.locale";
 import { InputCollectionFrTranslations } from "../../components/Input/InputCollection/InputCollection.locale";
+import { ExtentMapFrTranslations } from "../../components/Utils/ExtentMap.locale";
 import { UploadStyleFileFrTranslations } from "../../components/Utils/Geostyler/UploadStyleFile.locale";
 import { AccessesRequestFrTranslations } from "../../entrepot/pages/accesses-request/AccessesRequest.locale";
 import { AddMemberFrTranslations } from "../../entrepot/pages/communities/AddMember/AddMember.locale";
@@ -97,6 +98,7 @@ export const translations: Translations<"fr"> = {
     DatastorePermissions: DatastorePermissionsFrTranslations,
     TableSelection: TableSelectionFrTranslations,
     UploadStyleFile: UploadStyleFileFrTranslations,
+    ExtentMap: ExtentMapFrTranslations,
     PyramidVectorGenerateForm: PyramidVectorGenerateFormFrTranslations,
     PyramidRasterGenerateForm: PyramidRasterGenerateFormFrTranslations,
     DatasheetList: DatasheetListFrTranslations,
