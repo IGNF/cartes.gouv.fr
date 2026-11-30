@@ -36,7 +36,8 @@ const FitExtent: FC<{ extent: Extent }> = ({ extent }) => {
     const map = useOlMap();
 
     useEffect(() => {
-        map.getView().fit(extent);
+        // sans borne, une emprise sans surface (un point) cadre au zoom maximal de la vue
+        map.getView().fit(extent, { maxZoom: olDefaults.zoom_levels.BOTTOM });
     }, [map, extent]);
 
     return null;
