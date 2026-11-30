@@ -74,8 +74,6 @@ const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
     const zoom = useConst(() => new GeoportalZoom({ position: "top-left" }));
 
     const extentLayer = useMemo(() => {
-        const properties = { title: extentLayerTitle };
-
         if (bbox !== undefined) {
             const feature = new Feature(fromExtent(transformExtent([bbox.west, bbox.south, bbox.east, bbox.north], "EPSG:4326", "EPSG:3857")));
 
@@ -83,7 +81,6 @@ const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
                 source: new VectorSource({
                     features: [feature],
                 }),
-                properties,
             });
         }
 
@@ -102,9 +99,13 @@ const ExtentMap: FC<ExtentMapProps> = ({ extents, bbox }) => {
             source: new VectorSource({
                 features: extentFeatures,
             }),
-            properties,
         });
-    }, [bbox, extents, extentLayerTitle]);
+    }, [bbox, extents]);
+
+    // hors du useMemo : un changement de langue ne doit ni recréer la couche ni recadrer la carte
+    useEffect(() => {
+        extentLayer?.set("title", extentLayerTitle);
+    }, [extentLayer, extentLayerTitle]);
 
     const extent = useMemo(() => extentLayer?.getSource()?.getExtent(), [extentLayer]);
 
