@@ -12,6 +12,11 @@ export function getTmsLayerNames(service: Service): string[] {
 }
 
 export async function fetchTmsDocument(service: Service, signal?: AbortSignal): Promise<TMSResponse> {
+    // sans métadonnées, les couches ne peuvent pas être construites : pas de lecture
+    if (!service.tms_metadata) {
+        throw new Error(`Metadata in service ${service._id} does not exist`);
+    }
+
     const tmsUrl = (service.urls ?? []).find((descUrl) => descUrl.type === "TMS")?.url;
     if (!tmsUrl) {
         throw new Error(`TMS URL in service ${service._id} does not exist`);

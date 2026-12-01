@@ -202,6 +202,13 @@ describe("getServiceLayers", () => {
         await expect(getServiceLayers(wfsService(["a"]))).resolves.toEqual([]);
     });
 
+    it("TMS sans métadonnées : rejet sans lecture", async () => {
+        const fetchMock = stubFetch(tmsXml);
+
+        await expect(getServiceLayers(asService({ ...tmsService, tms_metadata: undefined }))).rejects.toThrow("Metadata");
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it("WFS sans URL : aucune couche, aucune lecture", async () => {
         const fetchMock = stubFetch("");
 
