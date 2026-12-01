@@ -74,7 +74,10 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                 }
             }
         }
-        void computeCurrentStyle();
+        // fichier illisible : aucun style, la couche revient au style par défaut
+        computeCurrentStyle().catch(() => {
+            if (!cancelled) setCurrentStyle([]);
+        });
         return () => {
             cancelled = true;
         };
