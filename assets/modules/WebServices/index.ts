@@ -1,0 +1,76 @@
+import type Layer from "ol/layer/Layer";
+import { useEffect, useState } from "react";
+
+import { OfferingTypeEnum, StoredDataTypeEnum, type Service } from "@/@types/app";
+import { createTmsLayers, fetchTmsDocument, getTmsLayerNames } from "./tms";
+import { createWfsLayers, fetchWfsDocument, getWfsLayerNames } from "./wfs";
+import { createWmsLayers, fetchWmsDocument, getWmsLayerNames } from "./wms";
+import { createWmtsLayers, fetchWmtsDocument, getWmtsLayerNames } from "./wmts";
+
+type ServiceKind = {
+    getLayerNames: (service: Service) => string[];
+    getLayers: (service: Service, signal?: AbortSignal) => Promise<Layer[]>;
+};
+
+const readThenCreate =
+    <D>(fetchDocument: (service: Service, signal?: AbortSignal) => Promise<D>, createLayers: (service: Service, document: D) => Layer[]) =>
+    async (service: Service, signal?: AbortSignal) =>
+        createLayers(service, await fetchDocument(service, signal));
+
+const wfs: ServiceKind = { getLayerNames: getWfsLayerNames, getLayers: readThenCreate(fetchWfsDocument, createWfsLayers) };
+const wms: ServiceKind = { getLayerNames: getWmsLayerNames, getLayers: readThenCreate(fetchWmsDocument, createWmsLayers) };
+const wmts: ServiceKind = { getLayerNames: getWmtsLayerNames, getLayers: readThenCreate(fetchWmtsDocument, createWmtsLayers) };
+const tms: ServiceKind = { getLayerNames: getTmsLayerNames, getLayers: readThenCreate(fetchTmsDocument, createTmsLayers) };
+
+function getServiceKind(service: Service): ServiceKind {
+    switch (service.type) {
+        case OfferingTypeEnum.WFS:
+            return wfs;
+        case OfferingTypeEnum.WMSVECTOR:
+        case OfferingTypeEnum.WMSRASTER:
+            return wms;
+        case OfferingTypeEnum.WMTSTMS:
+            if (service.configuration.pyramid?.type === StoredDataTypeEnum.ROK4PYRAMIDRASTER) return wmts;
+            if (service.configuration.pyramid?.type === StoredDataTypeEnum.ROK4PYRAMIDVECTOR) return tms;
+    }
+    throw new Error(`L’affichage du flux du type ${service.type} n’est pas encore implémenté`);
+}
+
+/** Lève pour un type de flux non pris en charge, ou un WMS sans URL. */
+export function getLayerNames(service: Service): string[] {
+    return getServiceKind(service).getLayerNames(service);
+}
+
+/** Lit le document du flux puis construit ses couches. Tout échec est une promesse rejetée. */
+export async function getServiceLayers(service: Service, signal?: AbortSignal): Promise<Layer[]> {
+    return getServiceKind(service).getLayers(service, signal);
+}
+
+const NO_LAYERS: Layer[] = [];
+
+/** `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue. */
+export function useServiceLayers(service: Service, { enabled = true }: { enabled?: boolean } = {}): { layers: Layer[]; error: unknown } {
+    const [state, setState] = useState<{ serviceId: string; layers: Layer[]; error?: unknown }>();
+
+    useEffect(() => {
+        if (!enabled) return;
+
+        const controller = new AbortController();
+        getServiceLayers(service, controller.signal).then(
+            (layers) => {
+                if (!controller.signal.aborted) setState({ serviceId: service._id, layers });
+            },
+            (error: unknown) => {
+                if (!controller.signal.aborted) setState({ serviceId: service._id, layers: NO_LAYERS, error });
+            }
+        );
+
+        return () => controller.abort();
+    }, [service, enabled]);
+
+    // les couches d’un autre flux ne sont jamais rendues
+    const current = enabled && state?.serviceId === service._id ? state : undefined;
+    return { layers: current?.layers ?? NO_LAYERS, error: current?.error };
+}
+
+export { ServiceReadError } from "./readDocument";
