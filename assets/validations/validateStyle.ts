@@ -5,7 +5,8 @@ import { mbParser, qgisParser, sldParser } from "@/modules/Style/parsers";
 import { getLayerNames } from "@/modules/WebServices";
 
 /** Premier problème d’un fichier de style : une clé de traduction, ou un texte brut venu de l’analyseur. */
-export type StyleProblem = { ns: "SldStyleValidationErrors" | "mapboxStyleValidation"; key: string; params?: Record<string, unknown> } | { raw: string };
+export type StyleProblem =
+    { ns: "SldStyleValidationErrors" | "mapboxStyleValidation" | "QmlStyleValidation"; key: string; params?: Record<string, unknown> } | { raw: string };
 
 const sldProblem = (key: string, params?: Record<string, unknown>): StyleProblem => ({ ns: "SldStyleValidationErrors", key, params });
 const mapboxProblem = (key: string, params?: Record<string, unknown>): StyleProblem => ({ ns: "mapboxStyleValidation", key, params });
@@ -37,7 +38,7 @@ export async function validateQmlStyle(text: string): Promise<StyleProblem | und
     const { warnings, errors, unsupportedProperties } = await qgisParser.readStyle(text);
 
     if (errors) {
-        if (errors.some((error) => error instanceof TypeError)) return { raw: "xml_invalid" };
+        if (errors.some((error) => error instanceof TypeError)) return { ns: "QmlStyleValidation", key: "xml_invalid" };
         return { raw: JSON.stringify(errors) };
     }
     if (unsupportedProperties) return { raw: JSON.stringify(unsupportedProperties) };

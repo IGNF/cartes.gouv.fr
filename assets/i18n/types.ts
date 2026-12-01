@@ -39,6 +39,7 @@ export type ComponentKey =
     | import("../entrepot/pages/datasheet/DatasheetView/DatasheetView/DatasheetView.locale").I18n
     | import("../validations/sld/SldStyleValidation.locale").I18n
     | import("../validations/mapbox/MapboxStyleValidator.locale").I18n
+    | import("../validations/QmlStyleValidation.locale").I18n
     | import("../entrepot/pages/service/tms/PyramidVectorGenerateForm/PyramidVectorGenerateForm.locale").I18n
     | import("../entrepot/pages/service/wms-raster-wmts/PyramidRasterGenerateForm/PyramidRasterGenerateForm.locale").I18n
     | import("../entrepot/pages/service/common/TableSelection/TableSelection.locale").I18n

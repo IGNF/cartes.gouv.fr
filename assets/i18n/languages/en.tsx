@@ -68,6 +68,7 @@ import { FunctionalitiesEnTranslations } from "../../espaceco/pages/communities/
 import { BreadcrumbEnTranslations } from "../../modules/entrepot/breadcrumbs/Breadcrumb.locale";
 import { LoginDisabledEnTranslations } from "../../pages/LoginDisabled/LoginDisabled.locale";
 import { mapboxStyleValidationEnTranslations } from "../../validations/mapbox/MapboxStyleValidator.locale";
+import { QmlStyleValidationEnTranslations } from "../../validations/QmlStyleValidation.locale";
 import { SldStyleValidationErrorsEnTranslations } from "../../validations/sld/SldStyleValidation.locale";
 import { commonEnTranslations } from "../Common.locale";
 import { ApiErrorEnTranslations } from "../../modules/apiError.locale";
@@ -95,6 +96,7 @@ export const translations: Translations<"en"> = {
     DatasheetView: DatasheetViewEnTranslations,
     SldStyleValidationErrors: SldStyleValidationErrorsEnTranslations,
     mapboxStyleValidation: mapboxStyleValidationEnTranslations,
+    QmlStyleValidation: QmlStyleValidationEnTranslations,
     DatastoreManageStorage: DatastoreManageStorageEnTranslations,
     DatastorePermissions: DatastorePermissionsEnTranslations,
     TableSelection: TableSelectionEnTranslations,

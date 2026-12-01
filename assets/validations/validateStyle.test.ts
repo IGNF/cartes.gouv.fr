@@ -82,10 +82,10 @@ describe("validateQmlStyle", () => {
         await expect(validateQmlStyle(qml)).resolves.toBeUndefined();
     });
 
-    it("erreur de syntaxe XML", async () => {
+    it("erreur de syntaxe XML : une clé de traduction", async () => {
         stubRead(qgisParser, { errors: [new TypeError("x")] });
 
-        await expect(validateQmlStyle(qml)).resolves.toEqual({ raw: "xml_invalid" });
+        await expect(validateQmlStyle(qml)).resolves.toEqual({ ns: "QmlStyleValidation", key: "xml_invalid" });
     });
 
     it("autre erreur de lecture : texte brut", async () => {
