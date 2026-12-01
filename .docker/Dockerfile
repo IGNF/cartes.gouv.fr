@@ -32,7 +32,7 @@ RUN rm -f /etc/apt/apt.conf.d/docker-clean \
     && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
 
 #----------------------------------------------------------------------
-# Outils communs (rclone : scraper des articles, lancé en CronJob sur cette image)
+# Outils communs
 # upgrade : correctifs Ubuntu publiés après le digest de l'image de base (avant la source henderkes, qui dépasserait les pins)
 # En CI ce stage est rebuild sans cache (no-cache-filters) : chaque build repart des paquets Ubuntu et des debs du jour
 #----------------------------------------------------------------------
@@ -40,8 +40,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get -qq update && apt-get -qq upgrade -y && apt-get -qq install --no-install-recommends -y \
     ca-certificates \
-    curl \
-    rclone
+    curl
 
 #------------------------------------------------------------------------
 # Installer FrankenPHP et PHP (ZTS) depuis le dépôt deb officiel (https://frankenphp.dev/)
@@ -131,26 +130,13 @@ ARG APP_REVISION
 RUN npm run build
 
 #----------------------------------------------------------------------
-# node_modules de production (runtime du scraper), indépendant des autres stages
-#----------------------------------------------------------------------
-FROM ${node_image} AS deps_nodejs_runtime
-ARG project_dir
-WORKDIR ${project_dir}
-
-COPY package.json package-lock.json ./
-COPY patches patches
-RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --ignore-scripts
-
-#----------------------------------------------------------------------
 # Installer l'application pour production
 #----------------------------------------------------------------------
 FROM base_app AS prod
 ARG project_dir
 WORKDIR ${project_dir}
 
-# Copies du moins au plus volatile ; node requis au runtime par bin/articles-scraper.mjs (cron)
-COPY --link --from=node_dist /usr/local/bin/node /usr/local/bin/node
-COPY --link --from=deps_nodejs_runtime ${project_dir}/node_modules node_modules
+# Copies du moins au plus volatile
 COPY --link --from=deps_php ${project_dir}/vendor vendor
 COPY --link --from=deps_nodejs_build ${project_dir}/public/build public/build
 COPY . .
@@ -194,7 +180,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 COPY .docker/php-xdebug.ini /etc/php-zts/conf.d/99-xdebug-app.ini
 
 #----------------------------------------------------------------------
-# Installation de nodejs depuis l'image officielle (glibc requis, cf. prod)
+# Installation de nodejs depuis l'image officielle (glibc requis, comme la base Ubuntu)
 # https://stackoverflow.com/a/63108753
 #----------------------------------------------------------------------
 COPY --from=node_dist /usr/local/lib/node_modules /usr/local/lib/node_modules
