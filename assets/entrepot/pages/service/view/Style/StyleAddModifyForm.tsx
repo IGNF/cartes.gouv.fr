@@ -19,7 +19,7 @@ import LoadingText from "@/components/Utils/LoadingText";
 import Wait from "@/components/Utils/Wait";
 import { StyleFormProvider } from "@/contexts/StyleFormContext";
 import useServiceQuery from "@/hooks/queries/useServiceQuery";
-import TMSStyleTools from "@/modules/Style/TMSStyleFilesManager/TMSStyleTools";
+import { buildMbStyle, getMbStyleFromSLDQML } from "@/modules/Style/tmsStyle";
 import { decodeKeys, encodeKey, encodeKeys, getFileExtension, removeDiacritics } from "@/utils";
 import { CartesStyle, OfferingTypeEnum, Service, StyleFormatEnum } from "../../../../../@types/app";
 import { useTranslation } from "../../../../../i18n/i18n";
@@ -27,11 +27,9 @@ import RQKeys from "../../../../../modules/entrepot/RQKeys";
 import { ApiError } from "../../../../../modules/jsonFetch";
 import { getApiErrorMessage } from "../../../../../modules/apiError";
 import { getLayerNames } from "../../../../../modules/WebServices";
-import validations from "../../../../../validations";
+import { yupStyleTest } from "../../../../../validations/yupStyleTest";
 import api from "../../../../api";
 import UploadLayerStyles from "./UploadLayerStyles";
-
-const tmsStyleTools = new TMSStyleTools();
 
 const confirmReturnModal = createModal({
     id: `confirm-return-modal-${uuidv4()}`,
@@ -110,7 +108,7 @@ const StyleAddModifyForm: FC<StyleAddModifyFormProps> = (props) => {
                                     }
 
                                     const format = styleFormats[layerName] ?? StyleFormatEnum.SLD;
-                                    return validations.getValidator(service, format).validate(value, ctx);
+                                    return yupStyleTest(value, format, service, ctx);
                                 },
                             });
 
@@ -267,13 +265,13 @@ const StyleAddModifyForm: FC<StyleAddModifyFormProps> = (props) => {
         switch (service.type) {
             case OfferingTypeEnum.WMTSTMS:
                 if (isMapbox) {
-                    const mbStyle = tmsStyleTools.buildMbStyle(service, data["style_files"]["mapbox"]);
+                    const mbStyle = buildMbStyle(service, data["style_files"]["mapbox"]);
                     values.style_files["mapbox"] = {
                         style: JSON.stringify(mbStyle),
                         format: StyleFormatEnum.Mapbox,
                     };
                 } else {
-                    const mbStyle = await tmsStyleTools.getMbStyleFromSLDQML(service, layerNames, data["style_files"] ?? {}, styleFormats ?? {});
+                    const mbStyle = await getMbStyleFromSLDQML(service, layerNames, data["style_files"] ?? {}, styleFormats ?? {});
                     values.style_files["mapbox"] = {
                         style: JSON.stringify(mbStyle),
                         format: StyleFormatEnum.Mapbox,

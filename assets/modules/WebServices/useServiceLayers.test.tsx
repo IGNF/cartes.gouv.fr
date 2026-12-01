@@ -109,16 +109,29 @@ describe.each([
         expect(names()).toEqual(["ns:b"]);
     });
 
-    it("garde les couches pendant la relecture du même flux", async () => {
+    it("garde ses couches, sans relecture, quand seul le style du flux change", async () => {
+        render(wfsService("a"));
+        await respond("a");
+        const first = result.layers;
+        const reads = fetchMock.mock.calls.length;
+
+        const restyled = wfsService("a");
+        restyled.configuration = { styles: [{ name: "Style", technical_name: "style", layers: [] }] } as unknown as Service["configuration"];
+        render(restyled);
+
+        expect(result.layers).toBe(first);
+        expect(fetchMock).toHaveBeenCalledTimes(reads);
+    });
+
+    it("garde les couches pendant la relecture du même flux, modifié", async () => {
         render(wfsService("a"));
         await respond("a");
         const first = result.layers;
 
-        render(wfsService("a"));
+        render({ ...wfsService("a"), urls: wfsService("b").urls });
         expect(result.layers).toBe(first);
 
-        await respond("a");
-        expect(result.layers).not.toBe(first);
-        expect(names()).toEqual(["ns:a"]);
+        await respond("b");
+        expect(names()).toEqual(["ns:b"]);
     });
 });

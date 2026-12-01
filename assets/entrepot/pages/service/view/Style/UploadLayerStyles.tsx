@@ -7,7 +7,7 @@ import UploadStyleFiles from "@/components/Utils/Geostyler/UploadStyleFiles";
 import ServiceMap from "@/components/Utils/ServiceMap";
 import ServiceMapAlert from "@/components/Utils/ServiceMapAlert";
 import { useStyleForm } from "@/contexts/StyleFormContext";
-import TMSStyleTools from "@/modules/Style/TMSStyleFilesManager/TMSStyleTools";
+import { buildMbStyle, getMbStyleFromSLDQML } from "@/modules/Style/tmsStyle";
 import { useServiceLayers } from "@/modules/WebServices";
 import { decodeKeys } from "@/utils";
 
@@ -19,8 +19,6 @@ type UploadLayerStylesProps = {
     service: Service;
     names: string[];
 };
-
-const tmsStyleTools = new TMSStyleTools();
 
 const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
     const { names, service } = props;
@@ -45,7 +43,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
             if (isTms) {
                 if (isMapbox) {
                     if (!cancelled && styleFiles?.["mapbox"]) {
-                        const mbStyle = tmsStyleTools.buildMbStyle(service, styleFiles?.["mapbox"]);
+                        const mbStyle = buildMbStyle(service, styleFiles?.["mapbox"]);
                         setCurrentStyle([
                             {
                                 format: StyleFormatEnum.Mapbox,
@@ -54,7 +52,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                         ]);
                     }
                 } else {
-                    const mbStyle = await tmsStyleTools.getMbStyleFromSLDQML(service, names, styleFiles ?? {}, styleFormats ?? {});
+                    const mbStyle = await getMbStyleFromSLDQML(service, names, styleFiles ?? {}, styleFormats ?? {});
                     if (!cancelled) {
                         setCurrentStyle([
                             {
@@ -76,7 +74,10 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                 }
             }
         }
-        void computeCurrentStyle();
+        // fichier illisible : aucun style, la couche revient au style par défaut
+        computeCurrentStyle().catch(() => {
+            if (!cancelled) setCurrentStyle([]);
+        });
         return () => {
             cancelled = true;
         };

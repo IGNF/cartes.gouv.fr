@@ -52,25 +52,40 @@ export async function getServiceLayers(service: Service, signal?: AbortSignal): 
 
 const NO_LAYERS: Layer[] = [];
 
-/** `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue. */
+// tout ce dont les couches sont faites : un flux qui ne change que de styles garde les siennes
+const getLayersKey = (service: Service) =>
+    JSON.stringify([
+        service._id,
+        service.type,
+        service.urls,
+        service.layer_name,
+        service.tms_metadata,
+        service.configuration.pyramid?.type,
+        "attribution" in service.configuration ? service.configuration.attribution : undefined,
+    ]);
+
+/** `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue. Un flux qui ne change que de styles garde ses couches. */
 export function useServiceLayers(service: Service, { enabled = true }: { enabled?: boolean } = {}): { layers: Layer[]; error: unknown } {
     const [state, setState] = useState<{ serviceId: string; layers: Layer[]; error?: unknown }>();
+    // le flux lu n’est remplacé que si ses couches doivent être reconstruites
+    const [readService, setReadService] = useState(service);
+    if (getLayersKey(readService) !== getLayersKey(service)) setReadService(service);
 
     useEffect(() => {
         if (!enabled) return;
 
         const controller = new AbortController();
-        getServiceLayers(service, controller.signal).then(
+        getServiceLayers(readService, controller.signal).then(
             (layers) => {
-                if (!controller.signal.aborted) setState({ serviceId: service._id, layers });
+                if (!controller.signal.aborted) setState({ serviceId: readService._id, layers });
             },
             (error: unknown) => {
-                if (!controller.signal.aborted) setState({ serviceId: service._id, layers: NO_LAYERS, error });
+                if (!controller.signal.aborted) setState({ serviceId: readService._id, layers: NO_LAYERS, error });
             }
         );
 
         return () => controller.abort();
-    }, [service, enabled]);
+    }, [readService, enabled]);
 
     // les couches d’un autre flux ne sont jamais rendues
     const current = enabled && state?.serviceId === service._id ? state : undefined;
