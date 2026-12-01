@@ -1,5 +1,4 @@
 import { fr } from "@codegouvfr/react-dsfr";
-import Layer from "ol/layer/Layer";
 import { FC, useEffect, useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
@@ -8,7 +7,7 @@ import UploadStyleFiles from "@/components/Utils/Geostyler/UploadStyleFiles";
 import RMap from "@/components/Utils/RMap";
 import { useStyleForm } from "@/contexts/StyleFormContext";
 import TMSStyleTools from "@/modules/Style/TMSStyleFilesManager/TMSStyleTools";
-import getWebService from "@/modules/WebServices/WebServices";
+import { useServiceLayers } from "@/modules/WebServices";
 import { decodeKeys } from "@/utils";
 
 type StyleFilesFormType = {
@@ -28,12 +27,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
 
     const { isMapbox, isTms, styleFormats } = useStyleForm();
 
-    const [olLayers, setOlLayers] = useState<Layer[]>([]);
-
-    useEffect(() => {
-        if (!service) return;
-        void getWebService(service).getLayers().then(setOlLayers);
-    }, [service]);
+    const { layers: olLayers } = useServiceLayers(service);
 
     const styleFiles = useWatch({
         name: "style_files",

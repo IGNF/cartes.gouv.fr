@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { Service } from "../../@types/app";
-import BaseService from "./BaseService";
+import type { Service } from "@/@types/app";
+import { getAttribution } from "./attribution";
 
-class TestService extends BaseService {
-    getLayerNames = () => [];
-    getLayers = () => Promise.resolve([]);
-}
+const attributionOf = (attribution: object) => getAttribution({ configuration: { attribution } } as unknown as Service);
 
-const attributionOf = (attribution: object) => new TestService({ configuration: { attribution } } as unknown as Service).getAttribution();
-
-describe("BaseService.getAttribution", () => {
+describe("getAttribution", () => {
     it("construit le lien avec le logo", () => {
         const html = attributionOf({ title: "IGN", url: "https://www.ign.fr", logo: { url: "https://www.ign.fr/logo.png" } });
         expect(html).toMatch(/^<a href="https:\/\/www\.ign\.fr" title="IGN - [^"]*" target="_blank"><img src="https:\/\/www\.ign\.fr\/logo\.png"> IGN<\/a>$/);

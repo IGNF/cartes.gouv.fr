@@ -1,14 +1,11 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import Alert from "@codegouvfr/react-dsfr/Alert";
-import type Layer from "ol/layer/Layer";
-import { useEffect, useState } from "react";
-
 import { type Service } from "@/@types/app";
 import RMap from "@/components/Utils/RMap";
 import StylesList from "@/entrepot/pages/service/view/Style/StylesList";
 import useServiceRights from "@/hooks/useServiceRights";
 import { useTranslation } from "@/i18n";
-import getWebService from "@/modules/WebServices/WebServices";
+import { useServiceLayers } from "@/modules/WebServices";
 import { getServiceType } from "@/utils";
 
 type ServicePreviewSectionProps = {
@@ -27,25 +24,8 @@ export default function ServicePreviewSection({ datastoreId, datasheetName, serv
     const bbox = "bbox" in typeInfos ? typeInfos.bbox : undefined;
     const showMap = service.open && bbox !== undefined;
 
-    const [olLayers, setOlLayers] = useState<Layer[]>([]);
-    useEffect(() => {
-        if (!showMap) return;
-        let cancelled = false;
-        // shortcut: flux non affichable (type ou pyramide inconnus, capacités illisibles) = carte sans couche, à revoir avec les classes WebServices
-        const loadLayers = async (): Promise<Layer[]> => {
-            try {
-                return await getWebService(service).getLayers();
-            } catch {
-                return [];
-            }
-        };
-        void loadLayers().then((layers) => {
-            if (!cancelled) setOlLayers(layers);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [service, showMap]);
+    // flux non affichable (type inconnu, capacités illisibles) : carte sans couche de flux
+    const { layers: olLayers } = useServiceLayers(service, { enabled: showMap });
 
     const currentStyle = service.configuration.styles?.find((style) => style.current);
 

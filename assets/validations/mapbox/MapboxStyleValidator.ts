@@ -2,7 +2,7 @@ import MapboxParser, { MbStyle } from "geostyler-mapbox-parser";
 import { TestContext, ValidationError } from "yup";
 import { Service, StyleFormat } from "../../@types/app";
 import { getTranslation } from "../../i18n/i18n";
-import getWebService from "../../modules/WebServices/WebServices";
+import { getLayerNames } from "../../modules/WebServices";
 import StyleValidator from "../StyleValidator";
 
 const { t: tMapbox } = getTranslation("mapboxStyleValidation");
@@ -12,7 +12,7 @@ export default class MapboxStyleValidator extends StyleValidator {
 
     constructor(service: Service, format: StyleFormat) {
         super(service, format);
-        this.#layerNames = getWebService(service).getLayerNames();
+        this.#layerNames = getLayerNames(service);
     }
 
     async validate(value: string | undefined, ctx: TestContext): Promise<ValidationError | boolean> {

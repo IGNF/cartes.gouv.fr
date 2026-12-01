@@ -26,7 +26,7 @@ import { useTranslation } from "../../../../../i18n/i18n";
 import RQKeys from "../../../../../modules/entrepot/RQKeys";
 import { ApiError } from "../../../../../modules/jsonFetch";
 import { getApiErrorMessage } from "../../../../../modules/apiError";
-import getWebService from "../../../../../modules/WebServices/WebServices";
+import { getLayerNames } from "../../../../../modules/WebServices";
 import validations from "../../../../../validations";
 import api from "../../../../api";
 import UploadLayerStyles from "./UploadLayerStyles";
@@ -189,7 +189,7 @@ const StyleAddModifyForm: FC<StyleAddModifyFormProps> = (props) => {
     });
 
     const [isMapbox, setIsMapbox] = useState(service?.type === OfferingTypeEnum.WMTSTMS);
-    const layerNames: string[] = useMemo(() => (isMapbox ? ["mapbox"] : service ? getWebService(service).getLayerNames().sort() : []), [isMapbox, service]);
+    const layerNames: string[] = useMemo(() => (isMapbox ? ["mapbox"] : service ? getLayerNames(service).sort() : []), [isMapbox, service]);
     const [styleFormats, setStyleFormats] = useState<Record<string, StyleFormatEnum>>({});
 
     useEffect(() => {
