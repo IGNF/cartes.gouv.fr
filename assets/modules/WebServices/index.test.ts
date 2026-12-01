@@ -196,12 +196,6 @@ describe("getServiceLayers", () => {
         await expect(getServiceLayers(wfsService(["a"]))).resolves.toHaveLength(1);
     });
 
-    it("WFS : des capacités sans table ne donnent aucune couche", async () => {
-        stubFetch(wfsXml([]));
-
-        await expect(getServiceLayers(wfsService(["a"]))).resolves.toEqual([]);
-    });
-
     it("TMS sans métadonnées : rejet sans lecture", async () => {
         const fetchMock = stubFetch(tmsXml);
 
@@ -209,11 +203,16 @@ describe("getServiceLayers", () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("WFS sans URL : aucune couche, aucune lecture", async () => {
-        const fetchMock = stubFetch("");
+    it.each([
+        ["WFS sans URL", wfsService([]), "", 0],
+        ["capacités WFS sans table", wfsService(["a"]), wfsXml([]), 1],
+        ["table absente des capacités WFS", wfsService(["a"]), wfsXml(["b"]), 1],
+        ["couche absente des capacités WMTS", asService({ ...wmtsService, layer_name: "absente" }), wmtsXml, 1],
+    ])("rejette faute de couche : %s", async (_, service, body, reads) => {
+        const fetchMock = stubFetch(body);
 
-        await expect(getServiceLayers(wfsService([]))).resolves.toEqual([]);
-        expect(fetchMock).not.toHaveBeenCalled();
+        await expect(getServiceLayers(service)).rejects.toThrow("ne décrit aucune de ses couches");
+        expect(fetchMock).toHaveBeenCalledTimes(reads);
     });
 
     it.each([
