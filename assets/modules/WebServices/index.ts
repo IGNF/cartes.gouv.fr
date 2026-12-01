@@ -12,7 +12,6 @@ type ServiceKind = {
     getLayers: (service: Service, signal?: AbortSignal) => Promise<Layer[]>;
 };
 
-// lecture du document du flux, puis construction des couches
 const readThenCreate =
     <D>(fetchDocument: (service: Service, signal?: AbortSignal) => Promise<D>, createLayers: (service: Service, document: D) => Layer[]) =>
     async (service: Service, signal?: AbortSignal) =>
@@ -34,7 +33,7 @@ function getServiceKind(service: Service): ServiceKind {
             if (service.configuration.pyramid?.type === StoredDataTypeEnum.ROK4PYRAMIDRASTER) return wmts;
             if (service.configuration.pyramid?.type === StoredDataTypeEnum.ROK4PYRAMIDVECTOR) return tms;
     }
-    throw new Error(`L'affichage du flux du type ${service.type} n'est pas encore implémenté`);
+    throw new Error(`L’affichage du flux du type ${service.type} n’est pas encore implémenté`);
 }
 
 /** Lève pour un type de flux non pris en charge, ou un WMS sans URL. */

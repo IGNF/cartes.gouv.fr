@@ -12,10 +12,9 @@ export function getWmtsLayerNames(service: Service): string[] {
 }
 
 export async function fetchWmtsDocument(service: Service, signal?: AbortSignal): Promise<Capabilities> {
-    // On ne conserve que l'URL du WMTS
     const wmtsUrl = (service.urls ?? []).find((descUrl) => descUrl.type === "WMTS")?.url;
     if (wmtsUrl === undefined) {
-        throw new Error("L'URL du flux WMTS n'a pas été trouvée");
+        throw new Error("L’URL du flux WMTS n’a pas été trouvée");
     }
 
     const requestInfo = getRequestInfo(wmtsUrl);

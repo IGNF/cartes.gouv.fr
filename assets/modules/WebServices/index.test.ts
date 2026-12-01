@@ -240,6 +240,6 @@ describe("getLayerNames", () => {
     });
 
     it("lève pour un type de flux inconnu", () => {
-        expect(() => getLayerNames(asService({ type: "INCONNU" }))).toThrow("n'est pas encore implémenté");
+        expect(() => getLayerNames(asService({ type: "INCONNU" }))).toThrow("n’est pas encore implémenté");
     });
 });
