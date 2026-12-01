@@ -41,8 +41,9 @@ export async function fetchWfsDocument(service: Service, signal?: AbortSignal): 
     }
 
     const xml = await response.text();
-    const parsed = parser.parse(xml) as { "wfs:WFS_Capabilities": { FeatureTypeList: { FeatureType: WfsFeatureType[] } } };
-    return parsed["wfs:WFS_Capabilities"]["FeatureTypeList"]["FeatureType"];
+    const parsed = parser.parse(xml) as { "wfs:WFS_Capabilities": { FeatureTypeList: { FeatureType?: WfsFeatureType | WfsFeatureType[] } } };
+    // fast-xml-parser rend un objet pour une seule table, rien pour aucune
+    return [parsed["wfs:WFS_Capabilities"]["FeatureTypeList"]["FeatureType"] ?? []].flat();
 }
 
 /** Une couche par table du flux présente dans les capacités. */

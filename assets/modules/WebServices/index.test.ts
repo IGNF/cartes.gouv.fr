@@ -190,6 +190,18 @@ describe("getServiceLayers", () => {
         await expect(getServiceLayers(service)).resolves.toHaveLength(1);
     });
 
+    it("WFS : des capacités à une seule table donnent une couche", async () => {
+        stubFetch(wfsXml(["a"]));
+
+        await expect(getServiceLayers(wfsService(["a"]))).resolves.toHaveLength(1);
+    });
+
+    it("WFS : des capacités sans table ne donnent aucune couche", async () => {
+        stubFetch(wfsXml([]));
+
+        await expect(getServiceLayers(wfsService(["a"]))).resolves.toEqual([]);
+    });
+
     it("WFS sans URL : aucune couche, aucune lecture", async () => {
         const fetchMock = stubFetch("");
 
