@@ -18,6 +18,7 @@ import { tss } from "tss-react";
 import { OlControl, OlInteraction, OlLayer, OlMap, useConst, useOlEvent, useOlMap } from "@/lib/react-ol";
 import usePlanIgnWmtsLayer from "@/modules/map/usePlanIgnWmtsLayer";
 import DisplayCenterControl from "./DisplayCenterControl";
+import { hasMoved } from "./viewSync";
 
 import punaise from "@/img/punaise.png";
 
@@ -52,8 +53,7 @@ const ViewSync: FC<ViewSyncProps> = ({ position, zoom, minZoom, maxZoom, onPosit
             onZoomChange(Math.round(viewZoom));
         }
 
-        const position3857 = fromLonLat(position);
-        if (Math.abs(center[0] - position3857[0]) > 1 && Math.abs(center[1] - position3857[1]) > 1) {
+        if (hasMoved(center, fromLonLat(position))) {
             onPositionChange(toLonLat(center));
         }
     });
@@ -78,7 +78,7 @@ const ViewSync: FC<ViewSyncProps> = ({ position, zoom, minZoom, maxZoom, onPosit
         const center = view.getCenter();
         const position3857 = fromLonLat(position);
         // tolérance d’un mètre : sans elle, l’aller-retour avec le formulaire peut boucler
-        if (!center || Math.abs(center[0] - position3857[0]) > 1 || Math.abs(center[1] - position3857[1]) > 1) {
+        if (!center || hasMoved(center, position3857)) {
             view.setCenter(position3857);
         }
     }, [map, position]);
@@ -143,7 +143,7 @@ const CenteringMap: FC<CenteringMapProps> = (props) => {
     }, [markerPoint, position]);
 
     return (
-        <OlMap className={classes.map} view={{ center: fromLonLat(position), zoom, minZoom, maxZoom }} defaultInteractions={false}>
+        <OlMap className={classes.map} view={{ center: fromLonLat(position), zoom, minZoom, maxZoom, constrainResolution: true }} defaultInteractions={false}>
             <OlLayer layer={bgLayer} />
             <OlLayer layer={maskLayer} />
             <OlLayer layer={markerLayer} />
