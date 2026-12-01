@@ -38,6 +38,13 @@ describe("buildMbStyle", () => {
         expect(sourceLayers(style)).toEqual([["pyramide", "table_a"]]);
     });
 
+    it("sans source-layer ni table dans le flux : le nom du flux", () => {
+        const withoutTables = { ...service, tms_metadata: { ...service.tms_metadata, vector_layers: [] } } as unknown as Service;
+        const style = buildMbStyle(withoutTables, { version: 8, sources: {}, layers: [{ id: "fond", type: "background" }] });
+
+        expect(sourceLayers(style)).toEqual([["pyramide", "pyramide"]]);
+    });
+
     it("lève sans métadonnées TMS", () => {
         expect(() => buildMbStyle(withoutMetadata, mapbox)).toThrow("Métadonnées du service TMS manquantes");
     });
