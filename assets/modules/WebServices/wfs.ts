@@ -76,7 +76,8 @@ export function createWfsLayers(service: Service, featureTypes: WfsFeatureType[]
                         success?.(features);
                     })
                     .catch(() => {
-                        source.removeLoadedExtent(extent);
+                        // l’emprise demandée, pas celle de la couche : elle sera redemandée
+                        source.removeLoadedExtent(ext);
                         failure?.();
                     });
             },

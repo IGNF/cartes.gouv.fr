@@ -4,7 +4,7 @@ import WMTSCapabilities from "ol/format/WMTSCapabilities";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
 import VectorTileLayer from "ol/layer/VectorTile";
-import { transformExtent } from "ol/proj";
+import { get as getProjection, transformExtent } from "ol/proj";
 import TileWMS from "ol/source/TileWMS";
 import VectorSource from "ol/source/Vector";
 import VectorTileSource from "ol/source/VectorTile";
@@ -106,6 +106,19 @@ describe("couches par type de flux", () => {
         const layers = createWfsLayers(wfsService(["a", "absente"]), [featureType("a"), featureType("b")]);
 
         expect(layers.map((layer) => layer.get("name") as string)).toEqual(["ns:a"]);
+    });
+
+    it("WFS : une emprise en échec est redemandée", async () => {
+        const fetchMock = stubFetch("erreur", false);
+        const source = createWfsLayers(wfsService(["a"]), [featureType("a")])[0].getSource()!;
+        const projection = getProjection("EPSG:3857")!;
+
+        source.loadFeatures(extent3857, 100, projection);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        await new Promise((resolve) => setTimeout(resolve));
+        source.loadFeatures(extent3857, 100, projection);
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it("WMS : une couche tuilée", () => {
