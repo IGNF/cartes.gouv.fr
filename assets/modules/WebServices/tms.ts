@@ -6,6 +6,7 @@ import VectorTileSource from "ol/source/VectorTile";
 import type { Service } from "@/@types/app";
 import type { TMSResponse } from "@/@types/tms";
 import { getAttribution } from "./attribution";
+import { readDocument } from "./readDocument";
 
 export function getTmsLayerNames(service: Service): string[] {
     return (service.tms_metadata?.vector_layers ?? []).map((layer) => layer.id);
@@ -22,11 +23,8 @@ export async function fetchTmsDocument(service: Service, signal?: AbortSignal): 
         throw new Error(`TMS URL in service ${service._id} does not exist`);
     }
 
-    const response = await fetch(tmsUrl, { signal });
-    if (!response.ok) throw new Error(`Error fetching URL ${tmsUrl}.`);
-
     const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "" });
-    return parser.parse(await response.text()) as TMSResponse;
+    return parser.parse(await readDocument(tmsUrl, signal)) as TMSResponse;
 }
 
 export function createTmsLayers(service: Service, document: TMSResponse): VectorTileLayer[] {

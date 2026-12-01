@@ -62,7 +62,7 @@ describe.each([
             (url: string) =>
                 new Promise((resolve) => {
                     const id = new URL(url).pathname.slice(1);
-                    pending[id] = (ok) => resolve({ ok, text: () => Promise.resolve(wfsXml(id)) });
+                    pending[id] = (ok) => resolve({ ok, status: ok ? 200 : 500, text: () => Promise.resolve(wfsXml(id)) });
                 })
         );
         vi.stubGlobal("fetch", fetchMock);

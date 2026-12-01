@@ -7,6 +7,7 @@ import TileWMS from "ol/source/TileWMS";
 import type { Service } from "@/@types/app";
 import { getRequestInfo } from "@/utils";
 import { getAttribution } from "./attribution";
+import { readDocument } from "./readDocument";
 
 import olDefaults from "@/data/ol-defaults.json";
 
@@ -25,12 +26,7 @@ export function getWmsLayerNames(service: Service): string[] {
 export async function fetchWmsDocument(service: Service, signal?: AbortSignal): Promise<WmsCapabilities> {
     const requestInfo = getWmsRequestInfo(service);
     const url = `${requestInfo.base_url}?service=${requestInfo.service}&version=${requestInfo.version}&request=GetCapabilities`;
-    const response = await fetch(url, { signal });
-    if (!response.ok) {
-        throw new Error("GetCapabilities failed");
-    }
-
-    return new WMSCapabilities().read(await response.text()) as WmsCapabilities;
+    return new WMSCapabilities().read(await readDocument(url, signal)) as WmsCapabilities;
 }
 
 export function createWmsLayers(service: Service, capabilities: WmsCapabilities): TileLayer<TileWMS>[] {

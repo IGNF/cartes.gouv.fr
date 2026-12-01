@@ -2,6 +2,7 @@ import { fr } from "@codegouvfr/react-dsfr";
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import { type Service } from "@/@types/app";
 import ServiceMap from "@/components/Utils/ServiceMap";
+import ServiceMapAlert from "@/components/Utils/ServiceMapAlert";
 import StylesList from "@/entrepot/pages/service/view/Style/StylesList";
 import useServiceRights from "@/hooks/useServiceRights";
 import { useTranslation } from "@/i18n";
@@ -23,16 +24,18 @@ export default function ServicePreviewSection({ datastoreId, datasheetName, serv
     const typeInfos = service.configuration.type_infos;
     const bbox = "bbox" in typeInfos ? typeInfos.bbox : undefined;
 
-    // flux non affichable (type inconnu, capacités illisibles) : carte sans couche de flux
-    const { layers: olLayers } = useServiceLayers(service, { enabled: service.open });
+    const { layers: olLayers, error } = useServiceLayers(service, { enabled: service.open });
 
     const currentStyle = service.configuration.styles?.find((style) => style.current);
 
     const preview = !service.open ? (
         <Alert severity="info" small description={t("preview.restricted")} />
     ) : (
-        // sans emprise : carte au centre par défaut
-        <ServiceMap key={service._id} layers={olLayers} currentStyle={currentStyle} type={service.type} bbox={bbox} />
+        <>
+            <ServiceMapAlert error={error} />
+            {/* sans emprise : carte au centre par défaut */}
+            <ServiceMap key={service._id} layers={olLayers} currentStyle={currentStyle} type={service.type} bbox={bbox} />
+        </>
     );
 
     return (

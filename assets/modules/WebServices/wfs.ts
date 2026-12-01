@@ -9,6 +9,7 @@ import VectorSource from "ol/source/Vector";
 import type { Service } from "@/@types/app";
 import { getRequestInfo } from "@/utils";
 import { getAttribution } from "./attribution";
+import { readDocument } from "./readDocument";
 
 import olDefaults from "@/data/ol-defaults.json";
 
@@ -35,12 +36,7 @@ export async function fetchWfsDocument(service: Service, signal?: AbortSignal): 
 
     const requestInfo = getRequestInfo(url);
     const params = new URLSearchParams({ service: requestInfo.service, request: "GetCapabilities", version: requestInfo.version });
-    const response = await fetch(`${requestInfo.base_url}?${params.toString()}`, { signal });
-    if (!response.ok) {
-        throw new Error("GetCapabilities failed");
-    }
-
-    const xml = await response.text();
+    const xml = await readDocument(`${requestInfo.base_url}?${params.toString()}`, signal);
     const parsed = parser.parse(xml) as { "wfs:WFS_Capabilities": { FeatureTypeList: { FeatureType?: WfsFeatureType | WfsFeatureType[] } } };
     // fast-xml-parser rend un objet pour une seule table, rien pour aucune
     return [parsed["wfs:WFS_Capabilities"]["FeatureTypeList"]["FeatureType"] ?? []].flat();

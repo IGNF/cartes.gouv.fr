@@ -6,6 +6,7 @@ import type { Service } from "@/@types/app";
 import type { Capabilities } from "@/@types/ol";
 import { getRequestInfo } from "@/utils";
 import { getAttribution } from "./attribution";
+import { readDocument } from "./readDocument";
 
 export function getWmtsLayerNames(service: Service): string[] {
     return [service.layer_name];
@@ -19,12 +20,7 @@ export async function fetchWmtsDocument(service: Service, signal?: AbortSignal):
 
     const requestInfo = getRequestInfo(wmtsUrl);
     const params = new URLSearchParams({ service: requestInfo.service, request: "GetCapabilities", version: requestInfo.version });
-    const response = await fetch(`${requestInfo.base_url}?${params.toString()}`, { signal });
-    if (!response.ok) {
-        throw new Error("GetCapabilities failed");
-    }
-
-    return new WMTSCapabilities().read(await response.text()) as Capabilities;
+    return new WMTSCapabilities().read(await readDocument(`${requestInfo.base_url}?${params.toString()}`, signal)) as Capabilities;
 }
 
 /** Aucune couche si les capacités ne décrivent pas celle du flux. */

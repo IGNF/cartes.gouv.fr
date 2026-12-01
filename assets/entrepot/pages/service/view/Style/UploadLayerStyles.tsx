@@ -5,6 +5,7 @@ import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { GeostylerStyles, Service, StyleFormatEnum } from "@/@types/app";
 import UploadStyleFiles from "@/components/Utils/Geostyler/UploadStyleFiles";
 import ServiceMap from "@/components/Utils/ServiceMap";
+import ServiceMapAlert from "@/components/Utils/ServiceMapAlert";
 import { useStyleForm } from "@/contexts/StyleFormContext";
 import TMSStyleTools from "@/modules/Style/TMSStyleFilesManager/TMSStyleTools";
 import { useServiceLayers } from "@/modules/WebServices";
@@ -28,7 +29,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
     const { isMapbox, isTms, styleFormats } = useStyleForm();
 
     const bbox = "bbox" in service.configuration.type_infos ? service.configuration.type_infos.bbox : undefined;
-    const { layers: olLayers } = useServiceLayers(service);
+    const { layers: olLayers, error } = useServiceLayers(service);
 
     const styleFiles = useWatch({
         name: "style_files",
@@ -88,6 +89,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                     <div className={fr.cx("fr-grid-row", "fr-mt-10v")}>
                         <h2 className={fr.cx("fr-mb-4v")}>Aperçu</h2>
                     </div>
+                    <ServiceMapAlert error={error} />
                     <div className={fr.cx("fr-grid-row", "fr-mb-4v")}>
                         {/* sans emprise : carte au centre par défaut */}
                         <ServiceMap key={service._id} layers={olLayers} type={service.type} currentStyle={currentStyle} bbox={bbox} />

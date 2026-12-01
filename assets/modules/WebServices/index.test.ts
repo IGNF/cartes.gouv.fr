@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OfferingTypeEnum, StoredDataTypeEnum, type Service } from "@/@types/app";
 import type { Capabilities } from "@/@types/ol";
 import type { TMSResponse } from "@/@types/tms";
-import { getLayerNames, getServiceLayers } from ".";
+import { getLayerNames, getServiceLayers, ServiceReadError } from ".";
 import { createTmsLayers } from "./tms";
 import { createWfsLayers, type WfsFeatureType } from "./wfs";
 import { createWmsLayers, type WmsCapabilities } from "./wms";
@@ -83,7 +83,7 @@ const texts = (layer: { get: (key: string) => unknown }) => [layer.get("name"), 
 const extent3857 = transformExtent([4, 49, 5, 50], "EPSG:4326", "EPSG:3857");
 
 const stubFetch = (body: string, ok = true) => {
-    const fetchMock = vi.fn(() => Promise.resolve({ ok, statusText: ok ? "OK" : "Internal Server Error", text: () => Promise.resolve(body) }));
+    const fetchMock = vi.fn(() => Promise.resolve({ ok, status: ok ? 200 : 500, text: () => Promise.resolve(body) }));
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
 };
@@ -233,6 +233,32 @@ describe("getServiceLayers", () => {
         stubFetch(body, ok);
 
         await expect(getServiceLayers(service)).rejects.toThrow();
+    });
+});
+
+describe("raison d’un échec de lecture", () => {
+    it("réponse en erreur : le code HTTP", async () => {
+        stubFetch("erreur", false);
+
+        await expect(getServiceLayers(wmsService)).rejects.toMatchObject({ reason: "http", status: 500 });
+    });
+
+    it("service injoignable", async () => {
+        vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+
+        const error: unknown = await getServiceLayers(wmtsService).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ServiceReadError);
+        expect(error).toMatchObject({ reason: "network" });
+    });
+
+    it("lecture annulée : l’erreur d’origine", async () => {
+        const controller = new AbortController();
+        controller.abort();
+        const abortError = new DOMException("Aborted", "AbortError");
+        vi.stubGlobal("fetch", () => Promise.reject(abortError));
+
+        await expect(getServiceLayers(tmsService, controller.signal)).rejects.toBe(abortError);
     });
 });
 

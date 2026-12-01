@@ -72,3 +72,5 @@ export function useServiceLayers(service: Service, { enabled = true }: { enabled
     const current = enabled && state?.serviceId === service._id ? state : undefined;
     return { layers: current?.layers ?? NO_LAYERS, error: current?.error };
 }
+
+export { ServiceReadError } from "./readDocument";
