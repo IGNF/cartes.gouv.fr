@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import MapboxStyleParser from "geostyler-mapbox-parser";
 import type { ReadStyleResult } from "geostyler-style";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ValidationError, type TestContext } from "yup";
@@ -144,11 +145,24 @@ describe("validateMapboxStyle", () => {
     });
 
     it("propriétés non prises en charge, puis avertissements : texte brut", async () => {
-        stubRead(mbParser, { unsupportedProperties: unsupported, warnings: ["attention"] });
+        stubRead(MapboxStyleParser.prototype, { unsupportedProperties: unsupported, warnings: ["attention"] });
         await expect(validateMapboxStyle(mapbox, layerNames)).resolves.toEqual({ raw: JSON.stringify(unsupported) });
 
-        stubRead(mbParser, { warnings: ["attention"] });
+        stubRead(MapboxStyleParser.prototype, { warnings: ["attention"] });
         await expect(validateMapboxStyle(mapbox, layerNames)).resolves.toEqual({ raw: '["attention"]' });
+    });
+
+    it("ne dépend pas d’un style lu avant par l’analyseur partagé", async () => {
+        // un style lu pour l’aperçu a laissé son sprite dans l’analyseur partagé
+        (mbParser as unknown as { spriteBaseUrl?: string }).spriteBaseUrl = "https://example.test/sprite";
+        vi.stubGlobal("fetch", () => Promise.resolve({ json: () => Promise.resolve({ repere: { width: 8, height: 8, x: 0, y: 0, pixelRatio: 1 } }) }));
+        const withIcon = changed((style) => Object.assign(style.layers[1], { type: "symbol", paint: {}, layout: { "icon-image": "repere" } }));
+
+        // sans sprite déclaré, l’icône ne se résout pas
+        await expect(validateMapboxStyle(withIcon, layerNames)).resolves.toEqual({ raw: "[{}]" });
+
+        (mbParser as unknown as { spriteBaseUrl?: string }).spriteBaseUrl = undefined;
+        vi.unstubAllGlobals();
     });
 
     it("toute autre exception, par exemple sans layers : son message", async () => {

@@ -1,7 +1,7 @@
-import type { MbStyle } from "geostyler-mapbox-parser";
+import MapboxStyleParser, { type MbStyle } from "geostyler-mapbox-parser";
 
 import type { Service, StyleFormat } from "@/@types/app";
-import { mbParser, qgisParser, sldParser } from "@/modules/Style/parsers";
+import { qgisParser, sldParser } from "@/modules/Style/parsers";
 import { getLayerNames } from "@/modules/WebServices";
 
 /** Premier problème d’un fichier de style : une clé de traduction, ou un texte brut venu de l’analyseur. */
@@ -74,7 +74,8 @@ export async function validateMapboxStyle(text: string, layerNames: string[]): P
             if (!layerNames.includes(sourceLayer)) return mapboxProblem("source_layer_not_matching", { layer: sourceLayer });
         }
 
-        const { warnings, errors, unsupportedProperties } = await mbParser.readStyle(mapboxStyle);
+        // analyseur neuf : le partagé garde le sprite du dernier style lu
+        const { warnings, errors, unsupportedProperties } = await new MapboxStyleParser().readStyle(mapboxStyle);
         if (errors) return { raw: JSON.stringify(errors) };
         if (unsupportedProperties) return { raw: JSON.stringify(unsupportedProperties) };
         if (warnings) return { raw: JSON.stringify(warnings) };
