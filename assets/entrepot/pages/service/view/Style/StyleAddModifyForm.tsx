@@ -27,7 +27,7 @@ import RQKeys from "../../../../../modules/entrepot/RQKeys";
 import { ApiError } from "../../../../../modules/jsonFetch";
 import { getApiErrorMessage } from "../../../../../modules/apiError";
 import { getLayerNames } from "../../../../../modules/WebServices";
-import validations from "../../../../../validations";
+import { yupStyleTest } from "../../../../../validations/yupStyleTest";
 import api from "../../../../api";
 import UploadLayerStyles from "./UploadLayerStyles";
 
@@ -108,7 +108,7 @@ const StyleAddModifyForm: FC<StyleAddModifyFormProps> = (props) => {
                                     }
 
                                     const format = styleFormats[layerName] ?? StyleFormatEnum.SLD;
-                                    return validations.getValidator(service, format).validate(value, ctx);
+                                    return yupStyleTest(value, format, service, ctx);
                                 },
                             });
 
