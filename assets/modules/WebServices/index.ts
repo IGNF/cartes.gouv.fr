@@ -64,10 +64,7 @@ const getLayersKey = (service: Service) =>
         "attribution" in service.configuration ? service.configuration.attribution : undefined,
     ]);
 
-/**
- * `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue.
- * Les couches ne sont reconstruites que si ce dont elles sont faites change (URL, métadonnées, attribution).
- */
+/** `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue. Un flux qui ne change que de styles garde ses couches. */
 export function useServiceLayers(service: Service, { enabled = true }: { enabled?: boolean } = {}): { layers: Layer[]; error: unknown } {
     const [state, setState] = useState<{ serviceId: string; layers: Layer[]; error?: unknown }>();
     // le flux lu n’est remplacé que si ses couches doivent être reconstruites

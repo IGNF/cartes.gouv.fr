@@ -21,10 +21,7 @@ async function readStyleEntry(entry: StyleLayer | GeostylerStyle | undefined, si
     return { text: await response.text(), format: extension === "sld" || extension === "qml" ? extension : "mapbox" };
 }
 
-/**
- * Applique aux couches WFS et TMS leur entrée du style.
- * Sans style, sans entrée pour la couche ou sur un échec, la couche revient au style par défaut d’OpenLayers.
- */
+/** Applique aux couches WFS et TMS leur entrée du style ; sans entrée ou sur un échec, la couche revient au style par défaut. */
 export function useLayerStyle(layers: BaseLayer[], style: CartesStyle | GeostylerStyles | undefined): void {
     useEffect(() => {
         const controller = new AbortController();
