@@ -21,6 +21,9 @@ export async function fetchWmtsDocument(service: Service, signal?: AbortSignal):
     const requestInfo = getRequestInfo(wmtsUrl);
     const params = new URLSearchParams({ service: requestInfo.service, request: "GetCapabilities", version: requestInfo.version });
     const response = await fetch(`${requestInfo.base_url}?${params.toString()}`, { signal });
+    if (!response.ok) {
+        throw new Error("GetCapabilities failed");
+    }
 
     return new WMTSCapabilities().read(await response.text()) as Capabilities;
 }

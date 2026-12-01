@@ -202,6 +202,8 @@ describe("getServiceLayers", () => {
         ["type de pyramide inconnu", asService({ type: OfferingTypeEnum.WMTSTMS, configuration: { pyramid: { type: "INCONNU" } } }), wmsXml, true],
         ["WMS sans URL", asService({ type: OfferingTypeEnum.WMSRASTER, urls: [] }), wmsXml, true],
         ["URL mal formée", asService({ type: OfferingTypeEnum.WFS, urls: [{ url: "pas une url" }] }), wfsXml(["a"]), true],
+        ["GetCapabilities WFS en erreur", wfsService(["a"]), wfsXml(["a", "b"]), false],
+        ["GetCapabilities WMTS en erreur", wmtsService, wmtsXml, false],
         ["GetCapabilities WMS en erreur", wmsService, "erreur", false],
         ["couche absente des capacités WMS", asService({ ...wmsService, urls: [{ url: "https://example.test/wms?layers=absente" }] }), wmsXml, true],
         ["URL WMTS absente", asService({ ...wmtsService, urls: [] }), wmtsXml, true],

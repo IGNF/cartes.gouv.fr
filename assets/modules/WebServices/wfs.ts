@@ -36,6 +36,9 @@ export async function fetchWfsDocument(service: Service, signal?: AbortSignal): 
     const requestInfo = getRequestInfo(url);
     const params = new URLSearchParams({ service: requestInfo.service, request: "GetCapabilities", version: requestInfo.version });
     const response = await fetch(`${requestInfo.base_url}?${params.toString()}`, { signal });
+    if (!response.ok) {
+        throw new Error("GetCapabilities failed");
+    }
 
     const xml = await response.text();
     const parsed = parser.parse(xml) as { "wfs:WFS_Capabilities": { FeatureTypeList: { FeatureType: WfsFeatureType[] } } };
