@@ -13,7 +13,7 @@ import { useStyleForm } from "@/contexts/StyleFormContext";
 import { useTranslation } from "@/i18n";
 import TMSStyleTools from "@/modules/Style/TMSStyleFilesManager/TMSStyleTools";
 import { encodeKey, getFileExtension } from "@/utils";
-import { getParserForExtension, mbParser, sldParser } from "@/utils/geostyler";
+import { getParserForExtension, mbParser, sldParser } from "@/modules/Style/parsers";
 import ConfirmDialog, { ConfirmDialogModal } from "../ConfirmDialog";
 import LoadingText from "../LoadingText";
 import useStylesHandler from "./useStylesHandler";

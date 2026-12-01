@@ -6,7 +6,7 @@ import { FC, memo, useState } from "react";
 import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
-import { mbParser, qgisParser, sldParser } from "@/utils/geostyler";
+import { mbParser, qgisParser, sldParser } from "@/modules/Style/parsers";
 
 import "geostyler/dist/index.css";
 

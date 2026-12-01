@@ -2,9 +2,9 @@ import MapboxStyleParser from "geostyler-mapbox-parser";
 import OlStyleParser from "geostyler-openlayers-parser";
 import QGISStyleParser from "geostyler-qgis-parser";
 import SldStyleParser from "geostyler-sld-parser";
-import { StyleParser } from "geostyler-style";
+import type { StyleParser } from "geostyler-style";
 
-import { CartesStyle, GeostylerStyles, StyleFormatEnum } from "@/@types/app";
+import { StyleFormatEnum, type StyleFormat } from "@/@types/app";
 
 export const sldParser = new SldStyleParser({
     builderOptions: {
@@ -24,11 +24,7 @@ export const mbParser = new MapboxStyleParser({
 
 export const olParser = new OlStyleParser();
 
-export function isCarteStyle(style: CartesStyle | GeostylerStyles): style is CartesStyle {
-    return "name" in style && "layers" in style;
-}
-
-export function getParserForFormat(format: StyleFormatEnum): StyleParser {
+export function getParserForFormat(format: StyleFormat): StyleParser {
     switch (format) {
         case StyleFormatEnum.Mapbox:
             return mbParser;
@@ -39,10 +35,6 @@ export function getParserForFormat(format: StyleFormatEnum): StyleParser {
         default:
             throw new Error(`No parser available for format: ${String(format)}`);
     }
-}
-
-export function getParsersForFormats(formats: StyleFormatEnum[]): StyleParser[] {
-    return formats.map((format) => getParserForFormat(format));
 }
 
 export function getParserForExtension(extension: string | undefined): StyleParser {

@@ -1,0 +1,28 @@
+{
+    "version": 8,
+    "name": "Exemple",
+    "sources": {
+        "source_a": {
+            "type": "vector",
+            "tiles": ["https://example.test/tms/1.0.0/source_a/{z}/{x}/{y}.pbf"],
+            "minzoom": 6,
+            "maxzoom": 14
+        }
+    },
+    "layers": [
+        {
+            "id": "trait_a",
+            "type": "line",
+            "paint": { "line-color": "#114cd6", "line-width": 1 },
+            "source": "source_a",
+            "source-layer": "couche_a"
+        },
+        {
+            "id": "point_b",
+            "type": "circle",
+            "paint": { "circle-color": "#ff0000" },
+            "source": "source_a",
+            "source-layer": "couche_b"
+        }
+    ]
+}

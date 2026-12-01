@@ -8,7 +8,8 @@ import VectorLayer from "ol/layer/Vector";
 import VectorTileLayer from "ol/layer/VectorTile";
 import VectorSource from "ol/source/Vector";
 
-import { isCarteStyle, mbParser, qgisParser, sldParser } from "@/utils/geostyler";
+import { isCarteStyle } from "./matchStyle";
+import { mbParser, qgisParser, sldParser } from "./parsers";
 import { CartesStyle, GeostylerStyle, GeostylerStyles, StyleLayer } from "../../@types/app";
 import { getFileExtension } from "../../utils";
 

@@ -1,7 +1,7 @@
 import { AnyLayer, Sources as MbSources, Style as MbStyle, VectorSource } from "mapbox-gl";
 
 import { Service, StyleFormatEnum } from "@/@types/app";
-import { getParserForFormat, mbParser } from "@/utils/geostyler";
+import { getParserForFormat, mbParser } from "@/modules/Style/parsers";
 
 export default class TMSStyleTools {
     buildMbStyle(service: Service, style: string | MbStyle): MbStyle {
