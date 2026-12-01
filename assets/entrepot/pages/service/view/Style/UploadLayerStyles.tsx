@@ -27,6 +27,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
 
     const { isMapbox, isTms, styleFormats } = useStyleForm();
 
+    const bbox = "bbox" in service.configuration.type_infos ? service.configuration.type_infos.bbox : undefined;
     const { layers: olLayers } = useServiceLayers(service);
 
     const styleFiles = useWatch({
@@ -88,15 +89,8 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                         <h2 className={fr.cx("fr-mb-4v")}>Aperçu</h2>
                     </div>
                     <div className={fr.cx("fr-grid-row", "fr-mb-4v")}>
-                        {"bbox" in service.configuration.type_infos && service.configuration.type_infos.bbox !== undefined && (
-                            <ServiceMap
-                                key={service._id}
-                                layers={olLayers}
-                                type={service.type}
-                                currentStyle={currentStyle}
-                                bbox={service.configuration.type_infos.bbox}
-                            />
-                        )}
+                        {/* sans emprise : carte au centre par défaut */}
+                        <ServiceMap key={service._id} layers={olLayers} type={service.type} currentStyle={currentStyle} bbox={bbox} />
                     </div>
                 </>
             )}

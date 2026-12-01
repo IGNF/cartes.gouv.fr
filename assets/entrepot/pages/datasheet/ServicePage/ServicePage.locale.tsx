@@ -30,7 +30,6 @@ const { i18n } = declareComponentKeys<
     | "permissions.manage"
     | "section.preview"
     | "preview.restricted"
-    | "preview.no_bbox"
     | "section.report"
     | "report.configuration"
     | "report.offering"
@@ -83,7 +82,6 @@ export const ServicePageFrTranslations: Translations<"fr">["ServicePage"] = {
     "permissions.manage": "Gérer les permissions",
     "section.preview": "Aperçu",
     "preview.restricted": "Aperçu indisponible : ce flux est restreint, il ne s’affiche qu’avec une clé d’accès.",
-    "preview.no_bbox": "Aperçu indisponible : l’emprise du flux est inconnue.",
     "section.report": "Rapport de génération",
     "report.configuration": "Configuration",
     "report.offering": "Offre",
@@ -123,7 +121,6 @@ export const ServicePageEnTranslations: Translations<"en">["ServicePage"] = {
     "permissions.manage": "Manage permissions",
     "section.preview": "Preview",
     "preview.restricted": "Preview unavailable: this service is restricted, it only displays with an access key.",
-    "preview.no_bbox": "Preview unavailable: the service extent is unknown.",
     "section.report": "Generation report",
     "report.configuration": "Configuration",
     "report.offering": "Offering",

@@ -22,18 +22,16 @@ export default function ServicePreviewSection({ datastoreId, datasheetName, serv
 
     const typeInfos = service.configuration.type_infos;
     const bbox = "bbox" in typeInfos ? typeInfos.bbox : undefined;
-    const showMap = service.open && bbox !== undefined;
 
     // flux non affichable (type inconnu, capacités illisibles) : carte sans couche de flux
-    const { layers: olLayers } = useServiceLayers(service, { enabled: showMap });
+    const { layers: olLayers } = useServiceLayers(service, { enabled: service.open });
 
     const currentStyle = service.configuration.styles?.find((style) => style.current);
 
     const preview = !service.open ? (
         <Alert severity="info" small description={t("preview.restricted")} />
-    ) : bbox === undefined ? (
-        <p className={fr.cx("fr-mb-0")}>{t("preview.no_bbox")}</p>
     ) : (
+        // sans emprise : carte au centre par défaut
         <ServiceMap key={service._id} layers={olLayers} currentStyle={currentStyle} type={service.type} bbox={bbox} />
     );
 
