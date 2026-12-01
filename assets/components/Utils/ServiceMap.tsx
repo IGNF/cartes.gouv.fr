@@ -11,7 +11,7 @@ import { tss } from "tss-react";
 import { type CartesStyle, type GeostylerStyles, OfferingTypeEnum } from "@/@types/app";
 import type { BoundingBox } from "@/@types/entrepot";
 import { OlControl, OlLayer, OlMap, useConst, useOlMap } from "@/lib/react-ol";
-import StyleHelper from "@/modules/Style/StyleHelper";
+import { useLayerStyle } from "@/modules/Style/useLayerStyle";
 import DataLayerGetFeatureInfo from "@/modules/map/DataLayerGetFeatureInfo";
 import MapLoadingIndicator from "@/modules/map/MapLoadingIndicator";
 import usePlanIgnWmtsLayer from "@/modules/map/usePlanIgnWmtsLayer";
@@ -43,14 +43,6 @@ const FitBbox: FC<{ bbox: BoundingBox }> = ({ bbox }) => {
     return null;
 };
 
-const LayerStyles: FC<Pick<ServiceMapProps, "layers" | "currentStyle">> = ({ layers, currentStyle }) => {
-    useEffect(() => {
-        layers.forEach((layer) => void StyleHelper.applyStyle(layer, currentStyle));
-    }, [layers, currentStyle]);
-
-    return null;
-};
-
 const FeatureInfoControl: FC = () => {
     const control = useConst(() => new DataLayerGetFeatureInfo());
 
@@ -59,6 +51,7 @@ const FeatureInfoControl: FC = () => {
 
 const ServiceMap: FC<ServiceMapProps> = ({ layers, currentStyle, bbox, type }) => {
     const { classes } = useStyles();
+    useLayerStyle(layers, currentStyle);
 
     const bgLayer = usePlanIgnWmtsLayer();
     const zoom = useConst(() => new GeoportalZoom({ position: "top-left" }));
@@ -99,7 +92,6 @@ const ServiceMap: FC<ServiceMapProps> = ({ layers, currentStyle, bbox, type }) =
             {/* WMS vecteur seulement : le contrôle insère sans filtre le HTML des propriétés des couches vecteur (WFS, TMS) */}
             {type === OfferingTypeEnum.WMSVECTOR && <FeatureInfoControl />}
             {bbox !== undefined && <FitBbox bbox={bbox} />}
-            <LayerStyles layers={layers} currentStyle={currentStyle} />
             <MapLoadingIndicator />
         </OlMap>
     );
