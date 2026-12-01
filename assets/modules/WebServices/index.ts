@@ -14,8 +14,12 @@ type ServiceKind = {
 
 const readThenCreate =
     <D>(fetchDocument: (service: Service, signal?: AbortSignal) => Promise<D>, createLayers: (service: Service, document: D) => Layer[]) =>
-    async (service: Service, signal?: AbortSignal) =>
-        createLayers(service, await fetchDocument(service, signal));
+    async (service: Service, signal?: AbortSignal) => {
+        const layers = createLayers(service, await fetchDocument(service, signal));
+        // un flux sans couche à dessiner est un échec, pour qu’il soit signalé
+        if (layers.length === 0) throw new Error(`Le document du flux ${service._id} ne décrit aucune de ses couches`);
+        return layers;
+    };
 
 const wfs: ServiceKind = { getLayerNames: getWfsLayerNames, getLayers: readThenCreate(fetchWfsDocument, createWfsLayers) };
 const wms: ServiceKind = { getLayerNames: getWmsLayerNames, getLayers: readThenCreate(fetchWmsDocument, createWmsLayers) };
@@ -41,7 +45,7 @@ export function getLayerNames(service: Service): string[] {
     return getServiceKind(service).getLayerNames(service);
 }
 
-/** Lit le document du flux puis construit ses couches. Tout échec est une promesse rejetée. */
+/** Lit le document du flux puis construit ses couches. Tout échec est une promesse rejetée, y compris un flux sans aucune couche. */
 export async function getServiceLayers(service: Service, signal?: AbortSignal): Promise<Layer[]> {
     return getServiceKind(service).getLayers(service, signal);
 }

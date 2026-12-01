@@ -196,12 +196,6 @@ describe("getServiceLayers", () => {
         await expect(getServiceLayers(wfsService(["a"]))).resolves.toHaveLength(1);
     });
 
-    it("WFS : des capacités sans table ne donnent aucune couche", async () => {
-        stubFetch(wfsXml([]));
-
-        await expect(getServiceLayers(wfsService(["a"]))).resolves.toEqual([]);
-    });
-
     it("TMS sans métadonnées : rejet sans lecture", async () => {
         const fetchMock = stubFetch(tmsXml);
 
@@ -209,10 +203,10 @@ describe("getServiceLayers", () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("WFS sans URL : aucune couche, aucune lecture", async () => {
+    it("WFS sans URL : rejet sans lecture", async () => {
         const fetchMock = stubFetch("");
 
-        await expect(getServiceLayers(wfsService([]))).resolves.toEqual([]);
+        await expect(getServiceLayers(wfsService([]))).rejects.toThrow();
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
@@ -225,6 +219,9 @@ describe("getServiceLayers", () => {
         ["GetCapabilities WMTS en erreur", wmtsService, wmtsXml, false],
         ["GetCapabilities WMS en erreur", wmsService, "erreur", false],
         ["couche absente des capacités WMS", asService({ ...wmsService, urls: [{ url: "https://example.test/wms?layers=absente" }] }), wmsXml, true],
+        ["capacités WFS sans table", wfsService(["a"]), wfsXml([]), true],
+        ["table absente des capacités WFS", wfsService(["a"]), wfsXml(["b"]), true],
+        ["couche absente des capacités WMTS", asService({ ...wmtsService, layer_name: "absente" }), wmtsXml, true],
         ["URL WMTS absente", asService({ ...wmtsService, urls: [] }), wmtsXml, true],
         ["URL TMS absente", asService({ ...tmsService, urls: [] }), tmsXml, true],
         ["métadonnées TMS absentes", asService({ ...tmsService, tms_metadata: undefined }), tmsXml, true],
