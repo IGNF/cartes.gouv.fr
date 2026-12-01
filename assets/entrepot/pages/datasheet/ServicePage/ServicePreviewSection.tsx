@@ -1,7 +1,7 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import { type Service } from "@/@types/app";
-import RMap from "@/components/Utils/RMap";
+import ServiceMap from "@/components/Utils/ServiceMap";
 import StylesList from "@/entrepot/pages/service/view/Style/StylesList";
 import useServiceRights from "@/hooks/useServiceRights";
 import { useTranslation } from "@/i18n";
@@ -34,7 +34,7 @@ export default function ServicePreviewSection({ datastoreId, datasheetName, serv
     ) : bbox === undefined ? (
         <p className={fr.cx("fr-mb-0")}>{t("preview.no_bbox")}</p>
     ) : (
-        <RMap key={service._id} layers={olLayers} currentStyle={currentStyle} type={service.type} bbox={bbox} />
+        <ServiceMap key={service._id} layers={olLayers} currentStyle={currentStyle} type={service.type} bbox={bbox} />
     );
 
     return (
