@@ -5,7 +5,6 @@ import { useMemo } from "react";
 import { sandboxCommunityId } from "@/env";
 import { findMembership } from "@/utils";
 import api from "../entrepot/api";
-import { ApiError } from "../modules/jsonFetch";
 import useUserQuery from "./queries/useUserQuery";
 
 type DatastoreSelectionInfo = {
@@ -23,17 +22,19 @@ const useDatastoreSelection = () => {
     const { data: user } = userQuery;
     const navigate = useNavigate();
 
-    const { mutate: addUserToSandbox } = useMutation<undefined, ApiError>({
+    // isPending couvre aussi le rafraîchissement de user_me : onSuccess est attendu par la mutation
+    const addToSandboxMutation = useMutation<undefined, Error>({
         mutationFn: () => {
             return api.user.addToSandbox();
         },
         onSuccess: async () => {
             // attendre le rafraîchissement de user_me avant de naviguer : l’entrepôt sandbox vient de l’appartenance
-            const { data: freshUser } = await userQuery.refetch();
+            const { data: freshUser } = await userQuery.refetch({ throwOnError: true });
             const datastoreId = sandboxCommunityId !== null ? findMembership(freshUser, { communityId: sandboxCommunityId })?.community?.datastore : undefined;
-            if (datastoreId) {
-                void navigate({ to: "/tableau-de-bord/entrepots/$datastoreId/donnees", params: { datastoreId } });
+            if (!datastoreId) {
+                throw new Error("Entrepôt de l’Espace Découverte absent du profil après l’ajout");
             }
+            void navigate({ to: "/tableau-de-bord/entrepots/$datastoreId/donnees", params: { datastoreId } });
         },
     });
 
@@ -68,7 +69,8 @@ const useDatastoreSelection = () => {
 
     return {
         datastoreList,
-        addUserToSandbox,
+        addUserToSandbox: () => addToSandboxMutation.mutate(),
+        addToSandboxMutation,
         query,
     };
 };

@@ -6,6 +6,7 @@ import Pagination from "@codegouvfr/react-dsfr/Pagination";
 import SearchBar from "@codegouvfr/react-dsfr/SearchBar";
 
 import { ListHeader } from "@/components/Layout/ListHeader";
+import AddToSandboxFeedback from "@/components/Utils/AddToSandboxFeedback";
 import useDatastoreSelection from "@/hooks/useDatastoreSelection";
 import { usePagination } from "@/hooks/usePagination";
 import { useTranslation } from "@/i18n";
@@ -18,7 +19,7 @@ const routeApi = getRouteApi("/_private/_panneau/tableau-de-bord/entrepots/");
 
 export default function DatastoreSelection() {
     const { t: tCommon } = useTranslation("Common");
-    const { datastoreList, addUserToSandbox, query } = useDatastoreSelection();
+    const { datastoreList, addUserToSandbox, addToSandboxMutation, query } = useDatastoreSelection();
 
     const { page, limit } = routeApi.useSearch();
 
@@ -41,6 +42,8 @@ export default function DatastoreSelection() {
                 refetch={query.refetch}
                 isFetching={query.isFetching}
             />
+
+            <AddToSandboxFeedback mutation={addToSandboxMutation} />
 
             <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
                 {paginatedItems.map((datastore) => (
