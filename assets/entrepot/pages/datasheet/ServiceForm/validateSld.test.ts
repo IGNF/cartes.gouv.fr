@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { validateSld } from "./validateSld";
+import { sldVersion, validateSld } from "./validateSld";
 
 const sld10 = (layers = "<NamedLayer><Name>communes</Name><UserStyle><FeatureTypeStyle>{rules}</FeatureTypeStyle></UserStyle></NamedLayer>", rules = rule10) =>
     `<?xml version="1.0" encoding="UTF-8"?>
@@ -63,5 +63,17 @@ describe("validateSld", () => {
     it("exige au moins une règle, chacune avec un symboliseur", () => {
         expect(validateSld(sld10(undefined, ""), "communes")).toEqual([{ code: "no_rule" }]);
         expect(validateSld(sld10(undefined, rule10 + "<Rule><Name>vide</Name></Rule>"), "communes")).toEqual([{ code: "rule_without_symbolizer" }]);
+    });
+});
+
+describe("sldVersion", () => {
+    it("lit la version de la racine d’un SLD", () => {
+        expect(sldVersion(sld10())).toBe("1.0.0");
+        expect(sldVersion(sld11)).toBe("1.1.0");
+    });
+
+    it("ne renvoie rien pour un texte qui n’est pas un SLD", () => {
+        expect(sldVersion("pas du XML")).toBeUndefined();
+        expect(sldVersion('<qgis version="3.28"/>')).toBeUndefined();
     });
 });

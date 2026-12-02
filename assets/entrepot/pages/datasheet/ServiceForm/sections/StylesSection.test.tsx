@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { serviceFormDefaultValues, type ServiceFormValues } from "../serviceFormSchema";
+import StylesSection from "./StylesSection";
+
+import line10Sld from "@/modules/Style/__fixtures__/line-1.0.0.sld?raw";
+import line11Sld from "@/modules/Style/__fixtures__/line-1.1.0.sld?raw";
+import fontMarkerQml from "@/modules/Style/__fixtures__/plu-font-marker.qml?raw";
+
+vi.mock("@/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("@/entrepot/api", () => ({ default: {} }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const table = { native_name: "troncon", selected: true, title: "", public_name: "", description: "", keywords: [], featureinfo_attributes: [] };
+
+let unmount: (() => void) | undefined;
+afterEach(() => unmount?.());
+
+const renderSection = async () => {
+    let form: UseFormReturn<ServiceFormValues> | undefined;
+    const queryClient = new QueryClient();
+    function Harness() {
+        form = useForm<ServiceFormValues>({ defaultValues: { ...serviceFormDefaultValues, tables: [table] } });
+        return (
+            <QueryClientProvider client={queryClient}>
+                <FormProvider {...form}>
+                    <StylesSection />
+                </FormProvider>
+            </QueryClientProvider>
+        );
+    }
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(<Harness />));
+    unmount = () => act(() => root.unmount());
+
+    const select = async (file: File) => {
+        const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+        if (!input) throw new Error("no file input");
+        Object.defineProperty(input, "files", { value: [file], configurable: true });
+        await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+        // la conversion se termine hors du premier rendu
+        await act(async () => vi.waitFor(() => expect(container.textContent).not.toContain("styles.converting")));
+    };
+    return { container, select, style: () => form?.getValues("tables.0.style") };
+};
+
+describe("StylesSection", () => {
+    it("convertit un SLD 1.1.0 en un fichier <table>.sld et affiche l’avertissement", async () => {
+        const { container, select, style } = await renderSection();
+
+        await select(new File([line11Sld], "cours.sld"));
+
+        expect(style()?.name).toBe("troncon.sld");
+        expect(await style()?.text()).toContain('version="1.0.0"');
+        expect(container.textContent).toContain("cours.sld");
+        expect(container.textContent).toContain("styles.converted");
+        expect(container.querySelector("pre code")?.textContent).toContain("<Name>troncon</Name>");
+    });
+
+    it("laisse le champ vide avec l’erreur pour un QML refusé", async () => {
+        const { container, select, style } = await renderSection();
+
+        await select(new File([fontMarkerQml], "pct.qml"));
+
+        expect(style()).toBeUndefined();
+        expect(container.textContent).toContain("styles.refusal.qml_symbol");
+    });
+
+    it("garde le même fichier pour un SLD 1.0.0", async () => {
+        const { container, select, style } = await renderSection();
+        const file = new File([line10Sld], "troncon.sld");
+
+        await select(file);
+
+        expect(style()).toBe(file);
+        expect(container.textContent).toContain("styles.intact");
+        expect(container.querySelector("pre")).toBeNull();
+    });
+});

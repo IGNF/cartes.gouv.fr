@@ -84,6 +84,19 @@ const { i18n } = declareComponentKeys<
     | "styles.current"
     | { K: "styles.download"; P: { table: string }; R: string }
     | "styles.download_error"
+    | "styles.converting"
+    | "styles.intact"
+    | "styles.converted"
+    | { K: "styles.rules_lost"; P: { lost: number; total: number }; R: string }
+    | { K: "styles.loss.sprite"; P: { rule: string }; R: string }
+    | { K: "styles.loss.fill_opacity"; P: { rule: string }; R: string }
+    | { K: "styles.loss.empty_symbol"; P: { rule: string }; R: string }
+    | { K: "styles.loss.raw"; P: { rule: string; text: string }; R: string }
+    | "styles.refusal.too_large"
+    | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
+    | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
+    | "styles.refusal.failed"
+    | "styles.refusal.qml_failed"
     | "featureinfo.enabled"
     | "featureinfo.hint"
     | "featureinfo.no_table"
@@ -227,16 +240,32 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "table.missing": "Cette table n’existe plus dans le jeu de données : elle ne sera plus publiée à l’enregistrement.",
     "table.styled": "Cette table a un style : modifier son nom technique ou la décocher détache ce style du flux.",
     "styles.label": "Ajouter un fichier de style",
-    "styles.hint": "Format supporté : SLD.",
+    "styles.hint": "Taille maximale : 5 Mo. Formats supportés : SLD, QML.",
     "styles.no_table": "Cochez d’abord une ou plusieurs tables.",
     "styles.raster": "Le style du flux dépend des données raster sources.",
     "styles.no_file": "Aucun fichier sélectionné.",
     "styles.browse": "Parcourir…",
-    "styles.change": "Modifier",
+    "styles.change": "Remplacer",
     "styles.remove": ({ table }) => `Retirer le fichier de style de la table ${table}`,
     "styles.current": "Style actuel conservé.",
     "styles.download": ({ table }) => `Télécharger le style actuel de la table ${table}`,
     "styles.download_error": "Le style actuel n’a pas pu être téléchargé.",
+    "styles.converting": "Conversion du fichier en cours…",
+    "styles.intact":
+        "Le style du SLD sera directement utilisé pour cette couche, sans interprétation. Attention : si le fichier est mal configuré, il peut être rejeté lors de la publication du flux.",
+    "styles.converted": "Ce fichier a été converti en SLD 1.0.0. La conversion peut entraîner des pertes de style.",
+    "styles.rules_lost": ({ lost, total }) =>
+        lost === 1 ? `1 règle sur ${total} n’a pas pu être convertie.` : `${lost} règles sur ${total} n’ont pas pu être converties.`,
+    "styles.loss.sprite": ({ rule }) => `Règle « ${rule} » : les images issues d’un sprite ne sont pas conservées.`,
+    "styles.loss.fill_opacity": ({ rule }) => `Règle « ${rule} » : l’opacité globale est ignorée, utilisez l’opacité du fond et de la bordure.`,
+    "styles.loss.empty_symbol": ({ rule }) => `Règle « ${rule} » : symbole vide ignoré.`,
+    "styles.loss.raw": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
+    "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
+    "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
+    "styles.refusal.qml_symbol": ({ symbol }) =>
+        `Ce fichier QML utilise un type de symbole que la conversion ne prend pas en charge (${symbol}). Exportez le style en SLD depuis QGIS.`,
+    "styles.refusal.failed": "La conversion de ce fichier a échoué.",
+    "styles.refusal.qml_failed": "La conversion de ce fichier a échoué. Exportez le style en SLD depuis QGIS.",
     "featureinfo.enabled": "Activer les infobulles",
     "featureinfo.hint":
         "Sans infobulle paramétrée, la carte affiche tous les attributs de l’objet cliqué. Ce choix règle seulement l’affichage : tous les attributs restent accessibles dans le flux.",
@@ -287,7 +316,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "validation.table.description.required": "Le résumé de la table est obligatoire",
     "validation.description.required": "La description du flux est obligatoire",
     "validation.table.style.required": "Le fichier de style de la table est obligatoire",
-    "validation.table.style.extension": "Le fichier de style doit être au format SLD",
+    "validation.table.style.extension": "Le fichier de style doit être au format SLD ou QML",
     "validation.table.style.empty": "Le fichier de style est vide",
     "validation.table.style.unreadable": "Le fichier de style n’a pas pu être lu : choisissez-le à nouveau",
     "validation.table.style.malformed": "Le fichier de style n’est pas un XML valide",
@@ -382,16 +411,32 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "table.missing": "This table no longer exists in the dataset: it will no longer be published when you save.",
     "table.styled": "This table has a style: changing its technical name or unchecking it detaches this style from the service.",
     "styles.label": "Add a style file",
-    "styles.hint": "Supported format: SLD.",
+    "styles.hint": "Maximum size: 5 MB. Supported formats: SLD, QML.",
     "styles.no_table": "Select one or more tables first.",
     "styles.raster": "The service style depends on the source raster data.",
     "styles.no_file": "No file selected.",
     "styles.browse": "Browse…",
-    "styles.change": "Change",
+    "styles.change": "Replace",
     "styles.remove": ({ table }) => `Remove the style file of table ${table}`,
     "styles.current": "Current style kept.",
     "styles.download": ({ table }) => `Download the current style of table ${table}`,
     "styles.download_error": "The current style could not be downloaded.",
+    "styles.converting": "Converting the file…",
+    "styles.intact":
+        "The SLD style will be used as is for this layer, without interpretation. Warning: if the file is misconfigured, it may be rejected when the service is published.",
+    "styles.converted": "This file was converted to SLD 1.0.0. The conversion may lose some style properties.",
+    "styles.rules_lost": ({ lost, total }) =>
+        lost === 1 ? `1 rule out of ${total} could not be converted.` : `${lost} rules out of ${total} could not be converted.`,
+    "styles.loss.sprite": ({ rule }) => `Rule “${rule}”: images taken from a sprite are not kept.`,
+    "styles.loss.fill_opacity": ({ rule }) => `Rule “${rule}”: the overall opacity is ignored, use the fill and stroke opacity instead.`,
+    "styles.loss.empty_symbol": ({ rule }) => `Rule “${rule}”: empty symbol ignored.`,
+    "styles.loss.raw": ({ rule, text }) => `Rule “${rule}”: ${text}`,
+    "styles.refusal.too_large": "The file exceeds 5 MB.",
+    "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
+    "styles.refusal.qml_symbol": ({ symbol }) =>
+        `This QML file uses a symbol type the conversion does not support (${symbol}). Export the style as SLD from QGIS.`,
+    "styles.refusal.failed": "The conversion of this file failed.",
+    "styles.refusal.qml_failed": "The conversion of this file failed. Export the style as SLD from QGIS.",
     "featureinfo.enabled": "Enable pop-ups",
     "featureinfo.hint":
         "Without pop-up settings, the map shows every attribute of the clicked feature. This only sets the display: every attribute stays available in the service.",
@@ -441,7 +486,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "validation.table.description.required": "The table summary is required",
     "validation.description.required": "The service description is required",
     "validation.table.style.required": "The table style file is required",
-    "validation.table.style.extension": "The style file must be an SLD file",
+    "validation.table.style.extension": "The style file must be an SLD or QML file",
     "validation.table.style.empty": "The style file is empty",
     "validation.table.style.unreadable": "The style file could not be read: select it again",
     "validation.table.style.malformed": "The style file is not valid XML",

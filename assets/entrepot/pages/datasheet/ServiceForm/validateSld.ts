@@ -12,6 +12,12 @@ export type SldError =
     | { code: "no_rule" }
     | { code: "rule_without_symbolizer" };
 
+/** version déclarée par la racine d’un SLD, `undefined` si le texte n’est pas un SLD lisible */
+export function sldVersion(text: string): string | undefined {
+    const root = new DOMParser().parseFromString(text, "application/xml").documentElement;
+    return root.localName === "StyledLayerDescriptor" ? (root.getAttribute("version") ?? undefined) : undefined;
+}
+
 const childElements = (element: Element, localName: string) => Array.from(element.children).filter((child) => child.localName === localName);
 
 /**

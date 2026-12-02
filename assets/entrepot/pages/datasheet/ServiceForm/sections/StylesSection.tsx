@@ -1,14 +1,52 @@
 import { fr } from "@codegouvfr/react-dsfr";
+import Alert from "@codegouvfr/react-dsfr/Alert";
 import Button from "@codegouvfr/react-dsfr/Button";
 import { useMutation } from "@tanstack/react-query";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { tss } from "tss-react";
 
 import api from "@/entrepot/api";
 import { useTranslation } from "@/i18n";
+import { type ConversionRefusal, type ConversionReport, convertToSld, type StyleLoss } from "@/modules/Style/convertToSld";
 import { saveBlob } from "@/utils/browser";
 import { type ServiceFormValues } from "../serviceFormSchema";
+import { sldVersion } from "../validateSld";
+
+const STYLE_MAX_SIZE = 5 * 1024 * 1024;
+
+type StyleFileInfo = { sourceName: string } & ({ kind: "intact" } | { kind: "converted"; sld: string; report: ConversionReport });
+
+// fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
+const styleFiles = new WeakMap<File, StyleFileInfo>();
+
+type RowRefusal = ConversionRefusal | { code: "too_large" };
+
+// .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier est laissé au schéma
+const prepareStyleFile = async (file: File, tableName: string): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
+    if (file.size > STYLE_MAX_SIZE) return { refusal: { code: "too_large" } };
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    if (extension !== "sld" && extension !== "qml") return { file };
+
+    let text: string;
+    try {
+        text = await file.text();
+    } catch {
+        // fichier déplacé depuis son choix : le schéma signale un SLD illisible, un QML est refusé ici
+        if (extension === "sld") return { file };
+        return { refusal: { code: "failed" }, format: "qml" };
+    }
+    if (extension === "sld" && sldVersion(text) !== "1.1.0") {
+        styleFiles.set(file, { sourceName: file.name, kind: "intact" });
+        return { file };
+    }
+
+    const result = await convertToSld(text, extension, tableName);
+    if ("refusal" in result) return { refusal: result.refusal, format: extension === "qml" ? "qml" : undefined };
+    const converted = new File([result.sld], `${tableName}.sld`, { type: "application/xml" });
+    styleFiles.set(converted, { sourceName: file.name, kind: "converted", sld: result.sld, report: result.report });
+    return { file: converted };
+};
 
 type StylesSectionProps = {
     /** modification : entrepôt du flux, pour télécharger le style enregistré d’une table */
@@ -62,6 +100,10 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
     const inputRef = useRef<HTMLInputElement>(null);
     const browseRef = useRef<HTMLButtonElement | null>(null);
     const id = useId();
+    const [refusal, setRefusal] = useState<{ refusal: RowRefusal; format?: "qml" }>();
+    const [converting, setConverting] = useState(false);
+    // un choix plus récent ou un retrait rend caduque une conversion en cours
+    const attempt = useRef(0);
     const download = useMutation({
         mutationFn: async ({ datastoreId, staticId }: { datastoreId: string; staticId: string }) => {
             const sld = await api.statics.download(datastoreId, staticId);
@@ -73,81 +115,153 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
         onChange(file);
         onBlur();
     };
+    const chooseFile = async (onChange: (file: File | undefined) => void, onBlur: () => void, file: File) => {
+        const current = ++attempt.current;
+        setRefusal(undefined);
+        setConverting(true);
+        const prepared = await prepareStyleFile(file, tableName);
+        if (current !== attempt.current) return;
+        setConverting(false);
+        if ("refusal" in prepared) setRefusal(prepared);
+        setFile(onChange, onBlur, "file" in prepared ? prepared.file : undefined);
+    };
 
     return (
         <Controller
             control={control}
             name={`tables.${index}.style`}
-            render={({ field, fieldState: { error } }) => (
-                <li className={classes.row}>
-                    <span id={`${id}-table`}>{tableName}</span>
-                    <span id={`${id}-file`} className={fr.cx(field.value && "fr-text--bold")}>
-                        {field.value?.name ?? (savedStyle ? t("styles.current") : t("styles.no_file"))}
-                        {!field.value && savedStyle && (
+            render={({ field, fieldState: { error } }) => {
+                const info = field.value && styleFiles.get(field.value);
+                return (
+                    <li className={classes.row}>
+                        <span id={`${id}-table`}>{tableName}</span>
+                        <span id={`${id}-file`} className={fr.cx(field.value && "fr-text--bold")}>
+                            {info?.sourceName ?? field.value?.name ?? (savedStyle ? t("styles.current") : t("styles.no_file"))}
+                            {!field.value && savedStyle && (
+                                <Button
+                                    type="button"
+                                    size="small"
+                                    priority="tertiary no outline"
+                                    iconId="fr-icon-download-line"
+                                    className={fr.cx("fr-ml-1w")}
+                                    title={t("styles.download", { table: tableName })}
+                                    disabled={download.isPending}
+                                    onClick={() => download.mutate(savedStyle)}
+                                />
+                            )}
+                        </span>
+                        <span className={classes.actions}>
                             <Button
-                                type="button"
-                                size="small"
-                                priority="tertiary no outline"
-                                iconId="fr-icon-download-line"
-                                className={fr.cx("fr-ml-1w")}
-                                title={t("styles.download", { table: tableName })}
-                                disabled={download.isPending}
-                                onClick={() => download.mutate(savedStyle)}
-                            />
-                        )}
-                    </span>
-                    <span className={classes.actions}>
-                        <Button
-                            ref={(button: HTMLButtonElement | null) => {
-                                field.ref(button);
-                                browseRef.current = button;
-                            }}
-                            type="button"
-                            size="small"
-                            priority={field.value ? "tertiary" : "secondary"}
-                            nativeButtonProps={{ "aria-describedby": `${id}-table ${id}-file${error ? ` ${id}-error` : ""}` }}
-                            onClick={() => inputRef.current?.click()}
-                        >
-                            {field.value ? t("styles.change") : t("styles.browse")}
-                        </Button>
-                        {field.value && (
-                            <Button
-                                type="button"
-                                size="small"
-                                priority="tertiary no outline"
-                                iconId="fr-icon-close-line"
-                                title={t("styles.remove", { table: tableName })}
-                                onClick={() => {
-                                    setFile(field.onChange, field.onBlur, undefined);
-                                    // le bouton cliqué disparaît : le focus revient sur « Parcourir… »
-                                    browseRef.current?.focus();
+                                ref={(button: HTMLButtonElement | null) => {
+                                    field.ref(button);
+                                    browseRef.current = button;
                                 }}
-                            />
+                                type="button"
+                                size="small"
+                                priority={field.value ? "tertiary" : "secondary"}
+                                disabled={converting}
+                                nativeButtonProps={{ "aria-describedby": `${id}-table ${id}-file ${id}-messages${error ? ` ${id}-error` : ""}` }}
+                                onClick={() => inputRef.current?.click()}
+                            >
+                                {field.value ? t("styles.change") : t("styles.browse")}
+                            </Button>
+                            {field.value && (
+                                <Button
+                                    type="button"
+                                    size="small"
+                                    priority="tertiary no outline"
+                                    iconId="fr-icon-close-line"
+                                    title={t("styles.remove", { table: tableName })}
+                                    onClick={() => {
+                                        attempt.current++;
+                                        setConverting(false);
+                                        setFile(field.onChange, field.onBlur, undefined);
+                                        // le bouton cliqué disparaît : le focus revient sur « Parcourir… »
+                                        browseRef.current?.focus();
+                                    }}
+                                />
+                            )}
+                        </span>
+                        <input
+                            ref={inputRef}
+                            type="file"
+                            accept=".sld,.qml"
+                            hidden
+                            onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                // vidé pour qu’un même fichier choisi à nouveau déclenche encore onChange
+                                e.target.value = "";
+                                if (file) void chooseFile(field.onChange, field.onBlur, file);
+                            }}
+                        />
+                        <div id={`${id}-messages`} aria-live="polite" className={classes.messages}>
+                            {converting && <p className={fr.cx("fr-text--sm", "fr-mb-0")}>{t("styles.converting")}</p>}
+                            {refusal && <Alert severity="error" small description={refusalMessage(t, refusal.refusal, refusal.format)} />}
+                            {info?.kind === "intact" && <Alert severity="info" small description={t("styles.intact")} />}
+                            {info?.kind === "converted" && (
+                                <Alert
+                                    severity="warning"
+                                    small
+                                    description={
+                                        <>
+                                            {t("styles.converted")}
+                                            {info.report.keptRules < info.report.sourceRules && (
+                                                <>
+                                                    {" "}
+                                                    {t("styles.rules_lost", {
+                                                        lost: info.report.sourceRules - info.report.keptRules,
+                                                        total: info.report.sourceRules,
+                                                    })}
+                                                </>
+                                            )}
+                                            {info.report.losses.length > 0 && (
+                                                <ul className={fr.cx("fr-mb-0")}>
+                                                    {[...new Set(info.report.losses.map((loss) => lossMessage(t, loss)))].map((message) => (
+                                                        <li key={message}>{message}</li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </>
+                                    }
+                                />
+                            )}
+                        </div>
+                        {info?.kind === "converted" && (
+                            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- un bloc défilant doit pouvoir défiler au clavier
+                            <pre className={classes.code} tabIndex={0}>
+                                <code>{info.sld}</code>
+                            </pre>
                         )}
-                    </span>
-                    <input
-                        ref={inputRef}
-                        type="file"
-                        accept=".sld"
-                        hidden
-                        onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            // vidé pour qu’un même fichier choisi à nouveau déclenche encore onChange
-                            e.target.value = "";
-                            if (file) setFile(field.onChange, field.onBlur, file);
-                        }}
-                    />
-                    {error && (
-                        <p id={`${id}-error`} className={fr.cx("fr-error-text", "fr-mt-0")}>
-                            {error.message}
-                        </p>
-                    )}
-                    {download.isError && <p className={fr.cx("fr-error-text", "fr-mt-0")}>{t("styles.download_error")}</p>}
-                </li>
-            )}
+                        {error && (
+                            <p id={`${id}-error`} className={fr.cx("fr-error-text", "fr-mt-0")}>
+                                {error.message}
+                            </p>
+                        )}
+                        {download.isError && <p className={fr.cx("fr-error-text", "fr-mt-0")}>{t("styles.download_error")}</p>}
+                    </li>
+                );
+            }}
         />
     );
 }
+
+type T = ReturnType<typeof useTranslation<"ServiceForm">>["t"];
+
+const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
+    switch (refusal.code) {
+        case "too_large":
+            return t("styles.refusal.too_large");
+        case "sld_error":
+            return t("styles.refusal.sld_error", { message: refusal.message });
+        case "qml_symbol":
+            return t("styles.refusal.qml_symbol", { symbol: refusal.symbol });
+        case "failed":
+            return t(format === "qml" ? "styles.refusal.qml_failed" : "styles.refusal.failed");
+    }
+};
+
+const lossMessage = (t: T, loss: StyleLoss): string =>
+    "raw" in loss ? t("styles.loss.raw", { rule: loss.rule, text: loss.raw }) : t(`styles.loss.${loss.key}`, { rule: loss.rule });
 
 const useStyles = tss.withName({ StylesSection }).create({
     rows: {
@@ -163,7 +277,17 @@ const useStyles = tss.withName({ StylesSection }).create({
         padding: `${fr.spacing("1w")} ${fr.spacing("1w")}`,
         borderBottom: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
         overflowWrap: "anywhere",
-        "& > p": { gridColumn: "1 / -1" },
+        "& > p, & > div, & > pre": { gridColumn: "1 / -1" },
+    },
+    // vide, la zone annoncée reste dans la page sans ajouter d’espace à la ligne
+    messages: {
+        "&:empty": { position: "absolute" },
+    },
+    code: {
+        maxHeight: "20rem",
+        overflow: "auto",
+        margin: 0,
+        fontSize: "0.75rem",
     },
     actions: {
         display: "flex",
