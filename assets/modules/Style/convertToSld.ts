@@ -1,0 +1,144 @@
+import type { Rule, Style, Symbolizer, UnsupportedProperties } from "geostyler-style";
+
+import { qgisParser, sldParser } from "./parsers";
+
+export type ConvertibleStyleFormat = "sld" | "qml";
+
+/** perte nommée par sa règle : une clé du catalogue, ou le texte brut de geostyler */
+export type StyleLoss = { rule: string } & ({ key: "sprite" | "fill_opacity" | "empty_symbol" } | { raw: string });
+
+export type ConversionReport = {
+    /** règles du fichier source, comptées dans le XML */
+    sourceRules: number;
+    keptRules: number;
+    losses: StyleLoss[];
+};
+
+export type ConversionRefusal = { code: "sld_error"; message: string } | { code: "qml_symbol"; symbol: string } | { code: "failed" };
+
+export type ConversionResult = { sld: string; report: ConversionReport } | { refusal: ConversionRefusal };
+
+const failed = (detail: unknown): ConversionResult => {
+    console.warn("Style conversion failed", detail);
+    return { refusal: { code: "failed" } };
+};
+
+const leafRules = (parent: Element): Element[] =>
+    Array.from(parent.children)
+        .filter((child) => child.localName === "rule")
+        .flatMap((rule) => {
+            const children = leafRules(rule);
+            return children.length > 0 ? children : [rule];
+        });
+
+// règles du rendu QGIS : feuilles d’un rendu par règles, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
+const countQmlRules = (doc: Document): number | undefined => {
+    const renderer = doc.querySelector("qgis > renderer-v2");
+    switch (renderer?.getAttribute("type")) {
+        case "RuleRenderer": {
+            const rules = Array.from(renderer.children).find((child) => child.localName === "rules");
+            return rules ? leafRules(rules).length : 0;
+        }
+        case "categorizedSymbol":
+            return renderer.getElementsByTagName("category").length;
+        case "graduatedSymbol":
+            return renderer.getElementsByTagName("range").length;
+        case "singleSymbol":
+            return 1;
+        default:
+            return undefined;
+    }
+};
+
+const countSourceRules = (text: string, format: ConvertibleStyleFormat): number | undefined => {
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+    return format === "sld" ? doc.getElementsByTagNameNS("*", "Rule").length : countQmlRules(doc);
+};
+
+// chemins des propriétés non prises en charge, par exemple « FillSymbolizer.opacity »
+const flattenUnsupported = (node: unknown, path: string[] = []): { path: string; info?: string }[] => {
+    if (typeof node !== "object" || node === null) return [];
+    if ("support" in node) return [{ path: path.join("."), info: "info" in node ? String(node.info) : undefined }];
+    return Object.entries(node).flatMap(([key, value]) => flattenUnsupported(value, [...path, key]));
+};
+
+const unsupportedLosses = (rule: string, unsupported: UnsupportedProperties | undefined, symbolizers: Symbolizer[]): StyleLoss[] =>
+    flattenUnsupported(unsupported?.Symbolizer).flatMap(({ path, info }): StyleLoss[] => {
+        // geostyler le déclare pour toute icône, alors qu’une image donnée par un lien est écrite telle quelle
+        if (path === "IconSymbolizer.image") {
+            return symbolizers.some((symbolizer) => symbolizer.kind === "Icon" && typeof symbolizer.image === "object") ? [{ rule, key: "sprite" }] : [];
+        }
+        if (path === "FillSymbolizer.opacity") return [{ rule, key: "fill_opacity" }];
+        return [{ rule, raw: info ? `${path} : ${info}` : path }];
+    });
+
+const isEmptySymbolizer = (symbolizer: Symbolizer) => Object.entries(symbolizer).every(([key, value]) => key === "kind" || value === undefined);
+
+// l’analyseur SLD peut lever au lieu de renvoyer ses erreurs (règle sans symbole)
+const writeSld = async (style: Style) => {
+    try {
+        return await sldParser.writeStyle(style);
+    } catch (error) {
+        return { errors: [error as Error], output: undefined, unsupportedProperties: undefined };
+    }
+};
+
+// une règle seule ; en cas d’échec, symbole par symbole, les symboles fautifs étant retirés
+const convertRule = async (name: string, rule: Rule): Promise<{ rule?: Rule; losses: StyleLoss[] }> => {
+    const ruleName = rule.name || "-";
+    const symbolizers = rule.symbolizers ?? [];
+    if (symbolizers.length === 0) return { losses: [] };
+
+    const whole = await writeSld({ name, rules: [rule] });
+    if (!whole.errors?.length) return { rule, losses: unsupportedLosses(ruleName, whole.unsupportedProperties, symbolizers) };
+
+    const results = await Promise.all(symbolizers.map((symbolizer) => writeSld({ name, rules: [{ ...rule, symbolizers: [symbolizer] }] })));
+    const kept: Symbolizer[] = [];
+    const losses: StyleLoss[] = [];
+    results.forEach((result, i) => {
+        if (result.errors?.length) {
+            losses.push(isEmptySymbolizer(symbolizers[i]) ? { rule: ruleName, key: "empty_symbol" } : { rule: ruleName, raw: result.errors[0].message });
+        } else {
+            kept.push(symbolizers[i]);
+            losses.push(...unsupportedLosses(ruleName, result.unsupportedProperties, [symbolizers[i]]));
+        }
+    });
+    return { rule: kept.length > 0 ? { ...rule, symbolizers: kept } : undefined, losses };
+};
+
+const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): ConversionResult => {
+    // une erreur de syntaxe XML arrive sous la forme d’un TypeError, comme dans validateStyle
+    const named = errors.find((error) => !(error instanceof TypeError));
+    if (named && format === "sld") return { refusal: { code: "sld_error", message: named.message } };
+    const symbol = named?.message.match(/(?:MarkerClass|SymbolizerKind) (\S+)/)?.[1];
+    if (symbol && format === "qml") return { refusal: { code: "qml_symbol", symbol } };
+    return failed(errors);
+};
+
+/** Convertit un SLD (1.0.0 ou 1.1.0) ou un QML en SLD 1.0.0 nommé comme la table ; refuse seulement un fichier illisible ou sans aucun symbole convertible. */
+export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string): Promise<ConversionResult> {
+    let read;
+    try {
+        read = await (format === "sld" ? sldParser : qgisParser).readStyle(text);
+    } catch (error) {
+        return failed(error);
+    }
+    if (read.errors?.length) return readRefusal(format, read.errors);
+    if (!read.output) return failed(read);
+
+    const converted = await Promise.all(read.output.rules.map((rule) => convertRule(tableName, rule)));
+    const rules = converted.flatMap((item) => item.rule ?? []);
+    const losses = converted.flatMap((item) => item.losses);
+    if (rules.length === 0) return failed("no symbol left");
+
+    const written = await writeSld({ name: tableName, rules });
+    if (written.errors?.length || !written.output) return failed(written.errors);
+
+    // l’Entrepôt sert les colonnes en minuscules ; couvre aussi les attributs des étiquettes
+    const sld = written.output.replace(
+        /(<(?:\w+:)?PropertyName>)([^<]*)(<\/(?:\w+:)?PropertyName>)/g,
+        (_, open, name: string, close) => open + name.toLowerCase() + close
+    );
+
+    return { sld, report: { sourceRules: countSourceRules(text, format) ?? read.output.rules.length, keptRules: rules.length, losses } };
+}
