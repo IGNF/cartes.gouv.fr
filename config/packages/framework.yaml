@@ -18,6 +18,8 @@ framework:
 
     http_client:
         default_options:
+            # par appel, retries compris, sous max_execution_time (120 s) ; plusieurs appels lents enchaînés peuvent encore dépasser
+            max_duration: 100
             retry_failed:
                 enabled: true
                 max_retries: 3

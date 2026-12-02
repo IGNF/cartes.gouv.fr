@@ -87,6 +87,9 @@
 	@indexphp path_regexp idx ^/index\.php(?:/(.*))?$
 	redir @indexphp /{re.idx.1}{?query} 301
 
+	# Liveness servie par Caddy : des threads PHP saturés ne doivent pas faire redémarrer le pod (la readiness passe par PHP)
+	respond /tableau-de-bord/health "OK" 200
+
 	# Probes de santé jamais loggées ; filet si le log_skip @phpHandled est retiré (rollback)
 	@health path_regexp ^/tableau-de-bord/(health|ready)/?$
 	log_skip @health
