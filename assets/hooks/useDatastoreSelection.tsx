@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo } from "react";
 
 import { sandboxCommunityId } from "@/env";
 import { findMembership } from "@/utils";
@@ -37,6 +37,11 @@ const useDatastoreSelection = () => {
             void navigate({ to: "/tableau-de-bord/entrepots/$datastoreId/donnees", params: { datastoreId } });
         },
     });
+
+    // le menu latéral reste monté d’une page à l’autre : l’erreur d’ajout ne doit pas suivre l’utilisateur
+    const pathname = useLocation({ select: (location) => location.pathname });
+    const { reset: resetAddToSandbox } = addToSandboxMutation;
+    useEffect(() => resetAddToSandbox(), [pathname, resetAddToSandbox]);
 
     // liste des entrepôts, entièrement depuis user.communities_member (aucune requête)
     const datastoreList: DatastoreSelectionInfo[] = useMemo(() => {

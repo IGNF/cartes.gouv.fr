@@ -55,7 +55,7 @@ final readonly class ApiClientFactory
 
     public function createSandboxServiceAccountClient(): ApiClient
     {
-        // l'ajout au bac à sable attend la réponse : un amont lent doit vite rendre une erreur à l'utilisateur
+        // 10 s par appel (token, puis appel Entrepôt) : l'ajout au bac à sable attend la réponse
         $timeout = ['max_duration' => self::SERVICE_ACCOUNT_MAX_DURATION_SECONDS];
         $tokenClient = $this->scopedClient(sprintf(
             '%s/realms/%s/protocol/openid-connect',

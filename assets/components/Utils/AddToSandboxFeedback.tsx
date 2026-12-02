@@ -7,7 +7,7 @@ import Wait from "@/components/Utils/Wait";
 import { useTranslation } from "@/i18n";
 
 type AddToSandboxFeedbackProps = {
-    mutation: Pick<UseMutationResult<undefined, Error>, "isPending" | "error" | "submittedAt">;
+    mutation: Pick<UseMutationResult<undefined, Error>, "isPending" | "error">;
 };
 
 export default function AddToSandboxFeedback({ mutation }: AddToSandboxFeedbackProps) {
@@ -16,9 +16,7 @@ export default function AddToSandboxFeedback({ mutation }: AddToSandboxFeedbackP
     return (
         <>
             {/* message fixe : le détail technique (timeout, URL amont) n’aide pas l’utilisateur */}
-            {mutation.error && (
-                <Alert key={mutation.submittedAt} title={tCommon("add_to_sandbox_error")} closable severity="error" className={fr.cx("fr-mb-4v")} />
-            )}
+            {mutation.error && <Alert title={tCommon("add_to_sandbox_error")} closable severity="error" className={fr.cx("fr-mb-4v")} />}
 
             {mutation.isPending && (
                 <Wait>

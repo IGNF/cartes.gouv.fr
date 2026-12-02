@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exception\ApiException;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\Security\Core\Exception\AuthenticationExpiredException;
+use Symfony\Contracts\Service\ResetInterface;
 
-class SandboxService
+class SandboxService implements ResetInterface
 {
     private readonly ?string $sandboxCommunityId;
     /** @var array<string,bool> */
@@ -41,7 +44,12 @@ class SandboxService
         return $this->sandboxCommunityId;
     }
 
-    // mémorisé par requête : appelé une fois par offre dans les listes de services
+    /**
+     * Mémorisé par requête : appelé une fois par offre dans les listes de services.
+     *
+     * @throws ApiException                   datastore illisible pour l'utilisateur
+     * @throws AuthenticationExpiredException
+     */
     public function isSandboxDatastore(string $datastoreId): bool
     {
         if (null === $this->sandboxCommunityId) {
@@ -49,6 +57,11 @@ class SandboxService
         }
 
         return $this->isSandboxByDatastoreId[$datastoreId] ??= $this->membershipService->getDatastoreIdentity($datastoreId)->communityId === $this->sandboxCommunityId;
+    }
+
+    public function reset(): void
+    {
+        $this->isSandboxByDatastoreId = [];
     }
 
     /**

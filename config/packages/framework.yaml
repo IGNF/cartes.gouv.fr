@@ -18,7 +18,7 @@ framework:
 
     http_client:
         default_options:
-            # sous max_execution_time (120 s) : un appel lent finit en exception rattrapable, pas en erreur fatale ; retries compris
+            # par appel, retries compris, sous max_execution_time (120 s) ; plusieurs appels lents enchaînés peuvent encore dépasser
             max_duration: 100
             retry_failed:
                 enabled: true
