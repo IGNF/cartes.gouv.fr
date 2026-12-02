@@ -4,7 +4,8 @@ knpu_oauth2_client:
 
     # options to configure the default http client
     http_client_options:
-        # timeout: 0
+        # Guzzle, hors http_client de Symfony : sans limite, un Keycloak lent finit en erreur fatale à 120 s
+        timeout: 10
         # if you want to disable the proxy (e.g. local GitLab OAuth) - set it to "false"
         proxy: "%env(resolve:HTTP_PROXY)%"
 

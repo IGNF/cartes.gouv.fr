@@ -17,6 +17,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final readonly class ApiClientFactory
 {
+    private const SERVICE_ACCOUNT_MAX_DURATION_SECONDS = 10;
+
     public function __construct(
         private HttpClientInterface $httpClient,
         private ParameterBagInterface $parameters,
@@ -53,15 +55,17 @@ final readonly class ApiClientFactory
 
     public function createSandboxServiceAccountClient(): ApiClient
     {
+        // 10 s par appel (token, puis appel Entrepôt) : l'ajout au bac à sable attend la réponse
+        $timeout = ['max_duration' => self::SERVICE_ACCOUNT_MAX_DURATION_SECONDS];
         $tokenClient = $this->scopedClient(sprintf(
             '%s/realms/%s/protocol/openid-connect',
             (string) $this->parameters->get('iam_url'),
             (string) $this->parameters->get('iam_realm'),
-        ));
+        ))->withOptions($timeout);
         $credentials = $this->parameters->get('sandbox_service_account');
 
         $authenticated = new ServiceAccountHttpClient(
-            $this->scopedClient((string) $this->parameters->get('api_entrepot_url')),
+            $this->scopedClient((string) $this->parameters->get('api_entrepot_url'))->withOptions($timeout),
             $tokenClient,
             $this->cache,
             (string) $credentials['client_id'],

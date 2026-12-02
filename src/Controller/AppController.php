@@ -2,10 +2,8 @@
 
 namespace App\Controller;
 
-use App\Exception\SandboxUnavailableException;
 use App\Security\User;
 use App\Services\CartesUserPayload;
-use App\Services\SandboxService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -44,21 +42,15 @@ class AppController extends AbstractController
     }
 
     /**
-     * Readiness : vérifie que la communauté du bac à sable est joignable (réponse en cache 24 h après le premier succès).
+     * Readiness : aucun appel amont, une panne de l'Entrepôt ne doit pas sortir le pod du service.
      */
     #[Route(
         '/tableau-de-bord/ready',
         name: self::READY_ROUTE,
         options: ['expose' => true]
     )]
-    public function ready(SandboxService $sandboxService): Response
+    public function ready(): Response
     {
-        try {
-            $sandboxService->assertAvailable();
-        } catch (SandboxUnavailableException) {
-            return new Response('NOT READY', Response::HTTP_SERVICE_UNAVAILABLE);
-        }
-
         return new Response('READY', Response::HTTP_OK);
     }
 }

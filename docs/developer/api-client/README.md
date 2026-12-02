@@ -244,6 +244,8 @@ Les erreurs réseau (DNS, connexion refusée, timeout) lèvent `ApiException` av
 
 Le retry (max 3 tentatives, sur 500/502/503/504) est configuré au niveau du HttpClient de Symfony dans `config/packages/framework.yaml` et est transparent pour la couche service.
 
+Chaque appel est borné à 100 s, retries compris (`max_duration` dans `config/packages/framework.yaml`), sous le `max_execution_time` de 120 s : un appel trop long lève `ApiException` 503. La limite ne vaut que par appel : une requête qui enchaîne plusieurs appels lents peut encore finir en erreur fatale. Les envois de fichiers (`sendFile`/`sendFiles`) ont leur propre limite. Le client du compte de service est borné à 10 s par appel (`ApiClientFactory::createSandboxServiceAccountClient`) : la demande de token et l'appel Entrepôt ont chacun leur limite, soit environ 20 s au pire, plus un rejeu après un 401.
+
 ---
 
 ## Carte des fichiers

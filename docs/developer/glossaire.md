@@ -14,8 +14,8 @@ Termes du projet dont le sens n’est pas évident à la lecture du code. Les m�
 
 **Revoke-path** : chemin « l’utilisateur vient de perdre un accès ». Volontairement non traité côté backend : l’API Entrepôt fait autorité et les champs dérivés sont sans risque pendant le délai d’expiration.
 
-**Bac à sable (sandbox)** : communauté de découverte, identifiée par `SANDBOX_COMMUNITY_ID`, que tout utilisateur peut rejoindre en autonomie via le compte de service (`ServiceAccount`). Seul cas de grant self-service de l’application.
+**Bac à sable (sandbox)** : communauté de découverte, identifiée par `SANDBOX_COMMUNITY_ID`, que tout utilisateur peut rejoindre en autonomie via le compte de service (`ServiceAccount`). Un datastore est celui du bac à sable quand sa communauté est cette communauté (`SandboxService::isSandboxDatastore`, token de l’utilisateur). Seul cas de grant self-service de l’application.
 
 **Site MIXED** : appel d’API dont la suppression ne ferait rien gagner, parce que la même requête recharge de toute façon la même ressource par un autre chemin (par exemple un DTO datastore rechargé via `getEndpoint*`). Laissé tel quel, par choix.
 
-**Compte de service** : client Entrepôt authentifié en `client_credentials` (et non avec le token de l’utilisateur), utilisé pour les actions que l’utilisateur ne peut pas faire lui-même, comme s’ajouter au bac à sable, et pour résoudre le datastore du bac à sable. Son token est mis en cache par pod (clé `service-account-token-{client_id}`, durée `expires_in` moins 60 s) et jeté sur un 401, l’appel étant alors rejoué une fois.
+**Compte de service** : client Entrepôt authentifié en `client_credentials` (et non avec le token de l’utilisateur), utilisé pour les actions que l’utilisateur ne peut pas faire lui-même, comme s’ajouter au bac à sable. Son token est mis en cache par pod (clé `service-account-token-{client_id}`, durée `expires_in` moins 60 s) et jeté sur un 401, l’appel étant alors rejoué une fois.

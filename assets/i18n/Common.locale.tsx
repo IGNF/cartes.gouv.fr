@@ -45,6 +45,8 @@ const { i18n } = declareComponentKeys<
     | { K: "nb_results"; P: { displayed: number; total: number }; R: string }
     | { K: "datastore_name"; P: { name: string | undefined; isSandbox: boolean | undefined }; R: string | undefined }
     | "email_notification"
+    | "add_to_sandbox_pending"
+    | "add_to_sandbox_error"
 >()("Common");
 export type I18n = typeof i18n;
 
@@ -95,6 +97,8 @@ export const commonFrTranslations: Translations<"fr">["Common"] = {
     },
     datastore_name: ({ name, isSandbox }) => (isSandbox ? "Espace Découverte" : name),
     email_notification: "Être notifié par courriel à la fin de la génération",
+    add_to_sandbox_pending: "Ajout à l’Espace Découverte en cours ...",
+    add_to_sandbox_error: "L’Espace Découverte est momentanément indisponible, réessayez plus tard.",
 };
 
 export const commonEnTranslations: Translations<"en">["Common"] = {
@@ -140,4 +144,6 @@ export const commonEnTranslations: Translations<"en">["Common"] = {
     nb_results: undefined,
     datastore_name: undefined,
     email_notification: undefined,
+    add_to_sandbox_pending: "Joining the Discovery space ...",
+    add_to_sandbox_error: "The Discovery space is temporarily unavailable, please try again later.",
 };
