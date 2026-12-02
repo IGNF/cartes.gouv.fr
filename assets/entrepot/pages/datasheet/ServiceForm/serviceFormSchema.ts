@@ -5,6 +5,7 @@ import { ConfigurationTypeEnum, type DatasheetDetailed, type DatastoreEndpoint, 
 import { type ComponentKey } from "@/i18n/types";
 import { regex, SERVICE_TYPES, type ServiceType } from "@/utils";
 import { TAG_VALUE_MAX_LENGTH } from "../DatasetAdd/datasetAddSchema";
+import { decodeXml } from "@/modules/Style/decodeXml";
 import { type SldError, validateSld } from "./validateSld";
 
 type T = TranslationFunction<"ServiceForm", ComponentKey>;
@@ -118,15 +119,15 @@ type StyleFileError = SldError | { code: "unreadable" };
 
 // un même fichier n’est relu qu’une fois par table, même quand le formulaire revalide à chaque changement
 const sldValidations = new WeakMap<File, Map<string, Promise<StyleFileError[]>>>();
-// shortcut: lu en UTF-8 ; noms de table GeoPackage en ASCII (GpkgFormatHandler), autres formats non contrôlés, à revoir si un nom accentué est refusé à tort
+// décodé comme dans la ligne de style ; noms de table GeoPackage en ASCII (GpkgFormatHandler), autres formats non contrôlés, à revoir si un nom accentué est refusé à tort
 const validateSldFile = (file: File, tableName: string): Promise<StyleFileError[]> => {
     const byTable = sldValidations.get(file) ?? new Map<string, Promise<StyleFileError[]>>();
     sldValidations.set(file, byTable);
     const validation =
         byTable.get(tableName) ??
         file
-            .text()
-            .then((text) => validateSld(text, tableName))
+            .arrayBuffer()
+            .then((bytes) => validateSld(decodeXml(bytes), tableName))
             .catch((): StyleFileError[] => {
                 // échec non gardé : le prochain envoi relit le fichier
                 byTable.delete(tableName);

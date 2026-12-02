@@ -27,6 +27,10 @@ describe("decodeXml", () => {
         expect(decodeXml(bytes.buffer)).toBe(text);
     });
 
+    it("ignore une déclaration UTF-16 sans marque d’ordre des octets", () => {
+        expect(decodeXml(utf8('<?xml version="1.0" encoding="UTF-16"?><Literal>Forêt</Literal>'))).toContain("Forêt");
+    });
+
     it("refuse un encodage inconnu", () => {
         expect(() => decodeXml(latin1('<?xml version="1.0" encoding="x-inconnu"?><a/>'))).toThrow(RangeError);
     });

@@ -104,6 +104,16 @@ describe("StylesSection", () => {
         expect(await style()?.text()).toContain("<Name>Forêt</Name>");
     });
 
+    it("refuse un SLD 1.1.0 dont l’encodage est inconnu", async () => {
+        const { container, select, style } = await renderSection();
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        await select(new File([line11Sld.replace('encoding="UTF-8"', 'encoding="x-inconnu"')], "cours.sld"));
+
+        expect(style()).toBeUndefined();
+        expect(container.textContent).toContain("styles.refusal.failed");
+    });
+
     it("garde le même fichier pour un SLD 1.0.0", async () => {
         const { container, select, style } = await renderSection();
         const file = new File([line10Sld], "troncon.sld");

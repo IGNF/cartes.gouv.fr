@@ -29,13 +29,20 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
     const extension = file.name.split(".").pop()?.toLowerCase();
     if (extension !== "sld" && extension !== "qml") return { file };
 
-    let text: string;
+    let bytes: ArrayBuffer;
     try {
-        text = decodeXml(await file.arrayBuffer());
+        bytes = await file.arrayBuffer();
     } catch {
-        // fichier déplacé depuis son choix ou encodage inconnu : le schéma signale un SLD illisible, un QML est refusé ici
+        // fichier déplacé depuis son choix : le schéma signale un SLD illisible, un QML est refusé ici
         if (extension === "sld") return { file };
         return { refusal: { code: "failed" }, format: "qml" };
+    }
+    let text: string;
+    try {
+        text = decodeXml(bytes);
+    } catch {
+        // encodage déclaré inconnu du navigateur
+        return { refusal: { code: "failed" }, format: extension === "qml" ? "qml" : undefined };
     }
     const version = extension === "sld" ? sldVersion(text) : undefined;
     if (extension === "sld" && version !== "1.1.0") {
@@ -55,7 +62,7 @@ type StylesSectionProps = {
     datastoreId?: string;
 };
 
-/** un fichier SLD par table cochée (WMS vecteur) ; l’éditeur de styles viendra avec #1139 */
+/** un fichier de style par table cochée (WMS vecteur) : SLD 1.0.0 envoyé tel quel, SLD 1.1.0 et QML convertis en SLD 1.0.0 */
 export default function StylesSection({ datastoreId }: StylesSectionProps) {
     const { t } = useTranslation("ServiceForm");
     const { control } = useFormContext<ServiceFormValues>();
@@ -122,7 +129,13 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
         const current = ++attempt.current;
         setRefusal(undefined);
         setConverting(true);
-        const prepared = await prepareStyleFile(file, tableName, lang);
+        let prepared: Awaited<ReturnType<typeof prepareStyleFile>>;
+        try {
+            prepared = await prepareStyleFile(file, tableName, lang);
+        } catch (error) {
+            console.warn("Style file preparation failed", error);
+            prepared = { refusal: { code: "failed" } };
+        }
         if (current !== attempt.current) return;
         setConverting(false);
         // un fichier refusé laisse en place le dernier style valide
