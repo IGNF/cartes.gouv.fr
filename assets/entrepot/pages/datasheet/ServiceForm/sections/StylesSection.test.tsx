@@ -12,7 +12,7 @@ import line10Sld from "@/modules/Style/__fixtures__/line-1.0.0.sld?raw";
 import line11Sld from "@/modules/Style/__fixtures__/line-1.1.0.sld?raw";
 import fontMarkerQml from "@/modules/Style/__fixtures__/plu-font-marker.qml?raw";
 
-vi.mock("@/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("@/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }), useLang: () => ({ lang: "fr" }) }));
 vi.mock("@/entrepot/api", () => ({ default: {} }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,6 +71,17 @@ describe("StylesSection", () => {
 
         expect(style()).toBeUndefined();
         expect(container.textContent).toContain("styles.refusal.qml_symbol");
+    });
+
+    it("garde le dernier style valide après un fichier refusé", async () => {
+        const { container, select, style } = await renderSection();
+        const file = new File([line10Sld], "troncon.sld");
+
+        await select(file);
+        await select(new File([fontMarkerQml], "pct.qml"));
+
+        expect(style()).toBe(file);
+        expect(container.textContent).toContain("styles.refusal.qml_symbol styles.refusal.previous_kept");
     });
 
     it("garde le même fichier pour un SLD 1.0.0", async () => {

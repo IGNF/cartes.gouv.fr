@@ -1,4 +1,7 @@
+import SldStyleParser from "geostyler-sld-parser";
 import type { Rule, Style, Symbolizer, UnsupportedProperties } from "geostyler-style";
+
+import { type Language } from "@/i18n";
 
 import { qgisParser, sldParser } from "./parsers";
 
@@ -116,10 +119,11 @@ const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): Conversio
 };
 
 /** Convertit un SLD (1.0.0 ou 1.1.0) ou un QML en SLD 1.0.0 nommé comme la table ; refuse seulement un fichier illisible ou sans aucun symbole convertible. */
-export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string): Promise<ConversionResult> {
+/** `lang` : langue des erreurs de lecture d’un SLD ; celles d’un QML ne sont qu’en anglais */
+export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string, lang: Language): Promise<ConversionResult> {
     let read;
     try {
-        read = await (format === "sld" ? sldParser : qgisParser).readStyle(text);
+        read = await (format === "sld" ? new SldStyleParser({ locale: lang }) : qgisParser).readStyle(text);
     } catch (error) {
         return failed(error);
     }

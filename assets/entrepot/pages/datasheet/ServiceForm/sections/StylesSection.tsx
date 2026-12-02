@@ -7,7 +7,7 @@ import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { tss } from "tss-react";
 
 import api from "@/entrepot/api";
-import { useTranslation } from "@/i18n";
+import { type Language, useLang, useTranslation } from "@/i18n";
 import { type ConversionRefusal, type ConversionReport, convertToSld, type StyleLoss } from "@/modules/Style/convertToSld";
 import { saveBlob } from "@/utils/browser";
 import { type ServiceFormValues } from "../serviceFormSchema";
@@ -23,7 +23,7 @@ const styleFiles = new WeakMap<File, StyleFileInfo>();
 type RowRefusal = ConversionRefusal | { code: "too_large" };
 
 // .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier est laissé au schéma
-const prepareStyleFile = async (file: File, tableName: string): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
+const prepareStyleFile = async (file: File, tableName: string, lang: Language): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
     if (file.size > STYLE_MAX_SIZE) return { refusal: { code: "too_large" } };
     const extension = file.name.split(".").pop()?.toLowerCase();
     if (extension !== "sld" && extension !== "qml") return { file };
@@ -41,7 +41,7 @@ const prepareStyleFile = async (file: File, tableName: string): Promise<{ file: 
         return { file };
     }
 
-    const result = await convertToSld(text, extension, tableName);
+    const result = await convertToSld(text, extension, tableName, lang);
     if ("refusal" in result) return { refusal: result.refusal, format: extension === "qml" ? "qml" : undefined };
     const converted = new File([result.sld], `${tableName}.sld`, { type: "application/xml" });
     styleFiles.set(converted, { sourceName: file.name, kind: "converted", sld: result.sld, report: result.report });
@@ -100,6 +100,7 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
     const inputRef = useRef<HTMLInputElement>(null);
     const browseRef = useRef<HTMLButtonElement | null>(null);
     const id = useId();
+    const { lang } = useLang();
     const [refusal, setRefusal] = useState<{ refusal: RowRefusal; format?: "qml" }>();
     const [converting, setConverting] = useState(false);
     // un choix plus récent ou un retrait rend caduque une conversion en cours
@@ -119,11 +120,12 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
         const current = ++attempt.current;
         setRefusal(undefined);
         setConverting(true);
-        const prepared = await prepareStyleFile(file, tableName);
+        const prepared = await prepareStyleFile(file, tableName, lang);
         if (current !== attempt.current) return;
         setConverting(false);
+        // un fichier refusé laisse en place le dernier style valide
         if ("refusal" in prepared) setRefusal(prepared);
-        setFile(onChange, onBlur, "file" in prepared ? prepared.file : undefined);
+        else setFile(onChange, onBlur, prepared.file);
     };
 
     return (
@@ -175,6 +177,7 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                     onClick={() => {
                                         attempt.current++;
                                         setConverting(false);
+                                        setRefusal(undefined);
                                         setFile(field.onChange, field.onBlur, undefined);
                                         // le bouton cliqué disparaît : le focus revient sur « Parcourir… »
                                         browseRef.current?.focus();
@@ -196,7 +199,17 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                         />
                         <div id={`${id}-messages`} aria-live="polite" className={classes.messages}>
                             {converting && <p className={fr.cx("fr-text--sm", "fr-mb-0")}>{t("styles.converting")}</p>}
-                            {refusal && <Alert severity="error" small description={refusalMessage(t, refusal.refusal, refusal.format)} />}
+                            {refusal && (
+                                <Alert
+                                    severity="error"
+                                    small
+                                    description={
+                                        field.value || savedStyle
+                                            ? `${refusalMessage(t, refusal.refusal, refusal.format)} ${t("styles.refusal.previous_kept")}`
+                                            : refusalMessage(t, refusal.refusal, refusal.format)
+                                    }
+                                />
+                            )}
                             {info?.kind === "intact" && <Alert severity="info" small description={t("styles.intact")} />}
                             {info?.kind === "converted" && (
                                 <Alert

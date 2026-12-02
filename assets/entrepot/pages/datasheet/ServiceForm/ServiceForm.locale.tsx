@@ -97,6 +97,7 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
     | "styles.refusal.failed"
     | "styles.refusal.qml_failed"
+    | "styles.refusal.previous_kept"
     | "featureinfo.enabled"
     | "featureinfo.hint"
     | "featureinfo.no_table"
@@ -266,6 +267,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
         `Ce fichier QML utilise un type de symbole que la conversion ne prend pas en charge (${symbol}). Exportez le style en SLD depuis QGIS.`,
     "styles.refusal.failed": "La conversion de ce fichier a échoué.",
     "styles.refusal.qml_failed": "La conversion de ce fichier a échoué. Exportez le style en SLD depuis QGIS.",
+    "styles.refusal.previous_kept": "Le style précédent est conservé.",
     "featureinfo.enabled": "Activer les infobulles",
     "featureinfo.hint":
         "Sans infobulle paramétrée, la carte affiche tous les attributs de l’objet cliqué. Ce choix règle seulement l’affichage : tous les attributs restent accessibles dans le flux.",
@@ -437,6 +439,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
         `This QML file uses a symbol type the conversion does not support (${symbol}). Export the style as SLD from QGIS.`,
     "styles.refusal.failed": "The conversion of this file failed.",
     "styles.refusal.qml_failed": "The conversion of this file failed. Export the style as SLD from QGIS.",
+    "styles.refusal.previous_kept": "The previous style is kept.",
     "featureinfo.enabled": "Enable pop-ups",
     "featureinfo.hint":
         "Without pop-up settings, the map shows every attribute of the clicked feature. This only sets the display: every attribute stays available in the service.",
