@@ -88,10 +88,11 @@ const { i18n } = declareComponentKeys<
     | "styles.intact"
     | "styles.converted"
     | { K: "styles.rules_lost"; P: { lost: number; total: number }; R: string }
-    | { K: "styles.loss.sprite"; P: { rule: string }; R: string }
-    | { K: "styles.loss.fill_opacity"; P: { rule: string }; R: string }
-    | { K: "styles.loss.empty_symbol"; P: { rule: string }; R: string }
-    | { K: "styles.loss.raw"; P: { rule: string; text: string }; R: string }
+    | "styles.loss.sprite"
+    | "styles.loss.fill_opacity"
+    | "styles.loss.empty_symbol"
+    | "styles.loss.labels"
+    | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
     | "styles.refusal.too_large"
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
     | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
@@ -257,10 +258,11 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.converted": "Ce fichier a été converti en SLD 1.0.0. La conversion peut entraîner des pertes de style.",
     "styles.rules_lost": ({ lost, total }) =>
         lost === 1 ? `1 règle sur ${total} n’a pas pu être convertie.` : `${lost} règles sur ${total} n’ont pas pu être converties.`,
-    "styles.loss.sprite": ({ rule }) => `Règle « ${rule} » : les images issues d’un sprite ne sont pas conservées.`,
-    "styles.loss.fill_opacity": ({ rule }) => `Règle « ${rule} » : l’opacité globale est ignorée, utilisez l’opacité du fond et de la bordure.`,
-    "styles.loss.empty_symbol": ({ rule }) => `Règle « ${rule} » : symbole vide ignoré.`,
-    "styles.loss.raw": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
+    "styles.loss.sprite": "les images issues d’un sprite ne sont pas conservées.",
+    "styles.loss.fill_opacity": "l’opacité globale est ignorée, utilisez l’opacité du fond et de la bordure.",
+    "styles.loss.empty_symbol": "symbole vide ignoré.",
+    "styles.loss.labels": "les étiquettes ne sont pas converties.",
+    "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
     "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>
@@ -429,10 +431,11 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.converted": "This file was converted to SLD 1.0.0. The conversion may lose some style properties.",
     "styles.rules_lost": ({ lost, total }) =>
         lost === 1 ? `1 rule out of ${total} could not be converted.` : `${lost} rules out of ${total} could not be converted.`,
-    "styles.loss.sprite": ({ rule }) => `Rule “${rule}”: images taken from a sprite are not kept.`,
-    "styles.loss.fill_opacity": ({ rule }) => `Rule “${rule}”: the overall opacity is ignored, use the fill and stroke opacity instead.`,
-    "styles.loss.empty_symbol": ({ rule }) => `Rule “${rule}”: empty symbol ignored.`,
-    "styles.loss.raw": ({ rule, text }) => `Rule “${rule}”: ${text}`,
+    "styles.loss.sprite": "images taken from a sprite are not kept.",
+    "styles.loss.fill_opacity": "the overall opacity is ignored, use the fill and stroke opacity instead.",
+    "styles.loss.empty_symbol": "empty symbol ignored.",
+    "styles.loss.labels": "labels are not converted.",
+    "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
     "styles.refusal.too_large": "The file exceeds 5 MB.",
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>

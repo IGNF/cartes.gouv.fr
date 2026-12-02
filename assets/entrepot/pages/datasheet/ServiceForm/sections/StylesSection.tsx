@@ -273,8 +273,10 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
     }
 };
 
-const lossMessage = (t: T, loss: StyleLoss): string =>
-    "raw" in loss ? t("styles.loss.raw", { rule: loss.rule, text: loss.raw }) : t(`styles.loss.${loss.key}`, { rule: loss.rule });
+const lossMessage = (t: T, loss: StyleLoss): string => {
+    const text = "raw" in loss ? loss.raw : t(`styles.loss.${loss.key}`);
+    return loss.rule ? t("styles.loss.in_rule", { rule: loss.rule, text }) : text.charAt(0).toUpperCase() + text.slice(1);
+};
 
 const useStyles = tss.withName({ StylesSection }).create({
     rows: {

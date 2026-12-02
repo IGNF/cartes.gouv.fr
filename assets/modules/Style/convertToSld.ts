@@ -7,8 +7,8 @@ import { qgisParser, sldParser } from "./parsers";
 
 export type ConvertibleStyleFormat = "sld" | "qml";
 
-/** perte nommée par sa règle : une clé du catalogue, ou le texte brut de geostyler */
-export type StyleLoss = { rule: string } & ({ key: "sprite" | "fill_opacity" | "empty_symbol" } | { raw: string });
+/** perte nommée par sa règle quand elle en a une : une clé du catalogue, ou le texte brut de geostyler */
+export type StyleLoss = { rule?: string } & ({ key: "sprite" | "fill_opacity" | "empty_symbol" | "labels" } | { raw: string });
 
 export type ConversionReport = {
     /** règles du fichier source, comptées dans le XML */
@@ -53,23 +53,28 @@ const countQmlRules = (doc: Document): number | undefined => {
     }
 };
 
-const countSourceRules = (text: string, format: ConvertibleStyleFormat): number | undefined => {
-    const doc = new DOMParser().parseFromString(text, "application/xml");
-    return format === "sld" ? doc.getElementsByTagNameNS("*", "Rule").length : countQmlRules(doc);
-};
+// le lecteur QGIS ne garde les étiquettes que d’un rendu à symbole unique
+const qmlLabelsLost = (doc: Document, rules: Rule[]) =>
+    doc.documentElement.getAttribute("labelsEnabled") === "1" &&
+    doc.querySelector("qgis > labeling") !== null &&
+    !rules.some((rule) => rule.symbolizers.some((symbolizer) => symbolizer.kind === "Text"));
 
 // chemins des propriétés non prises en charge, par exemple « FillSymbolizer.opacity »
 const flattenUnsupported = (node: unknown, path: string[] = []): { path: string; info?: string }[] => {
+    // geostyler donne le niveau de prise en charge seul (« none ») ou un objet avec une explication
+    if (typeof node === "string") return [{ path: path.join("."), info: node }];
     if (typeof node !== "object" || node === null) return [];
     if ("support" in node) return [{ path: path.join("."), info: "info" in node ? String(node.info) : undefined }];
     return Object.entries(node).flatMap(([key, value]) => flattenUnsupported(value, [...path, key]));
 };
 
-const unsupportedLosses = (rule: string, unsupported: UnsupportedProperties | undefined, symbolizers: Symbolizer[]): StyleLoss[] =>
+const unsupportedLosses = (rule: string | undefined, unsupported: UnsupportedProperties | undefined, symbolizers: Symbolizer[]): StyleLoss[] =>
     flattenUnsupported(unsupported?.Symbolizer).flatMap(({ path, info }): StyleLoss[] => {
         // geostyler le déclare pour toute icône, alors qu’une image donnée par un lien est écrite telle quelle
         if (path === "IconSymbolizer.image") {
-            return symbolizers.some((symbolizer) => symbolizer.kind === "Icon" && typeof symbolizer.image === "object") ? [{ rule, key: "sprite" }] : [];
+            return symbolizers.some((symbolizer) => symbolizer.kind === "Icon" && typeof symbolizer.image === "object" && "source" in symbolizer.image)
+                ? [{ rule, key: "sprite" }]
+                : [];
         }
         if (path === "FillSymbolizer.opacity") return [{ rule, key: "fill_opacity" }];
         return [{ rule, raw: info ? `${path} : ${info}` : path }];
@@ -88,7 +93,7 @@ const writeSld = async (style: Style) => {
 
 // une règle seule ; en cas d’échec, symbole par symbole, les symboles fautifs étant retirés
 const convertRule = async (name: string, rule: Rule): Promise<{ rule?: Rule; losses: StyleLoss[] }> => {
-    const ruleName = rule.name || "-";
+    const ruleName = rule.name || undefined;
     const symbolizers = rule.symbolizers ?? [];
     if (symbolizers.length === 0) return { losses: [] };
 
@@ -118,8 +123,10 @@ const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): Conversio
     return failed(errors);
 };
 
-/** Convertit un SLD (1.0.0 ou 1.1.0) ou un QML en SLD 1.0.0 nommé comme la table ; refuse seulement un fichier illisible ou sans aucun symbole convertible. */
-/** `lang` : langue des erreurs de lecture d’un SLD ; celles d’un QML ne sont qu’en anglais */
+/**
+ * Convertit un SLD (1.0.0 ou 1.1.0) ou un QML en SLD 1.0.0 nommé comme la table ; refuse seulement un fichier illisible ou sans aucun symbole convertible.
+ * @param lang langue des erreurs de lecture d’un SLD ; celles d’un QML ne sont qu’en anglais
+ */
 export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string, lang: Language): Promise<ConversionResult> {
     let read;
     try {
@@ -135,6 +142,9 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     const losses = converted.flatMap((item) => item.losses);
     if (rules.length === 0) return failed("no symbol left");
 
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+    if (format === "qml" && qmlLabelsLost(doc, rules)) losses.push({ key: "labels" });
+
     const written = await writeSld({ name: tableName, rules });
     if (written.errors?.length || !written.output) return failed(written.errors);
 
@@ -144,5 +154,6 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
         (_, open, name: string, close) => open + name.toLowerCase() + close
     );
 
-    return { sld, report: { sourceRules: countSourceRules(text, format) ?? read.output.rules.length, keptRules: rules.length, losses } };
+    const sourceRules = (format === "sld" ? doc.getElementsByTagNameNS("*", "Rule").length : countQmlRules(doc)) ?? read.output.rules.length;
+    return { sld, report: { sourceRules, keptRules: rules.length, losses } };
 }

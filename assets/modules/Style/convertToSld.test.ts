@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { validateSld } from "@/entrepot/pages/datasheet/ServiceForm/validateSld";
 import { convertToSld, type ConversionResult } from "./convertToSld";
+import { sldParser } from "./parsers";
 
 import planOpacityQml from "./__fixtures__/plan-opacity.qml?raw";
 import lineQml from "./__fixtures__/line.qml?raw";
@@ -10,6 +11,7 @@ import line10Sld from "./__fixtures__/line-1.0.0.sld?raw";
 import line11Sld from "./__fixtures__/line-1.1.0.sld?raw";
 import emptySymbolSld from "./__fixtures__/plu-empty-symbol-1.0.0.sld?raw";
 import fontMarkerQml from "./__fixtures__/plu-font-marker.qml?raw";
+import labelsQml from "./__fixtures__/labels-rule-renderer.qml?raw";
 import nestedRulesQml from "./__fixtures__/plu-nested-rules.qml?raw";
 import ruleWithoutSymbolQml from "./__fixtures__/plu-rule-without-symbol.qml?raw";
 import externalGraphicSld from "./__fixtures__/plu-external-graphic-1.0.0.sld?raw";
@@ -57,6 +59,32 @@ describe("convertToSld", () => {
         expect(report).toMatchObject({ sourceRules: 2, keptRules: 1 });
         expect(sld).toContain("<ogc:PropertyName>typeinf</ogc:PropertyName>");
         expect(validateSld(sld, "information_lin")).toEqual([]);
+    });
+
+    it("signale une propriété que geostyler déclare non prise en charge sans explication", async () => {
+        const write = sldParser.writeStyle.bind(sldParser);
+        vi.spyOn(sldParser, "writeStyle").mockImplementation(async (style) => ({
+            ...(await write(style)),
+            unsupportedProperties: { Symbolizer: { LineSymbolizer: { blur: "none" } } },
+        }));
+
+        const { report } = converted(await convertToSld(lineQml, "qml", "troncon", "fr"));
+        vi.restoreAllMocks();
+
+        expect(report.losses).toEqual([{ rule: "Trait", raw: "LineSymbolizer.blur : none" }]);
+    });
+
+    it("signale des étiquettes QGIS perdues par un rendu par règles", async () => {
+        const { report } = converted(await convertToSld(labelsQml, "qml", "troncon", "fr"));
+
+        expect(report.losses).toEqual([{ key: "labels" }]);
+    });
+
+    it("ne nomme pas une règle sans nom", async () => {
+        const sld = emptySymbolSld.replace("<Name>Éléments de continuité écologique et trame verte et bleue</Name>", "");
+        const { report } = converted(await convertToSld(sld, "sld", "prescription_surf", "fr"));
+
+        expect(report.losses).toEqual([{ key: "empty_symbol" }]);
     });
 
     it("refuse un QML à symbole de police en nommant le type", async () => {
