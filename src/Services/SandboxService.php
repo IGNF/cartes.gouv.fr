@@ -1,29 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
-use App\ApiClient\ApiClient;
-use App\ApiClient\Auth\ServiceAccountAuthenticationException;
-use App\Exception\ApiException;
-use App\Exception\SandboxUnavailableException;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
-use Symfony\Contracts\Cache\CacheInterface;
-use Symfony\Contracts\Cache\ItemInterface;
 
 class SandboxService
 {
     private readonly ?string $sandboxCommunityId;
-    private ?string $sandboxDatastoreId = null;
+    /** @var array<string,bool> */
+    private array $isSandboxByDatastoreId = [];
 
     public function __construct(
         private readonly ParameterBagInterface $parameterBag,
-        // compte de service : la communauté sandbox est une configuration de l'application, pas un droit de l'utilisateur
-        #[Autowire(service: 'app.api_client.entrepot_sandbox_service_account')]
-        private readonly ApiClient $serviceAccountApi,
-        private readonly CacheInterface $cache,
-        private readonly LoggerInterface $logger,
+        private readonly MembershipService $membershipService,
     ) {
         // id vide dans la config par défaut : bac à sable non configuré
         $this->sandboxCommunityId = $this->parameterBag->get('sandbox')['community_id'] ?: null;
@@ -50,22 +41,14 @@ class SandboxService
         return $this->sandboxCommunityId;
     }
 
-    /**
-     * @throws SandboxUnavailableException
-     */
+    // mémorisé par requête : appelé une fois par offre dans les listes de services
     public function isSandboxDatastore(string $datastoreId): bool
     {
-        return $this->getSandboxDatastoreId() === $datastoreId;
-    }
+        if (null === $this->sandboxCommunityId) {
+            return false;
+        }
 
-    /**
-     * Sonde de readiness : no-op si le bac à sable n'est pas configuré.
-     *
-     * @throws SandboxUnavailableException
-     */
-    public function assertAvailable(): void
-    {
-        $this->getSandboxDatastoreId();
+        return $this->isSandboxByDatastoreId[$datastoreId] ??= $this->membershipService->getDatastoreIdentity($datastoreId)->communityId === $this->sandboxCommunityId;
     }
 
     /**
@@ -76,31 +59,5 @@ class SandboxService
         $apiEntrepot = $this->isSandboxDatastore($datastoreId) ? 'sandbox' : 'api_entrepot';
 
         return $this->parameterBag->get($apiEntrepot)['processings'];
-    }
-
-    /**
-     * Résolu au premier besoin, pas au constructeur : la communauté sandbox est la même pour tous.
-     * Un échec (SandboxUnavailableException) n'est pas mis en cache : la prochaine requête réessaie, le pod reste non prêt tant que le problème dure.
-     */
-    private function getSandboxDatastoreId(): ?string
-    {
-        if (null === $this->sandboxCommunityId) {
-            return null;
-        }
-
-        return $this->sandboxDatastoreId ??= $this->cache->get("community-{$this->sandboxCommunityId}-datastore-id", function (ItemInterface $item): string {
-            $item->expiresAfter(86400);
-
-            try {
-                $community = $this->serviceAccountApi->get("communities/{$this->sandboxCommunityId}")->array();
-            } catch (ApiException|ServiceAccountAuthenticationException $e) {
-                $this->logger->error('Communauté sandbox {communityId} injoignable : {error}', ['communityId' => $this->sandboxCommunityId, 'error' => $e->getMessage(), 'exception' => $e]);
-
-                throw new SandboxUnavailableException($e->getMessage(), $e);
-            }
-
-            return $community['datastore']['_id']
-                ?? throw new SandboxUnavailableException("La communauté sandbox {$this->sandboxCommunityId} n'a pas de datastore");
-        });
     }
 }
