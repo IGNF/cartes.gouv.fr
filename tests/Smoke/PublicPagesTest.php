@@ -17,6 +17,15 @@ final class PublicPagesTest extends WebTestCase
         self::assertSame('OK', $client->getResponse()->getContent());
     }
 
+    public function testReadyRouteAnswersWithoutUpstreamCall(): void
+    {
+        $client = self::createClient();
+        $client->request('GET', '/tableau-de-bord/ready');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('READY', $client->getResponse()->getContent());
+    }
+
     public function testPublicPageRendersTheApplicationShell(): void
     {
         $client = self::createClient();
