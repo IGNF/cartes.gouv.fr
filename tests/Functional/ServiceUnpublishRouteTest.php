@@ -22,6 +22,8 @@ final class ServiceUnpublishRouteTest extends WebTestCase
     protected function setUp(): void
     {
         EntrepotMockResponseFactory::reset();
+        // membre : la communauté se lit dans l’appartenance, sans GET du datastore
+        EntrepotMockResponseFactory::makeUserMemberOfDatastore();
         EntrepotMockResponseFactory::answerGetCapabilities();
         EntrepotMockResponseFactory::seed('configurations', [
             '_id' => 'config-1',
@@ -77,21 +79,26 @@ final class ServiceUnpublishRouteTest extends WebTestCase
         self::assertSame(['offering-2'], array_column(EntrepotMockResponseFactory::stored('offerings'), '_id'));
     }
 
-    public function testUnpublicationSucceedsWhenTheSandboxCommunityCannotBeRead(): void
+    public function testUnpublicationSucceedsWhenTheSandboxCheckFails(): void
     {
         EntrepotMockResponseFactory::seed('offerings', $this->offering('offering-1', 'retire', true));
-        EntrepotMockResponseFactory::takeSandboxCommunityDown();
+        // non-membre : le test du bac à sable lit le datastore, qui répond 403 (« GET  » vise le datastore lui-même, pas ses endpoints)
+        EntrepotMockResponseFactory::removeUserFromDatastore();
+        EntrepotMockResponseFactory::failNext('GET ', status: 403);
         $client = $this->client();
 
         $client->xmlHttpRequest('DELETE', self::UNPUBLISH_URL);
 
         self::assertResponseStatusCodeSame(204);
         self::assertSame(['offering-2'], array_column(EntrepotMockResponseFactory::stored('offerings'), '_id'));
+        // test du bac à sable en échec : capabilities laissées telles quelles
+        self::assertSame([], EntrepotMockResponseFactory::stored('annexes'));
     }
 
     public function testWmsVectorStyleAndFeatureInfoFilesAreRemoved(): void
     {
         EntrepotMockResponseFactory::reset();
+        EntrepotMockResponseFactory::makeUserMemberOfDatastore();
         EntrepotMockResponseFactory::seed('configurations', [
             '_id' => 'config-1',
             'type' => 'WMS-VECTOR',
