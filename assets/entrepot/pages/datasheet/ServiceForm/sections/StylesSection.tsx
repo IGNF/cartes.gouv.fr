@@ -9,6 +9,7 @@ import { tss } from "tss-react";
 import api from "@/entrepot/api";
 import { type Language, useLang, useTranslation } from "@/i18n";
 import { type ConversionRefusal, type ConversionReport, convertToSld, type StyleLoss } from "@/modules/Style/convertToSld";
+import { decodeXml } from "@/modules/Style/decodeXml";
 import { saveBlob } from "@/utils/browser";
 import { type ServiceFormValues } from "../serviceFormSchema";
 import { sldVersion } from "../validateSld";
@@ -22,7 +23,7 @@ const styleFiles = new WeakMap<File, StyleFileInfo>();
 
 type RowRefusal = ConversionRefusal | { code: "too_large" };
 
-// .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier est laissé au schéma
+// .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier ou un SLD illisible est laissé au schéma
 const prepareStyleFile = async (file: File, tableName: string, lang: Language): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
     if (file.size > STYLE_MAX_SIZE) return { refusal: { code: "too_large" } };
     const extension = file.name.split(".").pop()?.toLowerCase();
@@ -30,14 +31,15 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
 
     let text: string;
     try {
-        text = await file.text();
+        text = decodeXml(await file.arrayBuffer());
     } catch {
-        // fichier déplacé depuis son choix : le schéma signale un SLD illisible, un QML est refusé ici
+        // fichier déplacé depuis son choix ou encodage inconnu : le schéma signale un SLD illisible, un QML est refusé ici
         if (extension === "sld") return { file };
         return { refusal: { code: "failed" }, format: "qml" };
     }
-    if (extension === "sld" && sldVersion(text) !== "1.1.0") {
-        styleFiles.set(file, { sourceName: file.name, kind: "intact" });
+    const version = extension === "sld" ? sldVersion(text) : undefined;
+    if (extension === "sld" && version !== "1.1.0") {
+        if (version === "1.0.0") styleFiles.set(file, { sourceName: file.name, kind: "intact" });
         return { file };
     }
 
@@ -197,8 +199,8 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                 if (file) void chooseFile(field.onChange, field.onBlur, file);
                             }}
                         />
-                        <div id={`${id}-messages`} aria-live="polite" className={classes.messages}>
-                            {converting && <p className={fr.cx("fr-text--sm", "fr-mb-0")}>{t("styles.converting")}</p>}
+                        <div id={`${id}-messages`} className={classes.messages}>
+                            {converting && <output className={fr.cx("fr-text--sm")}>{t("styles.converting")}</output>}
                             {refusal && (
                                 <Alert
                                     severity="error"
@@ -294,15 +296,20 @@ const useStyles = tss.withName({ StylesSection }).create({
         overflowWrap: "anywhere",
         "& > p, & > div, & > pre": { gridColumn: "1 / -1" },
     },
-    // vide, la zone annoncée reste dans la page sans ajouter d’espace à la ligne
+    // les alertes DSFR s’annoncent seules ; vide, la zone n’ajoute pas d’espace à la ligne
     messages: {
-        "&:empty": { position: "absolute" },
+        "&:empty": { display: "none" },
     },
     code: {
         maxHeight: "20rem",
         overflow: "auto",
         margin: 0,
+        padding: fr.spacing("1w"),
+        backgroundColor: fr.colors.decisions.background.alt.grey.default,
+        border: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
         fontSize: "0.75rem",
+        lineHeight: "1.25rem",
+        "& code": { fontSize: "inherit", lineHeight: "inherit" },
     },
     actions: {
         display: "flex",

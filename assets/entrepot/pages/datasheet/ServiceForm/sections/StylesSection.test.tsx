@@ -84,6 +84,26 @@ describe("StylesSection", () => {
         expect(container.textContent).toContain("styles.refusal.qml_symbol styles.refusal.previous_kept");
     });
 
+    it("n’annonce pas un SLD illisible comme utilisé directement", async () => {
+        const { container, select, style } = await renderSection();
+
+        await select(new File(["pas du XML"], "troncon.sld"));
+
+        expect(style()?.name).toBe("troncon.sld");
+        expect(container.textContent).not.toContain("styles.intact");
+    });
+
+    it("convertit un SLD 1.1.0 en Latin-1 sans perdre ses accents", async () => {
+        const { select, style } = await renderSection();
+        const text = line11Sld
+            .replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
+            .replace(/<se:Name>[^<]*<\/se:Name>(\s*<se:LineSymbolizer)/, "<se:Name>Forêt</se:Name>$1");
+
+        await select(new File([Uint8Array.from(text, (char) => char.charCodeAt(0))], "cours.sld"));
+
+        expect(await style()?.text()).toContain("<Name>Forêt</Name>");
+    });
+
     it("garde le même fichier pour un SLD 1.0.0", async () => {
         const { container, select, style } = await renderSection();
         const file = new File([line10Sld], "troncon.sld");
