@@ -12,6 +12,7 @@ import line11Sld from "./__fixtures__/line-1.1.0.sld?raw";
 import emptySymbolSld from "./__fixtures__/plu-empty-symbol-1.0.0.sld?raw";
 import fontMarkerQml from "./__fixtures__/plu-font-marker.qml?raw";
 import labelsQml from "./__fixtures__/labels-rule-renderer.qml?raw";
+import elseHiddenQml from "./__fixtures__/else-hidden-rules.qml?raw";
 import nestedRulesQml from "./__fixtures__/plu-nested-rules.qml?raw";
 import ruleWithoutSymbolQml from "./__fixtures__/plu-rule-without-symbol.qml?raw";
 import externalGraphicSld from "./__fixtures__/plu-external-graphic-1.0.0.sld?raw";
@@ -53,12 +54,28 @@ describe("convertToSld", () => {
         expect(validateSld(sld, "prescription_surf")).toEqual([]);
     });
 
-    it("retire et compte une règle sans symbole, et passe les attributs en minuscules", async () => {
+    it("ne compte pas une règle ELSE sans symbole, qui ne dessine rien, et passe les attributs en minuscules", async () => {
         const { sld, report } = converted(await convertToSld(ruleWithoutSymbolQml, "qml", "information_lin", "fr"));
 
-        expect(report).toMatchObject({ sourceRules: 2, keptRules: 1 });
+        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [] });
         expect(sld).toContain("<ogc:PropertyName>typeinf</ogc:PropertyName>");
         expect(validateSld(sld, "information_lin")).toEqual([]);
+    });
+
+    it("écrit une règle ELSE comme la négation de ses sœurs et retire une règle décochée", async () => {
+        const { sld, report } = converted(await convertToSld(elseHiddenQml, "qml", "troncon", "fr"));
+        const autre = /<Rule>\s*<Name>Autre<\/Name>([\s\S]*?)<\/Rule>/.exec(sld)?.[1] ?? "";
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 2, losses: [] });
+        expect(autre).toMatch(/<ogc:Not>\s*<ogc:PropertyIsEqualTo>\s*<ogc:PropertyName>type<\/ogc:PropertyName>\s*<ogc:Literal>A<\/ogc:Literal>/);
+        expect(sld).not.toContain("Masquée");
+    });
+
+    it("refuse sans le nommer un type de symbole QML inconnu", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const qml = lineQml.replace('<symbol type="line"', '<symbol type="foo"');
+
+        expect(await convertToSld(qml, "qml", "troncon", "fr")).toEqual({ refusal: { code: "failed" } });
     });
 
     it("signale une propriété que geostyler déclare non prise en charge sans explication", async () => {

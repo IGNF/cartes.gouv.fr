@@ -34,13 +34,40 @@ const leafRules = (parent: Element): Element[] =>
             return children.length > 0 ? children : [rule];
         });
 
-// règles du rendu QGIS : feuilles d’un rendu par règles, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
+const childRules = (parent: Element | null | undefined) => Array.from(parent?.children ?? []).filter((child) => child.localName === "rule");
+
+/**
+ * Prépare le rendu QGIS avant sa lecture par geostyler, pour dessiner comme QGIS : retire les règles décochées et les catégories ou classes masquées,
+ * écrit chaque règle ELSE comme la négation des filtres de ses sœurs. Renvoie la position des règles ELSE réécrites parmi les règles de premier niveau.
+ */
+const prepareQmlRenderer = (renderer: Element): Set<number> => {
+    renderer.querySelectorAll('rule[checkstate="0"], category[render="false"], range[render="false"]').forEach((element) => element.remove());
+    const rewritten = new Set<Element>();
+    for (const rule of Array.from(renderer.querySelectorAll('rule[filter="ELSE"]'))) {
+        const filters = childRules(rule.parentElement)
+            .filter((sibling) => sibling !== rule && sibling.getAttribute("filter") !== "ELSE")
+            .map((sibling) => sibling.getAttribute("filter"));
+        // une sœur sans filtre prend tous les objets : la règle ELSE ne dessine rien
+        if (filters.some((filter) => !filter)) {
+            rule.remove();
+        } else if (filters.length === 0) {
+            rule.removeAttribute("filter");
+        } else {
+            rule.setAttribute("filter", `NOT (${filters.map((filter) => `(${filter})`).join(" OR ")})`);
+            rewritten.add(rule);
+        }
+    }
+    const topRules = childRules(Array.from(renderer.children).find((child) => child.localName === "rules"));
+    return new Set(topRules.flatMap((rule, index) => (rewritten.has(rule) ? [index] : [])));
+};
+
+// règles dessinées par QGIS : feuilles avec un symbole d’un rendu par règles, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
 const countQmlRules = (doc: Document): number | undefined => {
     const renderer = doc.querySelector("qgis > renderer-v2");
     switch (renderer?.getAttribute("type")) {
         case "RuleRenderer": {
             const rules = Array.from(renderer.children).find((child) => child.localName === "rules");
-            return rules ? leafRules(rules).length : 0;
+            return rules ? leafRules(rules).filter((rule) => rule.hasAttribute("symbol")).length : 0;
         }
         case "categorizedSymbol":
             return renderer.getElementsByTagName("category").length;
@@ -118,7 +145,8 @@ const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): Conversio
     // une erreur de syntaxe XML arrive sous la forme d’un TypeError, comme dans validateStyle
     const named = errors.find((error) => !(error instanceof TypeError));
     if (named && format === "sld") return { refusal: { code: "sld_error", message: named.message } };
-    const symbol = named?.message.match(/(?:MarkerClass|SymbolizerKind) (\S+)/)?.[1];
+    // le lecteur QGIS nomme seulement la classe d’un marqueur
+    const symbol = named?.message.match(/MarkerClass (\S+)/)?.[1];
     if (symbol && format === "qml") return { refusal: { code: "qml_symbol", symbol } };
     return failed(errors);
 };
@@ -128,21 +156,28 @@ const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): Conversio
  * @param lang langue des erreurs de lecture d’un SLD ; celles d’un QML ne sont qu’en anglais
  */
 export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string, lang: Language): Promise<ConversionResult> {
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+    const renderer = format === "qml" ? doc.querySelector("qgis > renderer-v2") : null;
+    const elseRules = renderer ? prepareQmlRenderer(renderer) : new Set<number>();
+
     let read;
     try {
-        read = await (format === "sld" ? new SldStyleParser({ locale: lang }) : qgisParser).readStyle(text);
+        read = await (format === "sld"
+            ? new SldStyleParser({ locale: lang }).readStyle(text)
+            : qgisParser.readStyle(renderer ? new XMLSerializer().serializeToString(doc) : text));
     } catch (error) {
         return failed(error);
     }
     if (read.errors?.length) return readRefusal(format, read.errors);
     if (!read.output) return failed(read);
 
-    const converted = await Promise.all(read.output.rules.map((rule) => convertRule(tableName, rule)));
+    // une règle ELSE dont la négation n’a pas été lue dessinerait tous les objets : retirée, elle compte dans la perte mesurée
+    const readRules = read.output.rules.filter((rule, index) => !elseRules.has(index) || rule.filter !== undefined);
+    const converted = await Promise.all(readRules.map((rule) => convertRule(tableName, rule)));
     const rules = converted.flatMap((item) => item.rule ?? []);
     const losses = converted.flatMap((item) => item.losses);
     if (rules.length === 0) return failed("no symbol left");
 
-    const doc = new DOMParser().parseFromString(text, "application/xml");
     if (format === "qml" && qmlLabelsLost(doc, rules)) losses.push({ key: "labels" });
 
     const written = await writeSld({ name: tableName, rules });
