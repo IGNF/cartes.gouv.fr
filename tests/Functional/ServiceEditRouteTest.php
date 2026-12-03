@@ -483,7 +483,7 @@ final class ServiceEditRouteTest extends WebTestCase
         self::assertNotContains('ftl-communes', array_column(EntrepotMockResponseFactory::stored('statics'), '_id'));
     }
 
-    public function testWmsVectorDisabledFeatureInfoRemovesOurTemplatesAndKeepsCustomOnes(): void
+    public function testWmsVectorDisabledFeatureInfoRemovesEveryTemplate(): void
     {
         $this->seedService('WMS-VECTOR', wmsVectorRelations: [
             ['name' => 'communes', 'style' => 'static-communes', 'ftl' => 'ftl-communes'],
@@ -497,15 +497,13 @@ final class ServiceEditRouteTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(
-            [['name' => 'communes', 'style' => 'static-communes'], ['name' => 'routes', 'style' => 'static-routes', 'ftl' => 'ftl-custom']],
+            [['name' => 'communes', 'style' => 'static-communes'], ['name' => 'routes', 'style' => 'static-routes']],
             $this->configurationPut()['type_infos']['used_data'][0]['relations'],
         );
-        $statics = array_column(EntrepotMockResponseFactory::stored('statics'), '_id');
-        self::assertNotContains('ftl-communes', $statics);
-        self::assertContains('ftl-custom', $statics);
+        self::assertSame(['static-communes', 'static-routes'], array_column(EntrepotMockResponseFactory::stored('statics'), '_id'));
     }
 
-    public function testWmsVectorEnabledFeatureInfoReplacesACustomTemplateWithoutRemovingIt(): void
+    public function testWmsVectorEnabledFeatureInfoReplacesACustomTemplateAndRemovesIt(): void
     {
         $this->seedService('WMS-VECTOR', wmsVectorRelations: [['name' => 'communes', 'style' => 'static-communes', 'ftl' => 'ftl-custom']]);
         $this->seedFtl('ftl-custom', '<#list features as feature>${feature.nom.value}</#list>');
@@ -515,11 +513,12 @@ final class ServiceEditRouteTest extends WebTestCase
         $this->post($client, ['selected_tables' => ['communes'], 'featureinfo' => ['format' => 'list', 'attributes' => ['communes' => ['nom']]]] + $this->wmsVectorPayload());
 
         self::assertResponseIsSuccessful();
-        self::assertNotSame('ftl-custom', $this->configurationPut()['type_infos']['used_data'][0]['relations'][0]['ftl']);
-        self::assertContains('ftl-custom', array_column(EntrepotMockResponseFactory::stored('statics'), '_id'));
+        $ftlId = $this->configurationPut()['type_infos']['used_data'][0]['relations'][0]['ftl'];
+        self::assertSame(WmsVectorFeatureInfoService::build('communes', 'list', ['nom']), EntrepotMockResponseFactory::staticFile($ftlId));
+        self::assertNotContains('ftl-custom', array_column(EntrepotMockResponseFactory::stored('statics'), '_id'));
     }
 
-    public function testWmsVectorUncheckedTableLosesOurTemplateButNotACustomOne(): void
+    public function testWmsVectorUncheckedTablesLoseTheirTemplates(): void
     {
         $this->seedService('WMS-VECTOR', wmsVectorRelations: [
             ['name' => 'communes', 'style' => 'static-communes'],
@@ -534,9 +533,7 @@ final class ServiceEditRouteTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame([['name' => 'communes', 'style' => 'static-communes']], $this->configurationPut()['type_infos']['used_data'][0]['relations']);
-        $statics = array_column(EntrepotMockResponseFactory::stored('statics'), '_id');
-        self::assertNotContains('ftl-routes', $statics);
-        self::assertContains('ftl-custom', $statics);
+        self::assertSame(['static-communes'], array_column(EntrepotMockResponseFactory::stored('statics'), '_id'));
     }
 
     public function testWmsVectorFailureAfterTheSaveRemovesTheTemplatesTheConfigurationNoLongerUses(): void
@@ -571,15 +568,15 @@ final class ServiceEditRouteTest extends WebTestCase
         self::assertSame(['static-communes', 'static-routes', 'ftl-communes'], array_column(EntrepotMockResponseFactory::stored('statics'), '_id'));
     }
 
-    public function testWmsVectorUnreadableTemplateAnswersAnErrorWithoutWriting(): void
+    public function testWmsVectorMissingTemplateIsDroppedOnSave(): void
     {
         $this->seedService('WMS-VECTOR', wmsVectorRelations: [['name' => 'communes', 'style' => 'static-communes', 'ftl' => 'ftl-absent']]);
         $client = $this->client();
 
         $this->post($client, ['selected_tables' => ['communes'], 'featureinfo' => null] + $this->wmsVectorPayload());
 
-        self::assertResponseStatusCodeSame(404);
-        self::assertSame([], EntrepotMockResponseFactory::writeRequests());
+        self::assertResponseIsSuccessful();
+        self::assertSame([['name' => 'communes', 'style' => 'static-communes']], $this->configurationPut()['type_infos']['used_data'][0]['relations']);
     }
 
     public function testWmsVectorUnknownFeatureInfoAttributeAnswers422WithoutWriting(): void
@@ -611,10 +608,27 @@ final class ServiceEditRouteTest extends WebTestCase
         self::assertSame(['format' => 'table', 'attributes' => ['communes' => ['nom', 'population']]], $this->jsonResponse($client)['configuration']['featureinfo']);
     }
 
+    public function testServiceReadsAMissingTemplateAsATableWithoutFeatureInfo(): void
+    {
+        $this->seedService('WMS-VECTOR', wmsVectorRelations: [
+            ['name' => 'communes', 'style' => 'static-communes', 'ftl' => 'ftl-communes'],
+            ['name' => 'routes', 'style' => 'static-routes', 'ftl' => 'ftl-absent'],
+        ]);
+        $this->seedFtl('ftl-communes', WmsVectorFeatureInfoService::build('communes', 'list', ['nom']));
+        $client = $this->client();
+
+        $client->xmlHttpRequest('GET', self::BASE.'/api/datastores/'.EntrepotMockResponseFactory::DATASTORE_ID.'/services/'.self::OFFERING_ID);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['format' => 'list', 'attributes' => ['communes' => ['nom']]], $this->jsonResponse($client)['configuration']['featureinfo']);
+    }
+
     public function testServiceGivesANullFeatureInfoWhenATemplateCannotBeRead(): void
     {
-        $this->seedService('WMS-VECTOR', wmsVectorRelations: [['name' => 'communes', 'style' => 'static-communes', 'ftl' => 'ftl-absent']]);
+        $this->seedService('WMS-VECTOR', wmsVectorRelations: [['name' => 'communes', 'style' => 'static-communes', 'ftl' => 'ftl-communes']]);
+        $this->seedFtl('ftl-communes', WmsVectorFeatureInfoService::build('communes', 'list', ['nom']));
         $client = $this->client();
+        EntrepotMockResponseFactory::failNext('GET statics/ftl-communes/file', status: 403);
 
         $client->xmlHttpRequest('GET', self::BASE.'/api/datastores/'.EntrepotMockResponseFactory::DATASTORE_ID.'/services/'.self::OFFERING_ID);
 

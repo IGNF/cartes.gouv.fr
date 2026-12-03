@@ -124,7 +124,7 @@ function ServicePageContent(props: ServicePageContentProps) {
     // accès inconnu quand le serveur n’a pas pu lire les permissions
     const accessKnown = service.access !== null && service.access !== undefined;
     const tablesReady = !withTables || vectorDbQuery.data !== undefined;
-    // modèle d’infobulle illisible : un enregistrement supprimerait ceux générés par cartes.gouv.fr
+    // modèle d’infobulle illisible : un enregistrement supprimerait les modèles enregistrés
     const featureInfoKnown = service.type !== OfferingTypeEnum.WMSVECTOR || configuration.featureinfo !== null;
     const editable = canSave && published && accessKnown && tablesReady && featureInfoKnown;
 

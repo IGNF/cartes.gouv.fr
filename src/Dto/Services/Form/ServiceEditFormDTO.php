@@ -42,7 +42,7 @@ class ServiceEditFormDTO extends ServiceFormDTO
 
         public readonly bool $remove_attribution_logo = false,
 
-        // WMS vecteur ; null : infobulles désactivées (les modèles personnalisés restent)
+        // WMS vecteur ; null : infobulles désactivées
         #[Assert\Valid]
         public readonly ?FeatureInfoFormDTO $featureinfo = null,
     ) {
