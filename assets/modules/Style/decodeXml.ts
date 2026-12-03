@@ -1,4 +1,4 @@
-/** Décode un SLD ou un QML : marque d’ordre des octets, sinon déclaration `encoding`, sinon UTF-8 ; lève une erreur si l’encodage est inconnu ou contredit par le contenu. */
+/** Décode un SLD ou un QML : marque d’ordre des octets, sinon déclaration `encoding`, sinon UTF-8 ; lève une erreur si l’encodage est inconnu, contredit par les octets, ou si le texte contient le caractère nul (UTF-16 ou UTF-32 sans marque). */
 export function decodeXml(bytes: ArrayBuffer): { text: string; /** octets déjà en UTF-8 sans marque */ utf8: boolean } {
     const strict = (label: string) => new TextDecoder(label, { fatal: true });
     const [b0, b1, b2] = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 3));
