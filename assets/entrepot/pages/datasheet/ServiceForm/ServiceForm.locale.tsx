@@ -92,6 +92,9 @@ const { i18n } = declareComponentKeys<
     | "styles.loss.sprite"
     | "styles.loss.empty_symbol"
     | "styles.loss.filter"
+    | "styles.loss.else_rule"
+    | "styles.loss.hidden"
+    | "styles.loss.other_values"
     | "styles.loss.inline_image"
     | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
     | "styles.refusal.too_large"
@@ -270,6 +273,9 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.loss.sprite": "les images issues d’un sprite ne sont pas conservées.",
     "styles.loss.empty_symbol": "symbole vide ignoré.",
     "styles.loss.filter": "filtre QGIS non converti, règle retirée.",
+    "styles.loss.else_rule": "règle ELSE non prise en charge par la conversion, retirée.",
+    "styles.loss.hidden": "masquée dans QGIS, retirée.",
+    "styles.loss.other_values": "catégorie « toutes les autres valeurs » non prise en charge par la conversion, retirée.",
     "styles.loss.inline_image": "image intégrée au style retirée, le service ne peut pas l’afficher. Utilisez un lien vers l’image.",
     "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
     "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
@@ -451,6 +457,9 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.loss.sprite": "images taken from a sprite are not kept.",
     "styles.loss.empty_symbol": "empty symbol ignored.",
     "styles.loss.filter": "QGIS filter not converted, rule removed.",
+    "styles.loss.else_rule": "ELSE rule not supported by the conversion, removed.",
+    "styles.loss.hidden": "hidden in QGIS, removed.",
+    "styles.loss.other_values": "“all other values” category not supported by the conversion, removed.",
     "styles.loss.inline_image": "image embedded in the style removed, the service cannot display it. Use a link to the image.",
     "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
     "styles.refusal.too_large": "The file exceeds 5 MB.",

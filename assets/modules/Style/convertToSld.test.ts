@@ -65,12 +65,18 @@ describe("convertToSld", () => {
         expect(validateSld(sld, "information_lin")).toEqual([]);
     });
 
-    it("écrit une règle ELSE comme la négation de ses sœurs et retire une règle décochée", async () => {
-        const { sld, report } = converted(await convertToSld(elseHiddenQml, "qml", "troncon", "fr"));
-        const autre = /<Rule>\s*<Name>Autre<\/Name>([\s\S]*?)<\/Rule>/.exec(sld)?.[1] ?? "";
+    it.each(["ELSE", " else "])("retire et signale une règle %s et une règle décochée, que la conversion rendrait mal", async (filter) => {
+        const { sld, report } = converted(await convertToSld(elseHiddenQml.replace('filter="ELSE"', `filter="${filter}"`), "qml", "troncon", "fr"));
 
-        expect(report).toEqual({ sourceRules: 2, keptRules: 2, losses: [] });
-        expect(autre).toMatch(/<ogc:Not>\s*<ogc:PropertyIsEqualTo>\s*<ogc:PropertyName>type<\/ogc:PropertyName>\s*<ogc:Literal>A<\/ogc:Literal>/);
+        expect(report).toEqual({
+            sourceRules: 2,
+            keptRules: 1,
+            losses: [
+                { rule: "Autre", key: "else_rule" },
+                { rule: "Masquée", key: "hidden" },
+            ],
+        });
+        expect(sld).not.toContain("Autre");
         expect(sld).not.toContain("Masquée");
     });
 
@@ -82,13 +88,21 @@ describe("convertToSld", () => {
         expect(sld).toContain("<ogc:Literal>B</ogc:Literal>");
     });
 
-    it("écrit la catégorie « toutes les autres valeurs » comme la négation des autres catégories", async () => {
-        const { sld, report } = converted(await convertToSld(otherValuesQml, "qml", "troncon", "fr"));
-        const other = /<Rule>\s*<Name>nature = <\/Name>([\s\S]*?)<\/Rule>/.exec(sld)?.[1] ?? "";
+    it("retire et signale la catégorie « toutes les autres valeurs » et une catégorie masquée", async () => {
+        const qml = otherValuesQml.replace('render="true" value="eau"', 'render="false" value="eau"');
+        const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
 
-        expect(report).toEqual({ sourceRules: 3, keptRules: 3, losses: [] });
-        expect(other).toMatch(/<ogc:Not>\s*<ogc:Or>[\s\S]*<ogc:Literal>foret<\/ogc:Literal>[\s\S]*<ogc:Literal>eau<\/ogc:Literal>/);
-        expect(other).not.toContain("<ogc:Literal/>");
+        expect(report).toEqual({
+            sourceRules: 2,
+            keptRules: 1,
+            losses: [
+                { rule: "nature = eau", key: "hidden" },
+                { rule: "nature = ", key: "other_values" },
+            ],
+        });
+        expect(sld).toContain("<ogc:Literal>foret</ogc:Literal>");
+        expect(sld).not.toContain("<Name>nature = eau</Name>");
+        expect(sld).not.toContain("<ogc:Literal/>");
     });
 
     it.each([
@@ -104,18 +118,6 @@ describe("convertToSld", () => {
         expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Icone", key: "inline_image" }] });
         expect(sld).not.toContain("InlineContent");
         expect(validateSld(sld, "troncon")).toEqual([]);
-    });
-
-    it("exclut de « toutes les autres valeurs » les valeurs des catégories masquées", async () => {
-        const qml = otherValuesQml
-            .replace('value="eau" label="Eau"', 'value="eau" label="Eau" render="false"')
-            .replace('render="true" value="eau"', 'value="eau"');
-        const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
-        const other = /<Rule>\s*<Name>nature = <\/Name>([\s\S]*?)<\/Rule>/.exec(sld)?.[1] ?? "";
-
-        expect(report).toEqual({ sourceRules: 2, keptRules: 2, losses: [] });
-        expect(other).toMatch(/<ogc:Literal>foret<\/ogc:Literal>[\s\S]*<ogc:Literal>eau<\/ogc:Literal>/);
-        expect(sld).not.toContain("<Name>nature = eau</Name>");
     });
 
     it.each([
