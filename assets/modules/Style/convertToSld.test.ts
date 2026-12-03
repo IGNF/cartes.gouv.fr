@@ -90,6 +90,19 @@ describe("convertToSld", () => {
         expect(sld).toContain("<ogc:Literal>B</ogc:Literal>");
     });
 
+    it.each([
+        ["IN", "&quot;type&quot; IN ('A','C')"],
+        ["<>", "&quot;type&quot; &lt;&gt; 'X'"],
+        ["LIKE", "&quot;type&quot; LIKE 'A%'"],
+        ["une fonction inconnue", "regexp_match(&quot;type&quot;, 'A')"],
+    ])("retire et signale un filtre %s que geostyler lit sans pouvoir l’écrire", async (_, filter) => {
+        const qml = unreadableFilterQml.replace(`filter="&quot;surface&quot; ILIKE '%bois%'"`, `filter="${filter}"`);
+        const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Bois", key: "filter" }] });
+        expect(sld).not.toMatch(/<Filter[^>]*\/>/);
+    });
+
     it("retire et signale la catégorie « toutes les autres valeurs » et une catégorie masquée", async () => {
         const qml = otherValuesQml.replace('render="true" value="eau"', 'render="false" value="eau"');
         const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));

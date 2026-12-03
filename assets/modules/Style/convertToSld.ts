@@ -1,5 +1,5 @@
 import SldStyleParser from "geostyler-sld-parser";
-import type { Rule, Style, Symbolizer, UnsupportedProperties } from "geostyler-style";
+import { isFilter, type Rule, type Style, type Symbolizer, type UnsupportedProperties } from "geostyler-style";
 
 import { type Language } from "@/i18n";
 
@@ -202,8 +202,9 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
 
     const losses: StyleLoss[] = [];
     const readRules = read.output.rules.filter((rule, index) => {
-        // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout), à retirer quand il le signale
-        const key = flags.get(index) ?? (filtered.has(index) && rule.filter === undefined ? "filter" : undefined);
+        // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout) ou garde un arbre que l’écriture SLD vide (IN, LIKE, <>), à retirer quand il le signale
+        const unreadable = (filtered.has(index) && rule.filter === undefined) || (rule.filter !== undefined && !isFilter(rule.filter));
+        const key = flags.get(index) ?? (unreadable ? "filter" : undefined);
         if (!key) return true;
         // une règle sans symbole ne dessine rien : la retirer ne perd rien
         if (rule.symbolizers?.length) losses.push({ rule: (labels.get(index) ?? rule.name) || undefined, key });
