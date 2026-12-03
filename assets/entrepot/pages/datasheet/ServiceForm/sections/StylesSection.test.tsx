@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { serviceFormDefaultValues, type ServiceFormValues } from "../serviceFormSchema";
-import StylesSection, { styleFilesReady } from "./StylesSection";
+import StylesSection, { useSubmitAfterStyleFiles } from "./StylesSection";
 
 import line10Sld from "@/modules/Style/__fixtures__/line-1.0.0.sld?raw";
 import line11Sld from "@/modules/Style/__fixtures__/line-1.1.0.sld?raw";
@@ -24,13 +24,18 @@ afterEach(() => unmount?.());
 
 const renderSection = async () => {
     let form: UseFormReturn<ServiceFormValues> | undefined;
+    let hide = () => {};
+    const sent = vi.fn(() => Promise.resolve());
     const queryClient = new QueryClient();
     function Harness() {
         form = useForm<ServiceFormValues>({ defaultValues: { ...serviceFormDefaultValues, tables: [table] } });
+        const [shown, setShown] = useState(true);
+        hide = () => setShown(false);
+        const onSubmit = useSubmitAfterStyleFiles(sent);
         return (
             <QueryClientProvider client={queryClient}>
                 <FormProvider {...form}>
-                    <StylesSection />
+                    <form onSubmit={onSubmit}>{shown && <StylesSection />}</form>
                 </FormProvider>
             </QueryClientProvider>
         );
@@ -48,7 +53,29 @@ const renderSection = async () => {
         // la conversion se termine hors du premier rendu
         await act(async () => vi.waitFor(() => expect(container.textContent).not.toContain("styles.converting")));
     };
-    return { container, select, style: () => form?.getValues("tables.0.style") };
+    // fichier dont la lecture attend release()
+    const selectSlowly = async (text: string, name: string) => {
+        const file = new File([text], name);
+        let release = () => {};
+        const read = file.arrayBuffer.bind(file);
+        const ready = new Promise<void>((resolve) => (release = resolve));
+        Object.defineProperty(file, "arrayBuffer", { value: () => ready.then(read) });
+        const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+        if (!input) throw new Error("no file input");
+        Object.defineProperty(input, "files", { value: [file], configurable: true });
+        await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+        return async () => act(async () => release());
+    };
+    const submit = () => act(async () => container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    return {
+        container,
+        select,
+        selectSlowly,
+        submit,
+        sent,
+        hide: () => act(async () => hide()),
+        style: () => form?.getValues("tables.0.style"),
+    };
 };
 
 describe("StylesSection", () => {
@@ -113,23 +140,39 @@ describe("StylesSection", () => {
         expect(container.textContent).toContain("styles.refusal.encoding");
     });
 
-    it("fait attendre l’envoi du formulaire jusqu’à la fin d’une conversion", async () => {
-        const { container, style } = await renderSection();
-        const file = new File([line11Sld], "cours.sld");
-        let release = () => {};
-        const read = file.arrayBuffer.bind(file);
-        const ready = new Promise<void>((resolve) => (release = resolve));
-        Object.defineProperty(file, "arrayBuffer", { value: () => ready.then(read) });
-        const input = container.querySelector<HTMLInputElement>('input[type="file"]');
-        Object.defineProperty(input, "files", { value: [file], configurable: true });
-        await act(async () => input?.dispatchEvent(new Event("change", { bubbles: true })));
+    it("envoie une seule fois le formulaire, après la conversion en cours", async () => {
+        const { selectSlowly, submit, sent, style } = await renderSection();
+        const release = await selectSlowly(line11Sld, "cours.sld");
 
-        const waited = styleFilesReady();
-        expect(style()).toBeUndefined();
-        release();
-        await act(async () => waited);
+        await submit();
+        await submit();
+        expect(sent).not.toHaveBeenCalled();
+        await release();
 
+        await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
         expect(style()?.name).toBe("troncon.sld");
+    });
+
+    it("n’envoie pas le formulaire si le fichier en cours de conversion est refusé", async () => {
+        const { container, selectSlowly, submit, sent } = await renderSection();
+        const release = await selectSlowly(fontMarkerQml, "pct.qml");
+
+        await submit();
+        await release();
+
+        await vi.waitFor(() => expect(container.textContent).toContain("styles.refusal.qml_symbol"));
+        expect(sent).not.toHaveBeenCalled();
+    });
+
+    it("n’écrit pas une conversion terminée après le retrait de la ligne", async () => {
+        const { selectSlowly, hide, style } = await renderSection();
+        const release = await selectSlowly(line11Sld, "cours.sld");
+
+        await hide();
+        await release();
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+
+        expect(style()).toBeUndefined();
     });
 
     it("garde le même fichier pour un SLD 1.0.0", async () => {

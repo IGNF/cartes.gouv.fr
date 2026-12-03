@@ -2,7 +2,7 @@ import { fr } from "@codegouvfr/react-dsfr";
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import Button from "@codegouvfr/react-dsfr/Button";
 import { useMutation } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { tss } from "tss-react";
 
@@ -24,8 +24,20 @@ const styleFiles = new WeakMap<File, StyleFileInfo>();
 type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" };
 
 // choix de fichier en cours, attendus avant l’envoi du formulaire
-const pendingChoices = new Set<Promise<void>>();
-export const styleFilesReady = () => Promise.all(pendingChoices);
+const pendingChoices = new Set<Promise<boolean>>();
+
+/** envoi du formulaire après les conversions en cours, ignoré si l’une est refusée ou si un envoi attend déjà */
+export function useSubmitAfterStyleFiles(submit: () => Promise<void>) {
+    const busy = useRef(false);
+    return (e: { preventDefault: () => void }) => {
+        e.preventDefault();
+        if (busy.current) return;
+        busy.current = true;
+        void Promise.all(pendingChoices)
+            .then((accepted) => (accepted.every(Boolean) ? submit() : undefined))
+            .finally(() => (busy.current = false));
+    };
+}
 
 // .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier ou un SLD illisible est laissé au schéma
 const prepareStyleFile = async (file: File, tableName: string, lang: Language): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
@@ -118,6 +130,8 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
     const [converting, setConverting] = useState(false);
     // un choix plus récent ou un retrait rend caduque une conversion en cours
     const attempt = useRef(0);
+    // ligne retirée (table décochée, autre donnée source) : sa conversion ne doit plus écrire dans le formulaire
+    useEffect(() => () => void attempt.current++, []);
     const download = useMutation({
         mutationFn: async ({ datastoreId, staticId }: { datastoreId: string; staticId: string }) => {
             const sld = await api.statics.download(datastoreId, staticId);
@@ -140,11 +154,15 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
             console.warn("Style file preparation failed", error);
             prepared = { refusal: { code: "failed" } };
         }
-        if (current !== attempt.current) return;
+        if (current !== attempt.current) return true;
         setConverting(false);
         // un fichier refusé laisse en place le dernier style valide
-        if ("refusal" in prepared) setRefusal(prepared);
-        else setFile(onChange, onBlur, prepared.file);
+        if ("refusal" in prepared) {
+            setRefusal(prepared);
+            return false;
+        }
+        setFile(onChange, onBlur, prepared.file);
+        return true;
     };
 
     return (
@@ -180,9 +198,12 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                 type="button"
                                 size="small"
                                 priority={field.value ? "tertiary" : "secondary"}
-                                disabled={converting}
-                                nativeButtonProps={{ "aria-describedby": `${id}-table ${id}-file ${id}-messages${error ? ` ${id}-error` : ""}` }}
-                                onClick={() => inputRef.current?.click()}
+                                // désactivé, le bouton qui a ouvert le sélecteur perdrait le focus
+                                nativeButtonProps={{
+                                    "aria-disabled": converting,
+                                    "aria-describedby": `${id}-table ${id}-file ${id}-messages${error ? ` ${id}-error` : ""}`,
+                                }}
+                                onClick={() => !converting && inputRef.current?.click()}
                             >
                                 {field.value ? t("styles.change") : t("styles.browse")}
                             </Button>
