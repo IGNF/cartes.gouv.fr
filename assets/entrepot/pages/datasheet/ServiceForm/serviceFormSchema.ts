@@ -127,7 +127,7 @@ const validateSldFile = (file: File, tableName: string): Promise<StyleFileError[
         byTable.get(tableName) ??
         file
             .arrayBuffer()
-            .then((bytes) => validateSld(decodeXml(bytes), tableName))
+            .then((bytes) => validateSld(decodeXml(bytes).text, tableName))
             .catch((): StyleFileError[] => {
                 // échec non gardé : le prochain envoi relit le fichier
                 byTable.delete(tableName);

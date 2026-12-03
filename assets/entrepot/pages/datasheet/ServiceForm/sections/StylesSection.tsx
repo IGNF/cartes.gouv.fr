@@ -16,14 +16,16 @@ import { sldVersion } from "../validateSld";
 
 const STYLE_MAX_SIZE = 5 * 1024 * 1024;
 
-type StyleFileInfo = { sourceName: string } & ({ kind: "intact" } | { kind: "converted"; sld: string; report: ConversionReport });
+type StyleFileInfo = { sourceName: string } & ({ kind: "intact"; reencoded: boolean } | { kind: "converted"; sld: string; report: ConversionReport });
 
 // fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
 const styleFiles = new WeakMap<File, StyleFileInfo>();
 
-type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" };
+type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" } | { code: "not_utf8" };
 
-// .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier ou un SLD illisible est laissé au schéma
+// .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, réencodé en UTF-8 si besoin ; un autre fichier ou un SLD illisible est laissé au schéma
+const withUtf8Declaration = (text: string) => text.replace(/^(\s*<\?xml[^>]*\sencoding\s*=\s*["'])[^"']*(["'])/, "$1UTF-8$2");
+
 const prepareStyleFile = async (file: File, tableName: string, lang: Language): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
     if (file.size > STYLE_MAX_SIZE) return { refusal: { code: "too_large" } };
     const extension = file.name.split(".").pop()?.toLowerCase();
@@ -37,17 +39,22 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
         if (extension === "sld") return { file };
         return { refusal: { code: "failed" }, format: "qml" };
     }
-    let text: string;
+    let decoded: ReturnType<typeof decodeXml>;
     try {
-        text = decodeXml(bytes);
+        decoded = decodeXml(bytes);
     } catch {
         // encodage déclaré inconnu du navigateur
         return { refusal: { code: "encoding" } };
     }
+    const { text, encoding } = decoded;
     const version = extension === "sld" ? sldVersion(text) : undefined;
     if (extension === "sld" && version !== "1.1.0") {
-        if (version === "1.0.0") styleFiles.set(file, { sourceName: file.name, kind: "intact" });
-        return { file };
+        if (version !== "1.0.0") return { file };
+        // l’Entrepôt n’accepte que l’UTF-8 sans marque ; un encodage deviné changerait le contenu
+        if (encoding === "guessed") return { refusal: { code: "not_utf8" } };
+        const sent = encoding === "utf-8" ? file : new File([withUtf8Declaration(text)], file.name, { type: "application/xml" });
+        styleFiles.set(sent, { sourceName: file.name, kind: "intact", reencoded: sent !== file });
+        return { file: sent };
     }
 
     const result = await convertToSld(text, extension, tableName, lang);
@@ -230,7 +237,13 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                     }
                                 />
                             )}
-                            {info?.kind === "intact" && <Alert severity="info" small description={t("styles.intact")} />}
+                            {info?.kind === "intact" && (
+                                <Alert
+                                    severity="info"
+                                    small
+                                    description={info.reencoded ? `${t("styles.intact")} ${t("styles.reencoded")}` : t("styles.intact")}
+                                />
+                            )}
                             {info?.kind === "converted" && (
                                 <Alert
                                     severity="warning"
@@ -302,6 +315,8 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
             ].join(" ");
         case "encoding":
             return t("styles.refusal.encoding");
+        case "not_utf8":
+            return t("styles.refusal.not_utf8");
         case "failed":
             return t(format === "qml" ? "styles.refusal.qml_failed" : "styles.refusal.failed");
     }

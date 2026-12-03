@@ -144,6 +144,28 @@ describe("StylesSection", () => {
         expect(style()).toBeUndefined();
     });
 
+    it("réencode en UTF-8 un SLD 1.0.0 dont l’encodage est déclaré", async () => {
+        const { container, select, style } = await renderSection();
+        const text = line10Sld.replace('encoding="UTF-8"', 'encoding="ISO-8859-1"').replace("<Rule>", "<Rule><Title>Forêt</Title>");
+
+        await select(new File([Uint8Array.from(text, (char) => char.charCodeAt(0))], "troncon.sld"));
+
+        const sent = new Uint8Array((await style()?.arrayBuffer()) ?? new ArrayBuffer(0));
+        expect(style()?.name).toBe("troncon.sld");
+        expect(new TextDecoder("utf-8", { fatal: true }).decode(sent)).toBe(text.replace('encoding="ISO-8859-1"', 'encoding="UTF-8"'));
+        expect(container.textContent).toContain("styles.intact styles.reencoded");
+    });
+
+    it("refuse un SLD 1.0.0 qui n’est pas en UTF-8 et ne déclare pas son encodage", async () => {
+        const { container, select, style } = await renderSection();
+        const text = line10Sld.replace(/^<\?xml[^>]*\?>\s*/, "").replace("<Rule>", "<Rule><Title>Forêt</Title>");
+
+        await select(new File([Uint8Array.from(text, (char) => char.charCodeAt(0))], "troncon.sld"));
+
+        expect(style()).toBeUndefined();
+        expect(container.textContent).toContain("styles.refusal.not_utf8");
+    });
+
     it("garde le même fichier pour un SLD 1.0.0", async () => {
         const { container, select, style } = await renderSection();
         const file = new File([line10Sld], "troncon.sld");
