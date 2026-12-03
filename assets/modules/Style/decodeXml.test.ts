@@ -31,6 +31,17 @@ describe("decodeXml", () => {
         expect(decodeXml(utf8('<?xml version="1.0" encoding="UTF-16"?><Literal>Forêt</Literal>'))).toContain("Forêt");
     });
 
+    it("lit en UTF-8 un fichier à marque UTF-8 qui déclare un autre encodage", () => {
+        const text = '<?xml version="1.0" encoding="ISO-8859-1"?><Literal>Forêt</Literal>';
+        const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new Uint8Array(utf8(text))]);
+
+        expect(decodeXml(bytes.buffer)).toBe(text);
+    });
+
+    it("lit une déclaration avec des espaces autour du signe égal", () => {
+        expect(decodeXml(latin1('<?xml version="1.0" encoding = "ISO-8859-15"?><Literal>\xa4</Literal>'))).toContain("€");
+    });
+
     it("refuse un encodage inconnu", () => {
         expect(() => decodeXml(latin1('<?xml version="1.0" encoding="x-inconnu"?><a/>'))).toThrow(RangeError);
     });
