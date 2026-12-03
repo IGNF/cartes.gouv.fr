@@ -55,7 +55,7 @@ describe("convertToSld", () => {
         const qml = planOpacityQml.replace('name="color" value="53,211,211,255"', 'name="color" value="53,211,211,128"');
         const { report } = converted(await convertToSld(qml, "qml", "plan_d_eau", "fr"));
 
-        expect(report.losses).toEqual([{ rule: expect.any(String), key: "opacity" }]);
+        expect(report.losses).toEqual([{ rule: "Single symbol", key: "opacity" }]);
     });
 
     it("retire un symbole vide et garde les autres symboles de sa règle", async () => {
