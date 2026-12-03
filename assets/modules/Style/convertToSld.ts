@@ -19,6 +19,7 @@ export type ConversionReport = {
 
 export type ConversionRefusal =
     | { code: "sld_error"; message: string }
+    | { code: "malformed" }
     | { code: "sld_layers" }
     | { code: "qml_symbol"; symbol: string }
     | { code: "qml_empty" }
@@ -34,8 +35,7 @@ const failed = (detail: unknown): ConversionResult => {
 
 const childRules = (parent: Element | null | undefined) => Array.from(parent?.children ?? []).filter((child) => child.localName === "rule");
 
-// shortcut: geostyler-qgis-parser lit ELSE sans filtre et garde règles décochées et catégories masquées, à retirer quand il les gère
-// renvoie la position des règles de premier niveau à filtre
+// shortcut: geostyler-qgis-parser lit ELSE sans filtre et garde règles décochées et catégories masquées, à retirer quand il les gère ; renvoie les règles de premier niveau à filtre
 const prepareQmlRenderer = (renderer: Element): Set<number> => {
     renderer.querySelectorAll('rule[checkstate="0"], category[render="false"], range[render="false"]').forEach((element) => element.remove());
     for (const rule of Array.from(renderer.querySelectorAll('rule[filter="ELSE"]'))) {
@@ -55,8 +55,7 @@ const prepareQmlRenderer = (renderer: Element): Set<number> => {
     return new Set(topRules.flatMap((rule, index) => (rule.getAttribute("filter")?.trim() ? [index] : [])));
 };
 
-// shortcut: geostyler-qgis-parser filtre la catégorie « toutes les autres valeurs » sur une valeur vide, à retirer quand il la gère
-// les valeurs des catégories masquées ne sont pas dessinées par elle : hiddenValues, lues avant leur retrait
+// shortcut: geostyler-qgis-parser filtre la catégorie « toutes les autres valeurs » sur une valeur vide, à retirer quand il la gère ; elle exclut aussi hiddenValues
 const withOtherValues = (renderer: Element, rules: Rule[], hiddenValues: string[]): Rule[] => {
     const isOther = (index: number) => renderer.getElementsByTagName("category")[index]?.getAttribute("value") === "";
     const attribute = renderer.getAttribute("attr") ?? "";
@@ -162,9 +161,11 @@ const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): Conversio
     return failed(errors);
 };
 
-/** Convertit un SLD 1.1.0 ou un QML en SLD 1.0.0 nommé comme la table ; refuse seulement un fichier illisible ou sans symbole convertible. */
+/** Convertit un SLD 1.1.0 ou un QML en SLD 1.0.0 nommé comme la table ; refuse un XML mal formé, un SLD à plusieurs couches ou styles, un QML sans rien d’affiché ou un fichier sans symbole convertible. */
 export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string, lang: Language): Promise<ConversionResult> {
     const doc = new DOMParser().parseFromString(text, "application/xml");
+    // Chrome garde ce qui précède l’erreur : la conversion serait partielle
+    if (doc.getElementsByTagName("parsererror").length > 0) return { refusal: { code: "malformed" } };
     const renderer = format === "qml" ? doc.querySelector("qgis > renderer-v2") : null;
     // geostyler lirait les règles de toutes les couches et de tous les styles en un seul
     const layers = doc.getElementsByTagNameNS("*", "NamedLayer").length + doc.getElementsByTagNameNS("*", "UserLayer").length;

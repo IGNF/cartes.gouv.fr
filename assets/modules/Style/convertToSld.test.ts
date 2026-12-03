@@ -145,6 +145,13 @@ describe("convertToSld", () => {
         });
     });
 
+    it.each([
+        ["un QML tronqué", otherValuesQml.slice(0, otherValuesQml.indexOf('value="eau"')), "qml"],
+        ["un SLD tronqué", line11Sld.slice(0, line11Sld.indexOf("<se:Rule>")), "sld"],
+    ] as const)("refuse %s plutôt que d’en convertir une partie", async (_, text, format) => {
+        expect(await convertToSld(text, format, "troncon", "fr")).toEqual({ refusal: { code: "malformed" } });
+    });
+
     it("refuse sans le nommer un type de symbole QML inconnu", async () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const qml = lineQml.replace('<symbol type="line"', '<symbol type="foo"');
@@ -192,12 +199,13 @@ describe("convertToSld", () => {
         });
     });
 
-    it.each([
-        ["un fichier sans aucun symbole convertible", nestedRulesQml],
-        ["un fichier qui n’est pas du XML", "pas du XML"],
-    ])("refuse %s", async (_, text) => {
+    it("refuse un fichier sans aucun symbole convertible", async () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-        expect(await convertToSld(text, "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "failed" } });
+        expect(await convertToSld(nestedRulesQml, "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "failed" } });
+    });
+
+    it("refuse un fichier qui n’est pas du XML", async () => {
+        expect(await convertToSld("pas du XML", "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "malformed" } });
     });
 });

@@ -288,12 +288,18 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
             return t("styles.refusal.sld_error", { message: refusal.message });
         case "qml_symbol":
             return t("styles.refusal.qml_symbol", { symbol: refusal.symbol });
+        case "malformed":
+            return t("styles.refusal.malformed");
         case "sld_layers":
             return t("styles.refusal.sld_layers");
         case "qml_empty":
             return t("styles.refusal.qml_empty");
         case "nothing_left":
-            return [t("styles.refusal.nothing_left"), ...new Set(refusal.losses.map((loss) => lossMessage(t, loss)))].join(" ");
+            return [
+                t("styles.refusal.nothing_left"),
+                ...new Set(refusal.losses.map((loss) => lossMessage(t, loss)).map((message) => (/[.!?]$/.test(message) ? message : `${message}.`))),
+                ...(format === "qml" ? [t("styles.refusal.qml_advice")] : []),
+            ].join(" ");
         case "encoding":
             return t("styles.refusal.encoding");
         case "failed":

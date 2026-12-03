@@ -24,7 +24,7 @@ export function sldVersion(text: string): string | undefined {
 const childElements = (element: Element, localName: string) => Array.from(element.children).filter((child) => child.localName === localName);
 
 /**
- * Contrôles imposés par l’Entrepôt à un style WMS vecteur : un seul NamedLayer nommé comme la table, au moins une règle avec un symboliseur.
+ * Contrôles imposés par l’Entrepôt à un style WMS vecteur : un seul NamedLayer nommé comme la table, avec un seul UserStyle, au moins une règle avec un symboliseur.
  * Éléments comparés par `localName` : le préfixe d’espace de noms est libre.
  */
 export function validateSld(text: string, tableName: string): SldError[] {
@@ -39,7 +39,8 @@ export function validateSld(text: string, tableName: string): SldError[] {
     if (root.getAttribute("version") !== SLD_VERSION) return [{ code: "version" }];
 
     const namedLayers = doc.getElementsByTagNameNS(SLD_NAMESPACE, "NamedLayer");
-    if (namedLayers.length !== 1 || doc.getElementsByTagNameNS(SLD_NAMESPACE, "UserLayer").length > 0) return [{ code: "named_layer_count" }];
+    const userLayers = doc.getElementsByTagNameNS(SLD_NAMESPACE, "UserLayer").length;
+    if (namedLayers.length !== 1 || userLayers > 0 || childElements(namedLayers[0], "UserStyle").length !== 1) return [{ code: "named_layer_count" }];
 
     const errors: SldError[] = [];
     if (childElements(namedLayers[0], "Name")[0]?.textContent !== tableName) errors.push({ code: "layer_name", expected: tableName });

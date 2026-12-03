@@ -47,6 +47,8 @@ describe("validateSld", () => {
         expect(validateSld(sld10(layer + layer), "communes")).toEqual([{ code: "named_layer_count" }]);
         expect(validateSld(sld10(layer + "<UserLayer/>"), "communes")).toEqual([{ code: "named_layer_count" }]);
         expect(validateSld(sld10("<UserLayer/>"), "communes")).toEqual([{ code: "named_layer_count" }]);
+        const style = "<UserStyle><FeatureTypeStyle>{rules}</FeatureTypeStyle></UserStyle>";
+        expect(validateSld(sld10(`<NamedLayer><Name>communes</Name>${style}${style}</NamedLayer>`), "communes")).toEqual([{ code: "named_layer_count" }]);
     });
 
     it("compare strictement le nom de la couche au nom de la table", () => {

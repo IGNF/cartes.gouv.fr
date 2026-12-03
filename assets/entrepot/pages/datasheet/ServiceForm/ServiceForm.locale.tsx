@@ -98,6 +98,8 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
     | "styles.refusal.qml_empty"
     | "styles.refusal.sld_layers"
+    | "styles.refusal.malformed"
+    | "styles.refusal.qml_advice"
     | "styles.refusal.nothing_left"
     | "styles.refusal.encoding"
     | "styles.refusal.failed"
@@ -272,6 +274,8 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `Ce fichier QML utilise un type de symbole que la conversion ne prend pas en charge (${symbol}). Exportez le style en SLD depuis QGIS.`,
+    "styles.refusal.malformed": "Ce fichier n’est pas un XML valide.",
+    "styles.refusal.qml_advice": "Exportez le style en SLD depuis QGIS.",
     "styles.refusal.sld_layers": "Ce SLD doit contenir une seule couche (NamedLayer) avec un seul style (UserStyle).",
     "styles.refusal.nothing_left": "Aucun symbole de ce fichier n’a pu être converti.",
     "styles.refusal.qml_empty": "Ce QML n’affiche aucun objet dans QGIS : règles décochées, catégories masquées ou sans symbole.",
@@ -336,7 +340,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "validation.table.style.root":
         "Le fichier n’est pas un style SLD : la racine doit être StyledLayerDescriptor dans l’espace de noms http://www.opengis.net/sld",
     "validation.table.style.version": "Le SLD doit être en version 1.0.0",
-    "validation.table.style.named_layer_count": "Le SLD doit contenir exactement un NamedLayer et aucun UserLayer",
+    "validation.table.style.named_layer_count": "Le SLD doit contenir exactement un NamedLayer avec un seul UserStyle, et aucun UserLayer",
     "validation.table.style.layer_name": ({ expected }) => `Le nom du NamedLayer doit être celui de la table : ${expected}`,
     "validation.table.style.no_rule": "Le SLD doit contenir au moins une règle (Rule)",
     "validation.table.style.rule_without_symbolizer": "Chaque règle (Rule) du SLD doit contenir au moins un symboliseur",
@@ -450,6 +454,8 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `This QML file uses a symbol type the conversion does not support (${symbol}). Export the style as SLD from QGIS.`,
+    "styles.refusal.malformed": "This file is not valid XML.",
+    "styles.refusal.qml_advice": "Export the style as SLD from QGIS.",
     "styles.refusal.sld_layers": "This SLD must contain a single layer (NamedLayer) with a single style (UserStyle).",
     "styles.refusal.nothing_left": "No symbol of this file could be converted.",
     "styles.refusal.qml_empty": "This QML displays no feature in QGIS: unchecked rules, hidden categories or no symbol.",
@@ -512,7 +518,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "validation.table.style.malformed": "The style file is not valid XML",
     "validation.table.style.root": "The file is not an SLD style: the root must be StyledLayerDescriptor in the http://www.opengis.net/sld namespace",
     "validation.table.style.version": "The SLD must be version 1.0.0",
-    "validation.table.style.named_layer_count": "The SLD must contain exactly one NamedLayer and no UserLayer",
+    "validation.table.style.named_layer_count": "The SLD must contain exactly one NamedLayer with a single UserStyle, and no UserLayer",
     "validation.table.style.layer_name": ({ expected }) => `The NamedLayer name must be the table name: ${expected}`,
     "validation.table.style.no_rule": "The SLD must contain at least one Rule",
     "validation.table.style.rule_without_symbolizer": "Each SLD Rule must contain at least one symbolizer",
