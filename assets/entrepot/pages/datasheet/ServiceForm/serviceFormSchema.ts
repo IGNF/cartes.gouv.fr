@@ -3,9 +3,9 @@ import { z } from "zod";
 
 import { ConfigurationTypeEnum, type DatasheetDetailed, type DatastoreEndpoint, SERVICE_ACCESSES, type ServiceAccess } from "@/@types/app";
 import { type ComponentKey } from "@/i18n/types";
+import { decodeXml } from "@/modules/Style/decodeXml";
 import { regex, SERVICE_TYPES, type ServiceType } from "@/utils";
 import { TAG_VALUE_MAX_LENGTH } from "../DatasetAdd/datasetAddSchema";
-import { decodeXml } from "@/modules/Style/decodeXml";
 import { type SldError, validateSld } from "./validateSld";
 
 type T = TranslationFunction<"ServiceForm", ComponentKey>;

@@ -154,6 +154,44 @@ describe("convertToSld", () => {
         expect(await convertToSld(text, format, "troncon", "fr")).toEqual({ refusal: { code: "malformed" } });
     });
 
+    it.each([
+        ["un fond", "<se:PolygonSymbolizer><se:Fill><se:GraphicFill>{graphic}</se:GraphicFill></se:Fill></se:PolygonSymbolizer>"],
+        ["un trait", "<se:LineSymbolizer><se:Stroke><se:GraphicStroke>{graphic}</se:GraphicStroke></se:Stroke></se:LineSymbolizer>"],
+    ])("retire une image intégrée dans le motif d’%s", async (_, symbolizer) => {
+        const graphic =
+            '<se:Graphic><se:ExternalGraphic><se:InlineContent encoding="base64">PHN2Zy8+</se:InlineContent><se:Format>image/svg+xml</se:Format></se:ExternalGraphic><se:Size>8</se:Size></se:Graphic>';
+        const sld = line11Sld.replace(
+            /<se:LineSymbolizer>[\s\S]*<\/se:LineSymbolizer>/,
+            symbolizer.replace("{graphic}", graphic) + "<se:LineSymbolizer><se:Stroke/></se:LineSymbolizer>"
+        );
+        const { sld: written, report } = converted(await convertToSld(sld, "sld", "troncon", "fr"));
+
+        expect(report.losses).toEqual([{ rule: "Trait", key: "inline_image" }]);
+        expect(written).not.toContain("InlineContent");
+    });
+
+    it("retire et signale une règle ElseFilter d’un SLD 1.1.0, que geostyler lirait sans filtre", async () => {
+        const rule = /<se:Rule>[\s\S]*<\/se:Rule>/.exec(line11Sld)?.[0] ?? "";
+        const sld = line11Sld.replace(rule, rule + rule.replace("<se:Name>Trait</se:Name>", "<se:Name>Autre</se:Name><se:ElseFilter/>"));
+        const { sld: written, report } = converted(await convertToSld(sld, "sld", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Autre", key: "else_rule" }] });
+        expect(written).not.toContain("Autre");
+    });
+
+    it("retire et signale une catégorie QGIS à plusieurs valeurs", async () => {
+        const qml = otherValuesQml.replace(
+            '<category render="true" value="eau" label="Eau" type="string" symbol="1"/>',
+            '<category render="true" label="Eau" type="list" symbol="1"><val value="eau" type="QString"/><val value="mare" type="QString"/></category>'
+        );
+        const { report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
+
+        expect(report.losses).toEqual([
+            { rule: "Eau", key: "merged_category" },
+            { rule: "nature = ", key: "other_values" },
+        ]);
+    });
+
     it("refuse sans le nommer un type de symbole QML inconnu", async () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const qml = lineQml.replace('<symbol type="line"', '<symbol type="foo"');
