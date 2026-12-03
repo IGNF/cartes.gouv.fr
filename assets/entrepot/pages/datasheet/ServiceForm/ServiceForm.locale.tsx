@@ -443,7 +443,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.converting": "Converting the file…",
     "styles.intact":
         "The SLD style will be used as is for this layer, without interpretation. Warning: if the file is misconfigured, it may be rejected when the service is published.",
-    "styles.rewritten": "The file was saved again as UTF-8 with an XML declaration, with no change to its content.",
+    "styles.rewritten": "The file was saved again as UTF-8 with an XML declaration; its content is unchanged.",
     "styles.converted":
         "This file was converted to SLD 1.0.0. The conversion is not guaranteed to be faithful: symbols, filters, labels or opacities may be lost without being listed here. Check the service rendering after publishing.",
     "styles.rules_lost": ({ lost, total }) =>

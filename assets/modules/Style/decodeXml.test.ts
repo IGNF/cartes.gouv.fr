@@ -42,12 +42,19 @@ describe("decodeXml", () => {
     });
 
     it.each([
-        ["de l’UTF-16 sans marque", [0x3c, 0, 0x3f, 0], [0, 0x3c, 0, 0x3f]],
-        ["de l’UTF-16 sans marque qui commence par un saut de ligne", [0x0a, 0, 0x3c, 0], [0, 0x0a, 0, 0x3c]],
-        ["de l’UTF-32", [0xff, 0xfe, 0, 0, 0x3c, 0, 0, 0], [0, 0, 0xfe, 0xff, 0, 0, 0, 0x3c]],
-    ])("refuse %s", (_, littleEndian, bigEndian) => {
-        expect(() => decodeXml(new Uint8Array(littleEndian).buffer)).toThrow();
-        expect(() => decodeXml(new Uint8Array(bigEndian).buffer)).toThrow();
+        ["de l’UTF-16 LE sans marque", [0x3c, 0, 0x3f, 0]],
+        ["de l’UTF-16 BE sans marque", [0, 0x3c, 0, 0x3f]],
+        ["de l’UTF-16 LE sans marque qui commence par un saut de ligne", [0x0a, 0, 0x3c, 0]],
+        ["de l’UTF-16 BE sans marque qui commence par un saut de ligne", [0, 0x0a, 0, 0x3c]],
+        ["de l’UTF-32 LE sans marque", [0x3c, 0, 0, 0]],
+        ["de l’UTF-32 BE sans marque", [0, 0, 0, 0x3c]],
+        ["de l’UTF-32 LE avec sa marque, lu en UTF-16", [0xff, 0xfe, 0, 0, 0x3c, 0, 0, 0]],
+    ])("refuse au caractère nul %s", (_, bytes) => {
+        expect(() => decodeXml(new Uint8Array(bytes).buffer)).toThrow(RangeError);
+    });
+
+    it("refuse de l’UTF-32 BE avec sa marque, qui n’est pas de l’UTF-8", () => {
+        expect(() => decodeXml(new Uint8Array([0, 0, 0xfe, 0xff, 0, 0, 0, 0x3c]).buffer)).toThrow(TypeError);
     });
 
     it("ne prend pas une instruction xml-stylesheet pour la déclaration", () => {
