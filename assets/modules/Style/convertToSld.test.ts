@@ -106,6 +106,45 @@ describe("convertToSld", () => {
         expect(validateSld(sld, "troncon")).toEqual([]);
     });
 
+    it("exclut de « toutes les autres valeurs » les valeurs des catégories masquées", async () => {
+        const qml = otherValuesQml
+            .replace('value="eau" label="Eau"', 'value="eau" label="Eau" render="false"')
+            .replace('render="true" value="eau"', 'value="eau"');
+        const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
+        const other = /<Rule>\s*<Name>nature = <\/Name>([\s\S]*?)<\/Rule>/.exec(sld)?.[1] ?? "";
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 2, losses: [] });
+        expect(other).toMatch(/<ogc:Literal>foret<\/ogc:Literal>[\s\S]*<ogc:Literal>eau<\/ogc:Literal>/);
+        expect(sld).not.toContain("<Name>nature = eau</Name>");
+    });
+
+    it.each([
+        ["deux couches", (sld: string) => sld.replace("</NamedLayer>", "</NamedLayer>" + (/<NamedLayer>[\s\S]*<\/NamedLayer>/.exec(sld)?.[0] ?? ""))],
+        ["deux styles", (sld: string) => sld.replace("</UserStyle>", "</UserStyle>" + (/<UserStyle>[\s\S]*<\/UserStyle>/.exec(sld)?.[0] ?? ""))],
+    ])("refuse un SLD 1.1.0 à %s", async (_, change) => {
+        expect(await convertToSld(change(line11Sld), "sld", "troncon", "fr")).toEqual({ refusal: { code: "sld_layers" } });
+    });
+
+    it("compte le symbole d’une règle parente, que QGIS dessine aussi", async () => {
+        const parent = lineQml.replace(
+            /<rules key="([^"]*)">[\s\S]*?<\/rules>/,
+            '<rules key="r"><rule key="p" label="Parent" symbol="0"><rule key="c" filter="&quot;type&quot; = \'A\'" label="Enfant"/></rule></rules>'
+        );
+        const { report } = converted(await convertToSld(parent, "qml", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [] });
+        const withChildSymbol = parent.replace('label="Enfant"', 'label="Enfant" symbol="0"');
+        expect(converted(await convertToSld(withChildSymbol, "qml", "troncon", "fr")).report).toEqual({ sourceRules: 2, keptRules: 1, losses: [] });
+    });
+
+    it("donne les pertes connues quand aucun symbole ne reste", async () => {
+        const sld = inlineImageSld.replace(/<se:Rule>\s*<se:Name>Point[\s\S]*?<\/se:Rule>/, "");
+
+        expect(await convertToSld(sld, "sld", "troncon", "fr")).toEqual({
+            refusal: { code: "nothing_left", losses: [{ rule: "Icone", key: "inline_image" }] },
+        });
+    });
+
     it("refuse sans le nommer un type de symbole QML inconnu", async () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const qml = lineQml.replace('<symbol type="line"', '<symbol type="foo"');

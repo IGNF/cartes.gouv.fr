@@ -17,7 +17,13 @@ export type ConversionReport = {
     losses: StyleLoss[];
 };
 
-export type ConversionRefusal = { code: "sld_error"; message: string } | { code: "qml_symbol"; symbol: string } | { code: "qml_empty" } | { code: "failed" };
+export type ConversionRefusal =
+    | { code: "sld_error"; message: string }
+    | { code: "sld_layers" }
+    | { code: "qml_symbol"; symbol: string }
+    | { code: "qml_empty" }
+    | { code: "nothing_left"; losses: StyleLoss[] }
+    | { code: "failed" };
 
 export type ConversionResult = { sld: string; report: ConversionReport } | { refusal: ConversionRefusal };
 
@@ -25,14 +31,6 @@ const failed = (detail: unknown): ConversionResult => {
     console.warn("Style conversion failed", detail);
     return { refusal: { code: "failed" } };
 };
-
-const leafRules = (parent: Element): Element[] =>
-    Array.from(parent.children)
-        .filter((child) => child.localName === "rule")
-        .flatMap((rule) => {
-            const children = leafRules(rule);
-            return children.length > 0 ? children : [rule];
-        });
 
 const childRules = (parent: Element | null | undefined) => Array.from(parent?.children ?? []).filter((child) => child.localName === "rule");
 
@@ -58,9 +56,14 @@ const prepareQmlRenderer = (renderer: Element): Set<number> => {
 };
 
 // shortcut: geostyler-qgis-parser filtre la catégorie « toutes les autres valeurs » sur une valeur vide, à retirer quand il la gère
-const withOtherValues = (renderer: Element, rules: Rule[]): Rule[] => {
+// les valeurs des catégories masquées ne sont pas dessinées par elle : hiddenValues, lues avant leur retrait
+const withOtherValues = (renderer: Element, rules: Rule[], hiddenValues: string[]): Rule[] => {
     const isOther = (index: number) => renderer.getElementsByTagName("category")[index]?.getAttribute("value") === "";
-    const others = rules.flatMap((rule, index) => (isOther(index) || !rule.filter ? [] : [rule.filter]));
+    const attribute = renderer.getAttribute("attr") ?? "";
+    const others = [
+        ...rules.flatMap((rule, index) => (isOther(index) || !rule.filter ? [] : [rule.filter])),
+        ...hiddenValues.map((value): Filter => ["==", attribute, value]),
+    ];
     return rules.map((rule, index) => {
         if (!isOther(index)) return rule;
         const { filter: _, ...rest } = rule;
@@ -69,13 +72,13 @@ const withOtherValues = (renderer: Element, rules: Rule[]): Rule[] => {
     });
 };
 
-// règles dessinées par QGIS : feuilles avec un symbole d’un rendu par règles, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
+// règles dessinées par QGIS : règles avec un symbole à toute profondeur, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
 const countQmlRules = (doc: Document): number | undefined => {
     const renderer = doc.querySelector("qgis > renderer-v2");
     switch (renderer?.getAttribute("type")) {
         case "RuleRenderer": {
             const rules = Array.from(renderer.children).find((child) => child.localName === "rules");
-            return rules ? leafRules(rules).filter((rule) => rule.hasAttribute("symbol")).length : 0;
+            return rules ? rules.querySelectorAll("rule[symbol]").length : 0;
         }
         case "categorizedSymbol":
             return renderer.getElementsByTagName("category").length;
@@ -163,6 +166,10 @@ const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): Conversio
 export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string, lang: Language): Promise<ConversionResult> {
     const doc = new DOMParser().parseFromString(text, "application/xml");
     const renderer = format === "qml" ? doc.querySelector("qgis > renderer-v2") : null;
+    // geostyler lirait les règles de toutes les couches et de tous les styles en un seul
+    const layers = doc.getElementsByTagNameNS("*", "NamedLayer").length + doc.getElementsByTagNameNS("*", "UserLayer").length;
+    if (format === "sld" && (layers !== 1 || doc.getElementsByTagNameNS("*", "UserStyle").length !== 1)) return { refusal: { code: "sld_layers" } };
+    const hiddenValues = Array.from(renderer?.querySelectorAll('category[render="false"]') ?? []).flatMap((category) => category.getAttribute("value") || []);
     const filteredRules = renderer ? prepareQmlRenderer(renderer) : new Set<number>();
     // sans règle, catégorie ni classe affichée, geostyler dessinerait tous les objets avec le premier symbole
     if (renderer && countQmlRules(doc) === 0) return { refusal: { code: "qml_empty" } };
@@ -187,11 +194,13 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
         return false;
     });
     const converted = await Promise.all(
-        (renderer?.getAttribute("type") === "categorizedSymbol" ? withOtherValues(renderer, readRules) : readRules).map((rule) => convertRule(tableName, rule))
+        (renderer?.getAttribute("type") === "categorizedSymbol" ? withOtherValues(renderer, readRules, hiddenValues) : readRules).map((rule) =>
+            convertRule(tableName, rule)
+        )
     );
     const rules = converted.flatMap((item) => item.rule ?? []);
     losses.push(...converted.flatMap((item) => item.losses));
-    if (rules.length === 0) return failed("no symbol left");
+    if (rules.length === 0) return losses.length > 0 ? { refusal: { code: "nothing_left", losses } } : failed("no symbol left");
 
     const written = await writeSld({ name: tableName, rules });
     if (written.errors?.length || !written.output) return failed(written.errors);

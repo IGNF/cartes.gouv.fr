@@ -97,6 +97,8 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
     | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
     | "styles.refusal.qml_empty"
+    | "styles.refusal.sld_layers"
+    | "styles.refusal.nothing_left"
     | "styles.refusal.encoding"
     | "styles.refusal.failed"
     | "styles.refusal.qml_failed"
@@ -270,6 +272,8 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `Ce fichier QML utilise un type de symbole que la conversion ne prend pas en charge (${symbol}). Exportez le style en SLD depuis QGIS.`,
+    "styles.refusal.sld_layers": "Ce SLD doit contenir une seule couche (NamedLayer) avec un seul style (UserStyle).",
+    "styles.refusal.nothing_left": "Aucun symbole de ce fichier n’a pu être converti.",
     "styles.refusal.qml_empty": "Ce QML n’affiche aucun objet dans QGIS : règles décochées, catégories masquées ou sans symbole.",
     "styles.refusal.encoding": "L’encodage déclaré dans ce fichier n’est pas reconnu. Enregistrez-le en UTF-8.",
     "styles.refusal.failed": "La conversion de ce fichier a échoué.",
@@ -446,6 +450,8 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `This QML file uses a symbol type the conversion does not support (${symbol}). Export the style as SLD from QGIS.`,
+    "styles.refusal.sld_layers": "This SLD must contain a single layer (NamedLayer) with a single style (UserStyle).",
+    "styles.refusal.nothing_left": "No symbol of this file could be converted.",
     "styles.refusal.qml_empty": "This QML displays no feature in QGIS: unchecked rules, hidden categories or no symbol.",
     "styles.refusal.encoding": "The encoding declared in this file is not recognized. Save it as UTF-8.",
     "styles.refusal.failed": "The conversion of this file failed.",
