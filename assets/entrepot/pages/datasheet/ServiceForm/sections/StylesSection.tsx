@@ -23,22 +23,6 @@ const styleFiles = new WeakMap<File, StyleFileInfo>();
 
 type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" };
 
-// choix de fichier en cours, attendus avant l’envoi du formulaire
-const pendingChoices = new Set<Promise<boolean>>();
-
-/** envoi du formulaire après les conversions en cours, ignoré si l’une est refusée ou si un envoi attend déjà */
-export function useSubmitAfterStyleFiles(submit: () => Promise<void>) {
-    const busy = useRef(false);
-    return (e: { preventDefault: () => void }) => {
-        e.preventDefault();
-        if (busy.current) return;
-        busy.current = true;
-        void Promise.all(pendingChoices)
-            .then((accepted) => (accepted.every(Boolean) ? submit() : undefined))
-            .finally(() => (busy.current = false));
-    };
-}
-
 // .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier ou un SLD illisible est laissé au schéma
 const prepareStyleFile = async (file: File, tableName: string, lang: Language): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
     if (file.size > STYLE_MAX_SIZE) return { refusal: { code: "too_large" } };
@@ -154,15 +138,11 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
             console.warn("Style file preparation failed", error);
             prepared = { refusal: { code: "failed" } };
         }
-        if (current !== attempt.current) return true;
+        if (current !== attempt.current) return;
         setConverting(false);
         // un fichier refusé laisse en place le dernier style valide
-        if ("refusal" in prepared) {
-            setRefusal(prepared);
-            return false;
-        }
-        setFile(onChange, onBlur, prepared.file);
-        return true;
+        if ("refusal" in prepared) setRefusal(prepared);
+        else setFile(onChange, onBlur, prepared.file);
     };
 
     return (
@@ -234,10 +214,7 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                 const file = e.target.files?.[0];
                                 // vidé pour qu’un même fichier choisi à nouveau déclenche encore onChange
                                 e.target.value = "";
-                                if (!file) return;
-                                const choice = chooseFile(field.onChange, field.onBlur, file);
-                                pendingChoices.add(choice);
-                                void choice.finally(() => pendingChoices.delete(choice));
+                                if (file) void chooseFile(field.onChange, field.onBlur, file);
                             }}
                         />
                         <div id={`${id}-messages`} className={classes.messages}>

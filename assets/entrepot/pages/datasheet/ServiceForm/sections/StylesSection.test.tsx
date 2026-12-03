@@ -6,7 +6,7 @@ import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { serviceFormDefaultValues, type ServiceFormValues } from "../serviceFormSchema";
-import StylesSection, { useSubmitAfterStyleFiles } from "./StylesSection";
+import StylesSection from "./StylesSection";
 
 import line10Sld from "@/modules/Style/__fixtures__/line-1.0.0.sld?raw";
 import line11Sld from "@/modules/Style/__fixtures__/line-1.1.0.sld?raw";
@@ -25,18 +25,14 @@ afterEach(() => unmount?.());
 const renderSection = async () => {
     let form: UseFormReturn<ServiceFormValues> | undefined;
     let hide = () => {};
-    const sent = vi.fn(() => Promise.resolve());
     const queryClient = new QueryClient();
     function Harness() {
         form = useForm<ServiceFormValues>({ defaultValues: { ...serviceFormDefaultValues, tables: [table] } });
         const [shown, setShown] = useState(true);
         hide = () => setShown(false);
-        const onSubmit = useSubmitAfterStyleFiles(sent);
         return (
             <QueryClientProvider client={queryClient}>
-                <FormProvider {...form}>
-                    <form onSubmit={onSubmit}>{shown && <StylesSection />}</form>
-                </FormProvider>
+                <FormProvider {...form}>{shown && <StylesSection />}</FormProvider>
             </QueryClientProvider>
         );
     }
@@ -66,13 +62,10 @@ const renderSection = async () => {
         await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
         return async () => act(async () => release());
     };
-    const submit = () => act(async () => container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     return {
         container,
         select,
         selectSlowly,
-        submit,
-        sent,
         hide: () => act(async () => hide()),
         style: () => form?.getValues("tables.0.style"),
     };
@@ -138,30 +131,6 @@ describe("StylesSection", () => {
 
         expect(style()).toBeUndefined();
         expect(container.textContent).toContain("styles.refusal.encoding");
-    });
-
-    it("envoie une seule fois le formulaire, après la conversion en cours", async () => {
-        const { selectSlowly, submit, sent, style } = await renderSection();
-        const release = await selectSlowly(line11Sld, "cours.sld");
-
-        await submit();
-        await submit();
-        expect(sent).not.toHaveBeenCalled();
-        await release();
-
-        await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
-        expect(style()?.name).toBe("troncon.sld");
-    });
-
-    it("n’envoie pas le formulaire si le fichier en cours de conversion est refusé", async () => {
-        const { container, selectSlowly, submit, sent } = await renderSection();
-        const release = await selectSlowly(fontMarkerQml, "pct.qml");
-
-        await submit();
-        await release();
-
-        await vi.waitFor(() => expect(container.textContent).toContain("styles.refusal.qml_symbol"));
-        expect(sent).not.toHaveBeenCalled();
     });
 
     it("n’écrit pas une conversion terminée après le retrait de la ligne", async () => {

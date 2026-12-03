@@ -25,7 +25,7 @@ import PyramidNotice from "./sections/PyramidNotice";
 import ServiceDescriptionSection from "./sections/ServiceDescriptionSection";
 import FeatureInfoSection from "./sections/FeatureInfoSection";
 import ServiceTypeSection from "./sections/ServiceTypeSection";
-import StylesSection, { useSubmitAfterStyleFiles } from "./sections/StylesSection";
+import StylesSection from "./sections/StylesSection";
 import TablesSection from "./sections/TablesSection";
 import {
     availableServiceAccesses,
@@ -145,11 +145,9 @@ export default function ServiceForm({ datastoreId, datasheetName, datasheet, end
         }
     });
 
-    const submitAfterStyleFiles = useSubmitAfterStyleFiles(() => submit());
-
     return (
         <FormProvider {...form}>
-            <form onSubmit={submitAfterStyleFiles} noValidate>
+            <form onSubmit={(e) => void submit(e)} noValidate>
                 <MetadataSectionsContainer>
                     <MetadataSection title={t("section.type")}>
                         <ServiceTypeSection

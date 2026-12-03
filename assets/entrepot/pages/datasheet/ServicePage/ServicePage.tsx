@@ -51,7 +51,7 @@ import { buildServiceEditFormData, mapServiceViolationPaths } from "../ServiceFo
 import AccessSection from "../ServiceForm/sections/AccessSection";
 import ServiceDescriptionSection from "../ServiceForm/sections/ServiceDescriptionSection";
 import FeatureInfoSection from "../ServiceForm/sections/FeatureInfoSection";
-import StylesSection, { useSubmitAfterStyleFiles } from "../ServiceForm/sections/StylesSection";
+import StylesSection from "../ServiceForm/sections/StylesSection";
 import TablesSection from "../ServiceForm/sections/TablesSection";
 import {
     availableServiceAccesses,
@@ -313,7 +313,6 @@ function ServiceSheet({ datastoreId, datasheetName, service, readAt, values, fea
             if (isApiError(error)) setApiFormErrors(mapServiceViolationPaths(error, formValues.tables), form.setError);
         }
     });
-    const submitAfterStyleFiles = useSubmitAfterStyleFiles(() => submit());
 
     const visibleOnCartesGouv = service.access === "restricted_visible";
     // sans la liste des flux de la fiche, le WMTS jumeau d’un WMS reste inconnu
@@ -363,7 +362,7 @@ function ServiceSheet({ datastoreId, datasheetName, service, readAt, values, fea
             )}
 
             {/* champs hors du formulaire HTML : seul le bouton « Enregistrer » le soumet, pas la touche Entrée ni les boutons des autres sections */}
-            <form id={formId} onSubmit={submitAfterStyleFiles} noValidate />
+            <form id={formId} onSubmit={(e) => void submit(e)} noValidate />
             <FormProvider {...form}>
                 <MetadataSectionsContainer>
                     <div className={cx(fr.cx("fr-col-12"), classes.header)}>
