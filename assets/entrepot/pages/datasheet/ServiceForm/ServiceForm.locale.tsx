@@ -84,6 +84,34 @@ const { i18n } = declareComponentKeys<
     | "styles.current"
     | { K: "styles.download"; P: { table: string }; R: string }
     | "styles.download_error"
+    | "styles.converting"
+    | "styles.intact"
+    | "styles.rewritten"
+    | "styles.converted"
+    | { K: "styles.rules_lost"; P: { lost: number; total: number }; R: string }
+    | "styles.loss.sprite"
+    | "styles.loss.empty_symbol"
+    | "styles.loss.filter"
+    | "styles.loss.else_rule"
+    | "styles.loss.hidden"
+    | "styles.loss.other_values"
+    | "styles.loss.merged_category"
+    | "styles.loss.inline_image"
+    | "styles.loss.opacity"
+    | "styles.loss.unit"
+    | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
+    | "styles.refusal.too_large"
+    | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
+    | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
+    | "styles.refusal.qml_empty"
+    | "styles.refusal.sld_layers"
+    | "styles.refusal.malformed"
+    | "styles.refusal.qml_advice"
+    | "styles.refusal.nothing_left"
+    | "styles.refusal.encoding"
+    | "styles.refusal.failed"
+    | "styles.refusal.qml_failed"
+    | "styles.refusal.previous_kept"
     | "featureinfo.enabled"
     | "featureinfo.hint"
     | "featureinfo.no_table"
@@ -227,16 +255,49 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "table.missing": "Cette table n’existe plus dans le jeu de données : elle ne sera plus publiée à l’enregistrement.",
     "table.styled": "Cette table a un style : modifier son nom technique ou la décocher détache ce style du flux.",
     "styles.label": "Ajouter un fichier de style",
-    "styles.hint": "Format supporté : SLD.",
+    "styles.hint": "Taille maximale : 5 Mo. Formats supportés : SLD, QML. Un QML ou un SLD 1.1.0 est converti en SLD 1.0.0, avec des pertes possibles.",
     "styles.no_table": "Cochez d’abord une ou plusieurs tables.",
     "styles.raster": "Le style du flux dépend des données raster sources.",
     "styles.no_file": "Aucun fichier sélectionné.",
     "styles.browse": "Parcourir…",
-    "styles.change": "Modifier",
+    "styles.change": "Remplacer",
     "styles.remove": ({ table }) => `Retirer le fichier de style de la table ${table}`,
     "styles.current": "Style actuel conservé.",
     "styles.download": ({ table }) => `Télécharger le style actuel de la table ${table}`,
     "styles.download_error": "Le style actuel n’a pas pu être téléchargé.",
+    "styles.converting": "Conversion du fichier en cours…",
+    "styles.intact":
+        "Le style du SLD sera directement utilisé pour cette couche, sans interprétation. Attention : si le fichier est mal configuré, il peut être rejeté lors de la publication du flux.",
+    "styles.rewritten": "Le fichier a été réenregistré en UTF-8 avec une déclaration XML, sans changement de contenu.",
+    "styles.converted":
+        "Ce fichier a été converti en SLD 1.0.0. La conversion n’est pas fidèle à coup sûr : des symboles, filtres, étiquettes ou opacités peuvent être perdus sans être listés ici. Vérifiez le rendu du flux après publication.",
+    "styles.rules_lost": ({ lost, total }) =>
+        lost === 1 ? `1 règle sur ${total} n’a pas pu être convertie.` : `${lost} règles sur ${total} n’ont pas pu être converties.`,
+    "styles.loss.sprite": "les images issues d’un sprite ne sont pas conservées.",
+    "styles.loss.empty_symbol": "symbole vide ignoré.",
+    "styles.loss.filter": "filtre QGIS non converti, règle retirée.",
+    "styles.loss.else_rule": "règle ELSE non prise en charge par la conversion, retirée.",
+    "styles.loss.hidden": "élément masqué dans QGIS, retiré.",
+    "styles.loss.other_values": "catégorie « toutes les autres valeurs » non prise en charge par la conversion, retirée.",
+    "styles.loss.merged_category": "catégorie à plusieurs valeurs non prise en charge par la conversion, retirée.",
+    "styles.loss.inline_image": "image intégrée au style retirée, le service ne peut pas l’afficher. Utilisez un lien vers l’image.",
+    "styles.loss.opacity": "transparence de la surface perdue, elle sera opaque.",
+    "styles.loss.unit":
+        "tailles en millimètres, en points ou en unités de carte écrites telles quelles en pixels : les traits et symboles peuvent changer de taille.",
+    "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
+    "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
+    "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
+    "styles.refusal.qml_symbol": ({ symbol }) =>
+        `Ce fichier QML utilise un type de symbole que la conversion ne prend pas en charge (${symbol}). Exportez le style en SLD depuis QGIS.`,
+    "styles.refusal.malformed": "Ce fichier n’est pas un XML valide.",
+    "styles.refusal.qml_advice": "Exportez le style en SLD depuis QGIS.",
+    "styles.refusal.sld_layers": "Ce SLD doit contenir une seule couche (NamedLayer) avec un seul style (UserStyle).",
+    "styles.refusal.nothing_left": "Aucun symbole de ce fichier n’a pu être converti.",
+    "styles.refusal.qml_empty": "Ce QML n’affiche aucun objet dans QGIS : règles décochées, catégories masquées ou sans symbole.",
+    "styles.refusal.encoding": "L’encodage de ce fichier n’est pas reconnu ou ne correspond pas à son contenu. Enregistrez-le en UTF-8.",
+    "styles.refusal.failed": "La conversion de ce fichier a échoué.",
+    "styles.refusal.qml_failed": "La conversion de ce fichier a échoué. Exportez le style en SLD depuis QGIS.",
+    "styles.refusal.previous_kept": "Le style précédent est conservé.",
     "featureinfo.enabled": "Activer les infobulles",
     "featureinfo.hint":
         "Sans infobulle paramétrée, la carte affiche tous les attributs de l’objet cliqué. Ce choix règle seulement l’affichage : tous les attributs restent accessibles dans le flux.",
@@ -287,14 +348,14 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "validation.table.description.required": "Le résumé de la table est obligatoire",
     "validation.description.required": "La description du flux est obligatoire",
     "validation.table.style.required": "Le fichier de style de la table est obligatoire",
-    "validation.table.style.extension": "Le fichier de style doit être au format SLD",
+    "validation.table.style.extension": "Le fichier de style doit être au format SLD ou QML",
     "validation.table.style.empty": "Le fichier de style est vide",
     "validation.table.style.unreadable": "Le fichier de style n’a pas pu être lu : choisissez-le à nouveau",
     "validation.table.style.malformed": "Le fichier de style n’est pas un XML valide",
     "validation.table.style.root":
         "Le fichier n’est pas un style SLD : la racine doit être StyledLayerDescriptor dans l’espace de noms http://www.opengis.net/sld",
-    "validation.table.style.version": "Le SLD doit être en version 1.0.0",
-    "validation.table.style.named_layer_count": "Le SLD doit contenir exactement un NamedLayer et aucun UserLayer",
+    "validation.table.style.version": "Le SLD doit être en version 1.0.0 ou 1.1.0",
+    "validation.table.style.named_layer_count": "Le SLD doit contenir exactement un NamedLayer avec un seul UserStyle, et aucun UserLayer",
     "validation.table.style.layer_name": ({ expected }) => `Le nom du NamedLayer doit être celui de la table : ${expected}`,
     "validation.table.style.no_rule": "Le SLD doit contenir au moins une règle (Rule)",
     "validation.table.style.rule_without_symbolizer": "Chaque règle (Rule) du SLD doit contenir au moins un symboliseur",
@@ -382,16 +443,48 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "table.missing": "This table no longer exists in the dataset: it will no longer be published when you save.",
     "table.styled": "This table has a style: changing its technical name or unchecking it detaches this style from the service.",
     "styles.label": "Add a style file",
-    "styles.hint": "Supported format: SLD.",
+    "styles.hint": "Maximum size: 5 MB. Supported formats: SLD, QML. A QML or SLD 1.1.0 file is converted to SLD 1.0.0, possibly with losses.",
     "styles.no_table": "Select one or more tables first.",
     "styles.raster": "The service style depends on the source raster data.",
     "styles.no_file": "No file selected.",
     "styles.browse": "Browse…",
-    "styles.change": "Change",
+    "styles.change": "Replace",
     "styles.remove": ({ table }) => `Remove the style file of table ${table}`,
     "styles.current": "Current style kept.",
     "styles.download": ({ table }) => `Download the current style of table ${table}`,
     "styles.download_error": "The current style could not be downloaded.",
+    "styles.converting": "Converting the file…",
+    "styles.intact":
+        "The SLD style will be used as is for this layer, without interpretation. Warning: if the file is misconfigured, it may be rejected when the service is published.",
+    "styles.rewritten": "The file was saved again as UTF-8 with an XML declaration; its content is unchanged.",
+    "styles.converted":
+        "This file was converted to SLD 1.0.0. The conversion is not guaranteed to be faithful: symbols, filters, labels or opacities may be lost without being listed here. Check the service rendering after publishing.",
+    "styles.rules_lost": ({ lost, total }) =>
+        lost === 1 ? `1 rule out of ${total} could not be converted.` : `${lost} rules out of ${total} could not be converted.`,
+    "styles.loss.sprite": "images taken from a sprite are not kept.",
+    "styles.loss.empty_symbol": "empty symbol ignored.",
+    "styles.loss.filter": "QGIS filter not converted, rule removed.",
+    "styles.loss.else_rule": "ELSE rule not supported by the conversion, removed.",
+    "styles.loss.hidden": "item hidden in QGIS, removed.",
+    "styles.loss.other_values": "“all other values” category not supported by the conversion, removed.",
+    "styles.loss.merged_category": "category with several values not supported by the conversion, removed.",
+    "styles.loss.inline_image": "image embedded in the style removed, the service cannot display it. Use a link to the image.",
+    "styles.loss.opacity": "fill transparency lost, the fill will be opaque.",
+    "styles.loss.unit": "sizes in millimetres, points or map units written as is in pixels: lines and symbols may change size.",
+    "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
+    "styles.refusal.too_large": "The file exceeds 5 MB.",
+    "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
+    "styles.refusal.qml_symbol": ({ symbol }) =>
+        `This QML file uses a symbol type the conversion does not support (${symbol}). Export the style as SLD from QGIS.`,
+    "styles.refusal.malformed": "This file is not valid XML.",
+    "styles.refusal.qml_advice": "Export the style as SLD from QGIS.",
+    "styles.refusal.sld_layers": "This SLD must contain a single layer (NamedLayer) with a single style (UserStyle).",
+    "styles.refusal.nothing_left": "No symbol of this file could be converted.",
+    "styles.refusal.qml_empty": "This QML displays no feature in QGIS: unchecked rules, hidden categories or no symbol.",
+    "styles.refusal.encoding": "The encoding of this file is not recognized or does not match its content. Save it as UTF-8.",
+    "styles.refusal.failed": "The conversion of this file failed.",
+    "styles.refusal.qml_failed": "The conversion of this file failed. Export the style as SLD from QGIS.",
+    "styles.refusal.previous_kept": "The previous style is kept.",
     "featureinfo.enabled": "Enable pop-ups",
     "featureinfo.hint":
         "Without pop-up settings, the map shows every attribute of the clicked feature. This only sets the display: every attribute stays available in the service.",
@@ -441,13 +534,13 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "validation.table.description.required": "The table summary is required",
     "validation.description.required": "The service description is required",
     "validation.table.style.required": "The table style file is required",
-    "validation.table.style.extension": "The style file must be an SLD file",
+    "validation.table.style.extension": "The style file must be an SLD or QML file",
     "validation.table.style.empty": "The style file is empty",
     "validation.table.style.unreadable": "The style file could not be read: select it again",
     "validation.table.style.malformed": "The style file is not valid XML",
     "validation.table.style.root": "The file is not an SLD style: the root must be StyledLayerDescriptor in the http://www.opengis.net/sld namespace",
-    "validation.table.style.version": "The SLD must be version 1.0.0",
-    "validation.table.style.named_layer_count": "The SLD must contain exactly one NamedLayer and no UserLayer",
+    "validation.table.style.version": "The SLD must be version 1.0.0 or 1.1.0",
+    "validation.table.style.named_layer_count": "The SLD must contain exactly one NamedLayer with a single UserStyle, and no UserLayer",
     "validation.table.style.layer_name": ({ expected }) => `The NamedLayer name must be the table name: ${expected}`,
     "validation.table.style.no_rule": "The SLD must contain at least one Rule",
     "validation.table.style.rule_without_symbolizer": "Each SLD Rule must contain at least one symbolizer",
