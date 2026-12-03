@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { validateSld } from "@/entrepot/pages/datasheet/ServiceForm/validateSld";
 import { convertToSld, type ConversionResult } from "./convertToSld";
@@ -26,6 +26,8 @@ const converted = (result: ConversionResult) => {
 };
 
 describe("convertToSld", () => {
+    afterEach(() => vi.restoreAllMocks());
+
     it.each([
         ["SLD 1.1.0", line11Sld, "sld"],
         ["QML", lineQml, "qml"],
@@ -229,7 +231,6 @@ describe("convertToSld", () => {
         }));
 
         const { report } = converted(await convertToSld(lineQml, "qml", "troncon", "fr"));
-        vi.restoreAllMocks();
 
         expect(report.losses).toEqual([{ rule: "Trait", raw: "LineSymbolizer.blur : none" }]);
     });
