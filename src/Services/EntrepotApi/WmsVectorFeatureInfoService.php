@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Services\EntrepotApi;
 
 use App\Constants\EntrepotApi\StaticFileTypes;
+use App\Exception\ApiException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
 /** Infobulles d’un flux WMS vecteur : un modèle FreeMarker par table, voir docs/developer/entrepot/statics.md. */
@@ -138,11 +140,13 @@ final readonly class WmsVectorFeatureInfoService
     }
 
     /**
-     * Relit les modèles en parallèle ; une erreur de lecture est levée.
+     * Relit les modèles en parallèle ; une erreur de lecture est levée, sauf un modèle introuvable.
      *
      * @param array<string, string> $ftlIds identifiant du static par nom de table
      *
-     * @return array<string, array{format: string, attributes: list<string>}|null> réglages par table, null pour un modèle non généré par cartes.gouv.fr
+     * @return array<string, array{format: string, attributes: list<string>}|null> réglages par table, null pour un modèle introuvable ou non généré par cartes.gouv.fr
+     *
+     * @throws ApiException
      */
     public function read(string $datastoreId, array $ftlIds): array
     {
@@ -150,7 +154,15 @@ final readonly class WmsVectorFeatureInfoService
 
         $settings = [];
         foreach ($pending as $tableName => $promise) {
-            $settings[(string) $tableName] = self::parse($promise->text(), (string) $tableName);
+            try {
+                $settings[(string) $tableName] = self::parse($promise->text(), (string) $tableName);
+            } catch (ApiException $e) {
+                // modèle supprimé hors de cartes.gouv.fr : l’enregistrement retire la référence
+                if (Response::HTTP_NOT_FOUND !== $e->getStatusCode()) {
+                    throw $e;
+                }
+                $settings[(string) $tableName] = null;
+            }
         }
 
         return $settings;
