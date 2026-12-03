@@ -153,7 +153,7 @@ describe("StylesSection", () => {
         const sent = new Uint8Array((await style()?.arrayBuffer()) ?? new ArrayBuffer(0));
         expect(style()?.name).toBe("troncon.sld");
         expect(new TextDecoder("utf-8", { fatal: true }).decode(sent)).toBe(text.replace('encoding="ISO-8859-1"', 'encoding="UTF-8"'));
-        expect(container.textContent).toContain("styles.intact styles.reencoded");
+        expect(container.textContent).toContain("styles.intact styles.rewritten.encoding");
     });
 
     it("refuse un SLD 1.0.0 qui n’est pas en UTF-8 et ne déclare pas son encodage", async () => {
@@ -166,13 +166,25 @@ describe("StylesSection", () => {
         expect(container.textContent).toContain("styles.refusal.encoding");
     });
 
-    it("ajoute la déclaration XML à un SLD 1.0.0 en UTF-8 qui n’en a pas", async () => {
-        const { select, style } = await renderSection();
-        const text = line10Sld.replace(/^<\?xml[^>]*\?>\s*/, "");
+    it.each([
+        ["sans déclaration", ""],
+        ["qui commence par une instruction xml-stylesheet", '<?xml-stylesheet type="text/xsl" href="s.xsl"?>'],
+    ])("ajoute la déclaration XML à un SLD 1.0.0 en UTF-8 %s", async (_, prefix) => {
+        const { container, select, style } = await renderSection();
+        const text = prefix + line10Sld.replace(/^<\?xml[^>]*\?>\s*/, "");
 
         await select(new File([text], "troncon.sld"));
 
         expect(await style()?.text()).toBe(`<?xml version="1.0" encoding="UTF-8"?>\n${text}`);
+        expect(container.textContent).toContain("styles.intact styles.rewritten.declaration");
+    });
+
+    it("écrit UTF-8 dans une déclaration « utf8 »", async () => {
+        const { select, style } = await renderSection();
+
+        await select(new File([line10Sld.replace('encoding="UTF-8"', 'encoding="utf8"')], "troncon.sld"));
+
+        expect(await style()?.text()).toBe(line10Sld);
     });
 
     it("donne le conseil d’export SLD pour un QML mal formé", async () => {

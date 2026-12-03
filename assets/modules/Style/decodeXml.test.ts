@@ -35,8 +35,22 @@ describe("decodeXml", () => {
         expect(decodeXml(bytes.buffer)).toEqual({ text, utf8: false });
     });
 
-    it("lit en UTF-8 une déclaration UTF-16 sans marque d’ordre des octets", () => {
-        const text = '<?xml version="1.0" encoding="UTF-16"?><Literal>Forêt</Literal>';
+    it.each(["UTF-16", "UCS-2", "ISO-10646-UCS-2"])("lit en UTF-8 une déclaration %s sans marque d’ordre des octets", (encoding) => {
+        const text = `<?xml version="1.0" encoding="${encoding}"?><Literal>Forêt</Literal>`;
+
+        expect(decodeXml(utf8(text))).toEqual({ text, utf8: true });
+    });
+
+    it.each([
+        ["de l’UTF-16 sans marque", [0x3c, 0, 0x3f, 0], [0, 0x3c, 0, 0x3f]],
+        ["de l’UTF-32", [0xff, 0xfe, 0, 0, 0x3c, 0, 0, 0], [0, 0, 0xfe, 0xff, 0, 0, 0, 0x3c]],
+    ])("refuse %s", (_, littleEndian, bigEndian) => {
+        expect(() => decodeXml(new Uint8Array(littleEndian).buffer)).toThrow(RangeError);
+        expect(() => decodeXml(new Uint8Array(bigEndian).buffer)).toThrow(RangeError);
+    });
+
+    it("ne prend pas une instruction xml-stylesheet pour la déclaration", () => {
+        const text = '<?xml-stylesheet encoding="ISO-8859-1"?><Literal>Forêt</Literal>';
 
         expect(decodeXml(utf8(text))).toEqual({ text, utf8: true });
     });

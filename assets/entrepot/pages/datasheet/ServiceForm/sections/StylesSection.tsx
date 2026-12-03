@@ -16,7 +16,9 @@ import { sldVersion } from "../validateSld";
 
 const STYLE_MAX_SIZE = 5 * 1024 * 1024;
 
-type StyleFileInfo = { sourceName: string } & ({ kind: "intact"; reencoded: boolean } | { kind: "converted"; sld: string; report: ConversionReport });
+type StyleFileInfo = { sourceName: string } & (
+    { kind: "intact"; rewritten?: "encoding" | "declaration" } | { kind: "converted"; sld: string; report: ConversionReport }
+);
 
 // fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
 const styleFiles = new WeakMap<File, StyleFileInfo>();
@@ -25,9 +27,9 @@ type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding"
 
 // déclaration XML en UTF-8, ajoutée si absente : sans elle, le serveur prend le fichier pour du HTML
 const withUtf8Declaration = (text: string) => {
-    if (!/^\s*<\?xml/.test(text)) return `<?xml version="1.0" encoding="UTF-8"?>\n${text}`;
-    return text.replace(/^(\s*<\?xml[^>]*\sencoding\s*=\s*["'])([^"']*)(["'])/, (match, open: string, encoding: string, close: string) =>
-        /^utf-?8$/i.test(encoding) ? match : `${open}UTF-8${close}`
+    if (!/^\s*<\?xml\s/.test(text)) return `<?xml version="1.0" encoding="UTF-8"?>\n${text}`;
+    return text.replace(/^(\s*<\?xml\s[^>]*\sencoding\s*=\s*["'])([^"']*)(["'])/, (match, open: string, encoding: string, close: string) =>
+        /^utf-8$/i.test(encoding) ? match : `${open}UTF-8${close}`
     );
 };
 
@@ -59,7 +61,7 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
         // l’Entrepôt ne publie que l’UTF-8 sans marque
         const rewritten = withUtf8Declaration(text);
         const sent = utf8 && rewritten === text ? file : new File([rewritten], file.name, { type: "application/xml" });
-        styleFiles.set(sent, { sourceName: file.name, kind: "intact", reencoded: sent !== file });
+        styleFiles.set(sent, { sourceName: file.name, kind: "intact", rewritten: sent === file ? undefined : utf8 ? "declaration" : "encoding" });
         return { file: sent };
     }
 
@@ -247,7 +249,7 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                 <Alert
                                     severity="info"
                                     small
-                                    description={info.reencoded ? `${t("styles.intact")} ${t("styles.reencoded")}` : t("styles.intact")}
+                                    description={info.rewritten ? `${t("styles.intact")} ${t(`styles.rewritten.${info.rewritten}`)}` : t("styles.intact")}
                                 />
                             )}
                             {info?.kind === "converted" && (
