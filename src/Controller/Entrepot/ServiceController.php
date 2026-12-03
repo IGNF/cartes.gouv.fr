@@ -164,10 +164,8 @@ final class ServiceController extends AbstractController implements ApiControlle
         // flux occupé refusé avant tout dépôt de fichier
         $this->cartesServiceApiService->assertEditable($offering, $configuration);
 
-        /** @var array<string, string> $savedFtlIds modèle d’infobulle enregistré par table */
+        /** @var array<string, string> $savedFtlIds modèle d’infobulle enregistré par table, généré par cartes.gouv.fr ou non */
         $savedFtlIds = array_column($configuration['type_infos']['used_data'][0]['relations'] ?? [], 'ftl', 'name');
-        // seuls nos modèles sont remplacés ou supprimés ; un modèle personnalisé (null) reste tel quel
-        $generatedFtlIds = array_intersect_key($savedFtlIds, array_filter($this->wmsVectorFeatureInfoService->read($datastoreId, $savedFtlIds), fn (?array $settings) => null !== $settings));
         if (null !== $dto->featureinfo) {
             $this->assertFeatureInfoAttributes($dto, $dto->featureinfo, $this->storedDataApiService->get($datastoreId, $configuration['type_infos']['used_data'][0]['stored_data'])->array());
         }
@@ -181,22 +179,20 @@ final class ServiceController extends AbstractController implements ApiControlle
             $this->wmsVectorStyleFileService->removeQuietly($datastoreId, $newStyleIds);
             throw $th;
         }
-        // infobulles désactivées : les modèles personnalisés des tables gardées restent
-        $ftlIds = null === $dto->featureinfo ? array_intersect_key(array_diff_key($savedFtlIds, $generatedFtlIds), array_flip($dto->selected_tables)) : $newFtlIds;
         try {
-            $offering = $this->cartesServiceApiService->editFromForm($datastoreId, $offering, $configuration, $dto, $thumbnail, $attributionLogo, $styleIds, $ftlIds);
+            $offering = $this->cartesServiceApiService->editFromForm($datastoreId, $offering, $configuration, $dto, $thumbnail, $attributionLogo, $styleIds, $newFtlIds);
         } catch (\Throwable $th) {
             $this->wmsVectorStyleFileService->removeUnused(
                 $datastoreId,
                 $configuration['_id'],
-                [...array_values($savedStyleIds), ...array_values($newStyleIds), ...array_values($generatedFtlIds), ...array_values($newFtlIds)],
+                [...array_values($savedStyleIds), ...array_values($newStyleIds), ...array_values($savedFtlIds), ...array_values($newFtlIds)],
                 ['style', 'ftl'],
             );
             throw $th;
         }
 
         // fichiers remplacés et tables décochées
-        $this->wmsVectorStyleFileService->removeQuietly($datastoreId, [...array_values(array_diff($savedStyleIds, $styleIds)), ...array_values(array_diff($generatedFtlIds, $ftlIds))]);
+        $this->wmsVectorStyleFileService->removeQuietly($datastoreId, [...array_values(array_diff($savedStyleIds, $styleIds)), ...array_values(array_diff($savedFtlIds, $newFtlIds))]);
 
         return $this->json($offering);
     }

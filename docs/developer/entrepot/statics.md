@@ -36,7 +36,7 @@ config_[configuration_id]_featureinfo_[type_config]_[table_name]
 | `type_config`      | type de configuration, `wmsv` pour WMS-VECTOR          | string |
 | `table_name`       | nom de la table                                        | string |
 
-`WmsVectorFeatureInfoService` génère le modèle à partir des attributs choisis et du format (liste ou tableau). Le modèle commence par `<#-- cartes.gouv.fr featureinfo v1 format=list|table -->` et écrit chaque nom en chaîne brute FreeMarker (`r"…"`) : un nom de colonne `${…}` n’est jamais évalué. Le formulaire relit un modèle seulement s’il le régénère à l’identique ; sinon c’est un modèle personnalisé, que cartes.gouv.fr ne modifie ni ne supprime à la modification du flux.
+`WmsVectorFeatureInfoService` génère le modèle à partir des attributs choisis et du format (liste ou tableau). Le modèle commence par `<#-- cartes.gouv.fr featureinfo v1 format=list|table -->` et écrit chaque nom en chaîne brute FreeMarker (`r"…"`) : un nom de colonne `${…}` n’est jamais évalué. Le formulaire relit un modèle seulement s’il le régénère à l’identique ; sinon la table s’affiche sans attribut. À la modification du flux, tout modèle enregistré, généré ou non, est remplacé ou supprimé.
 
 L’Entrepôt ne contrôle pas le modèle : un attribut absent de la table fait échouer tout le GetFeatureInfo de la couche. Le serveur vérifie donc les attributs contre les colonnes de la donnée stockée. Un modèle remplacé ne s’applique à la couche publiée qu’après la synchronisation de l’offre (`PUT offerings/{id}`), faite par la modification du flux.
 

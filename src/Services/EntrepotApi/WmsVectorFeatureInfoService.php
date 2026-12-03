@@ -69,7 +69,7 @@ final readonly class WmsVectorFeatureInfoService
     }
 
     /**
-     * Réglages d’un modèle généré par cartes.gouv.fr, null pour un modèle personnalisé (même avec notre en-tête, s’il a été retouché).
+     * Réglages d’un modèle généré par cartes.gouv.fr, null pour un autre modèle (même avec notre en-tête, s’il a été retouché).
      *
      * @return array{format: string, attributes: list<string>}|null
      */
@@ -142,7 +142,7 @@ final readonly class WmsVectorFeatureInfoService
      *
      * @param array<string, string> $ftlIds identifiant du static par nom de table
      *
-     * @return array<string, array{format: string, attributes: list<string>}|null> réglages par table, null pour un modèle personnalisé
+     * @return array<string, array{format: string, attributes: list<string>}|null> réglages par table, null pour un modèle non généré par cartes.gouv.fr
      */
     public function read(string $datastoreId, array $ftlIds): array
     {
