@@ -98,6 +98,7 @@ const { i18n } = declareComponentKeys<
     | "styles.loss.merged_category"
     | "styles.loss.inline_image"
     | "styles.loss.opacity"
+    | "styles.loss.unit"
     | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
     | "styles.refusal.too_large"
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
@@ -281,6 +282,8 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.loss.merged_category": "catégorie à plusieurs valeurs non prise en charge par la conversion, retirée.",
     "styles.loss.inline_image": "image intégrée au style retirée, le service ne peut pas l’afficher. Utilisez un lien vers l’image.",
     "styles.loss.opacity": "transparence de la surface perdue, elle sera opaque.",
+    "styles.loss.unit":
+        "tailles en millimètres, en points ou en unités de carte écrites telles quelles en pixels : les traits et symboles peuvent changer de taille.",
     "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
     "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
@@ -467,6 +470,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.loss.merged_category": "category with several values not supported by the conversion, removed.",
     "styles.loss.inline_image": "image embedded in the style removed, the service cannot display it. Use a link to the image.",
     "styles.loss.opacity": "fill transparency lost, the fill will be opaque.",
+    "styles.loss.unit": "sizes in millimetres, points or map units written as is in pixels: lines and symbols may change size.",
     "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
     "styles.refusal.too_large": "The file exceeds 5 MB.",
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,

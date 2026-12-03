@@ -58,6 +58,20 @@ describe("convertToSld", () => {
         expect(report.losses).toEqual([{ rule: "Single symbol", key: "opacity" }]);
     });
 
+    it.each([
+        ["un QML en millimètres", lineQml.replace('name="line_width_unit" value="Pixel"', 'name="line_width_unit" value="MM"'), "qml"],
+        ["un SLD 1.1.0 en mètres", line11Sld.replace("<se:LineSymbolizer>", '<se:LineSymbolizer uom="http://www.opengeospatial.org/se/units/metre">'), "sld"],
+    ] as const)("signale les tailles d’%s, écrites en pixels", async (_, text, format) => {
+        expect(converted(await convertToSld(text, format, "troncon", "fr")).report.losses).toEqual([{ key: "unit" }]);
+    });
+
+    it.each([
+        ["un QML", lineQml, "qml"],
+        ["un SLD 1.1.0", line11Sld.replace("<se:LineSymbolizer>", '<se:LineSymbolizer uom="http://www.opengeospatial.org/se/units/pixel">'), "sld"],
+    ] as const)("ne signale rien pour %s en pixels", async (_, text, format) => {
+        expect(converted(await convertToSld(text, format, "troncon", "fr")).report.losses).toEqual([]);
+    });
+
     it("retire un symbole vide et garde les autres symboles de sa règle", async () => {
         const { sld, report } = converted(await convertToSld(emptySymbolSld, "sld", "prescription_surf", "fr"));
 
@@ -69,7 +83,8 @@ describe("convertToSld", () => {
     it("ne compte pas une règle ELSE sans symbole, qui ne dessine rien, et passe les attributs en minuscules", async () => {
         const { sld, report } = converted(await convertToSld(ruleWithoutSymbolQml, "qml", "information_lin", "fr"));
 
-        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [] });
+        // largeurs en points dans ce QML PLU
+        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [{ key: "unit" }] });
         expect(sld).toContain("<ogc:PropertyName>typeinf</ogc:PropertyName>");
         expect(validateSld(sld, "information_lin")).toEqual([]);
     });

@@ -9,7 +9,8 @@ export type ConvertibleStyleFormat = "sld" | "qml";
 
 /** perte nommée par sa règle quand elle en a une : une clé du catalogue, ou le texte brut de geostyler */
 export type StyleLoss = { rule?: string } & (
-    { key: "sprite" | "empty_symbol" | "filter" | "inline_image" | "else_rule" | "hidden" | "other_values" | "merged_category" | "opacity" } | { raw: string }
+    | { key: "sprite" | "empty_symbol" | "filter" | "inline_image" | "else_rule" | "hidden" | "other_values" | "merged_category" | "opacity" | "unit" }
+    | { raw: string }
 );
 
 export type ConversionReport = {
@@ -117,6 +118,17 @@ const unsupportedLosses = (rule: string | undefined, unsupported: UnsupportedPro
         return [{ rule, raw: info ? `${path} : ${info}` : path }];
     });
 
+// shortcut: geostyler lit les tailles QGIS (millimètres, points...) et SLD 1.1.0 (uom) sans leur unité et les écrit en pixels, à retirer quand il les convertit
+const SIZE_UNIT_KEYS = new Set(["line_width_unit", "outline_width_unit", "size_unit"]);
+const hasNonPixelSizes = (doc: Document, renderer: Element | null): boolean =>
+    renderer
+        ? Array.from(renderer.querySelectorAll("Option[name], prop[k]")).some((option) => {
+              // QML récent : Option name/value ; ancien : prop k/v
+              const name = option.getAttribute("name") ?? option.getAttribute("k") ?? "";
+              return SIZE_UNIT_KEYS.has(name) && (option.getAttribute("value") ?? option.getAttribute("v")) !== "Pixel";
+          })
+        : Array.from(doc.querySelectorAll("[uom]")).some((element) => !element.getAttribute("uom")?.endsWith("/pixel"));
+
 const isEmptySymbolizer = (symbolizer: Symbolizer) => Object.entries(symbolizer).every(([key, value]) => key === "kind" || value === undefined);
 
 // shortcut: geostyler-sld-parser lève au lieu de renvoyer ses erreurs (règle sans symbole), à retirer quand il les renvoie
@@ -218,6 +230,8 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     const rules = converted.flatMap((item) => item.rule ?? []);
     losses.push(...converted.flatMap((item) => item.losses));
     if (rules.length === 0) return losses.length > 0 ? { refusal: { code: "nothing_left", losses } } : failed("no symbol left");
+    // seulement pour un style produit : une unité n’explique pas un refus
+    if (hasNonPixelSizes(doc, renderer)) losses.unshift({ key: "unit" });
 
     const written = await writeSld({ name: tableName, rules });
     if (written.errors?.length || !written.output) return failed(written.errors);
