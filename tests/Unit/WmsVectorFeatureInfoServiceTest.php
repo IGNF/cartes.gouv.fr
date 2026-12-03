@@ -10,38 +10,46 @@ use PHPUnit\Framework\TestCase;
 
 final class WmsVectorFeatureInfoServiceTest extends TestCase
 {
+    // ne pas modifier : modèles v1 déjà déposés sur l’Entrepôt, parse() doit toujours les relire
+    private const V1_LIST = <<<'FTL'
+        <#-- cartes.gouv.fr featureinfo v1 format=list -->
+        <h4>${r"cours_d_eau"}</h4>
+        <#list features as feature>
+        <ul>
+          <li><strong>${r"importance"}</strong> : ${(feature[r"importance"].value)!""}</li>
+          <li><strong>${r"toponyme"}</strong> : ${(feature[r"toponyme"].value)!""}</li>
+        </ul>
+        </#list>
+
+        FTL;
+
+    private const V1_TABLE = <<<'FTL'
+        <#-- cartes.gouv.fr featureinfo v1 format=table -->
+        <h4>${r"cours_d_eau"}</h4>
+        <table>
+          <tr><th>${r"importance"}</th><th>${r"toponyme"}</th></tr>
+        <#list features as feature>
+          <tr><td>${(feature[r"importance"].value)!""}</td><td>${(feature[r"toponyme"].value)!""}</td></tr>
+        </#list>
+        </table>
+
+        FTL;
+
     public function testListTemplate(): void
     {
-        $expected = <<<'FTL'
-            <#-- cartes.gouv.fr featureinfo v1 format=list -->
-            <h4>${r"cours_d_eau"}</h4>
-            <#list features as feature>
-            <ul>
-              <li><strong>${r"importance"}</strong> : ${(feature[r"importance"].value)!""}</li>
-              <li><strong>${r"toponyme"}</strong> : ${(feature[r"toponyme"].value)!""}</li>
-            </ul>
-            </#list>
-
-            FTL;
-
-        self::assertSame($expected, WmsVectorFeatureInfoService::build('cours_d_eau', 'list', ['importance', 'toponyme']));
+        self::assertSame(self::V1_LIST, WmsVectorFeatureInfoService::build('cours_d_eau', 'list', ['importance', 'toponyme']));
     }
 
     public function testTableTemplate(): void
     {
-        $expected = <<<'FTL'
-            <#-- cartes.gouv.fr featureinfo v1 format=table -->
-            <h4>${r"cours_d_eau"}</h4>
-            <table>
-              <tr><th>${r"importance"}</th><th>${r"toponyme"}</th></tr>
-            <#list features as feature>
-              <tr><td>${(feature[r"importance"].value)!""}</td><td>${(feature[r"toponyme"].value)!""}</td></tr>
-            </#list>
-            </table>
+        self::assertSame(self::V1_TABLE, WmsVectorFeatureInfoService::build('cours_d_eau', 'table', ['importance', 'toponyme']));
+    }
 
-            FTL;
-
-        self::assertSame($expected, WmsVectorFeatureInfoService::build('cours_d_eau', 'table', ['importance', 'toponyme']));
+    // un modèle déposé non relu s’affiche sans infobulle et l’enregistrement suivant le supprime
+    public function testStoredV1TemplatesAreStillParsed(): void
+    {
+        self::assertSame(['format' => 'list', 'attributes' => ['importance', 'toponyme']], WmsVectorFeatureInfoService::parse(self::V1_LIST, 'cours_d_eau'));
+        self::assertSame(['format' => 'table', 'attributes' => ['importance', 'toponyme']], WmsVectorFeatureInfoService::parse(self::V1_TABLE, 'cours_d_eau'));
     }
 
     public function testInterpolationInANameStaysRawText(): void
