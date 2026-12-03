@@ -131,11 +131,21 @@ const hasInlineImage = (symbolizer: unknown): boolean => {
     return (kind === "Icon" && typeof image === "string" && /^(data|base64):/.test(image)) || hasInlineImage(graphicFill) || hasInlineImage(graphicStroke);
 };
 
+// motif à image intégrée retiré seul : la couleur et le contour du symbole restent
+const withoutInlineImage = (symbolizer: Symbolizer): Symbolizer | undefined => {
+    if (!hasInlineImage(symbolizer)) return symbolizer;
+    if (symbolizer.kind === "Icon") return undefined;
+    const kept = Object.fromEntries(
+        Object.entries(symbolizer).filter(([key, value]) => !((key === "graphicFill" || key === "graphicStroke") && hasInlineImage(value)))
+    ) as Symbolizer;
+    return isEmptySymbolizer(kept) ? undefined : kept;
+};
+
 // une règle seule ; en cas d’échec, symbole par symbole, les symboles fautifs étant retirés
 const convertRule = async (name: string, source: Rule): Promise<{ rule?: Rule; losses: StyleLoss[] }> => {
     const ruleName = source.name || undefined;
-    const symbolizers = (source.symbolizers ?? []).filter((symbolizer) => !hasInlineImage(symbolizer));
-    const losses: StyleLoss[] = symbolizers.length < (source.symbolizers ?? []).length ? [{ rule: ruleName, key: "inline_image" }] : [];
+    const symbolizers = (source.symbolizers ?? []).map(withoutInlineImage).filter((symbolizer) => symbolizer !== undefined);
+    const losses: StyleLoss[] = (source.symbolizers ?? []).some(hasInlineImage) ? [{ rule: ruleName, key: "inline_image" }] : [];
     if (symbolizers.length === 0) return { losses };
     const rule = { ...source, symbolizers };
 
