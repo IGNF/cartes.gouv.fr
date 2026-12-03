@@ -6,7 +6,7 @@ import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { serviceFormDefaultValues, type ServiceFormValues } from "../serviceFormSchema";
-import StylesSection from "./StylesSection";
+import StylesSection, { styleFilesReady } from "./StylesSection";
 
 import line10Sld from "@/modules/Style/__fixtures__/line-1.0.0.sld?raw";
 import line11Sld from "@/modules/Style/__fixtures__/line-1.1.0.sld?raw";
@@ -104,14 +104,32 @@ describe("StylesSection", () => {
         expect(await style()?.text()).toContain("<Name>Forêt</Name>");
     });
 
-    it("refuse un SLD 1.1.0 dont l’encodage est inconnu", async () => {
+    it("refuse un SLD dont l’encodage est inconnu", async () => {
         const { container, select, style } = await renderSection();
-        vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-        await select(new File([line11Sld.replace('encoding="UTF-8"', 'encoding="x-inconnu"')], "cours.sld"));
+        await select(new File([line10Sld.replace('encoding="UTF-8"', 'encoding="x-inconnu"')], "troncon.sld"));
 
         expect(style()).toBeUndefined();
-        expect(container.textContent).toContain("styles.refusal.failed");
+        expect(container.textContent).toContain("styles.refusal.encoding");
+    });
+
+    it("fait attendre l’envoi du formulaire jusqu’à la fin d’une conversion", async () => {
+        const { container, style } = await renderSection();
+        const file = new File([line11Sld], "cours.sld");
+        let release = () => {};
+        const read = file.arrayBuffer.bind(file);
+        const ready = new Promise<void>((resolve) => (release = resolve));
+        Object.defineProperty(file, "arrayBuffer", { value: () => ready.then(read) });
+        const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+        Object.defineProperty(input, "files", { value: [file], configurable: true });
+        await act(async () => input?.dispatchEvent(new Event("change", { bubbles: true })));
+
+        const waited = styleFilesReady();
+        expect(style()).toBeUndefined();
+        release();
+        await act(async () => waited);
+
+        expect(style()?.name).toBe("troncon.sld");
     });
 
     it("garde le même fichier pour un SLD 1.0.0", async () => {

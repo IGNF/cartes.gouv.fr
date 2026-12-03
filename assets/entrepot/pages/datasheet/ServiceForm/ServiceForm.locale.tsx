@@ -99,6 +99,7 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
     | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
     | "styles.refusal.qml_empty"
+    | "styles.refusal.encoding"
     | "styles.refusal.failed"
     | "styles.refusal.qml_failed"
     | "styles.refusal.previous_kept"
@@ -273,6 +274,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `Ce fichier QML utilise un type de symbole que la conversion ne prend pas en charge (${symbol}). Exportez le style en SLD depuis QGIS.`,
     "styles.refusal.qml_empty": "Ce QML n’affiche aucun objet dans QGIS : règles décochées, catégories masquées ou sans symbole.",
+    "styles.refusal.encoding": "L’encodage déclaré dans ce fichier n’est pas reconnu. Enregistrez-le en UTF-8.",
     "styles.refusal.failed": "La conversion de ce fichier a échoué.",
     "styles.refusal.qml_failed": "La conversion de ce fichier a échoué. Exportez le style en SLD depuis QGIS.",
     "styles.refusal.previous_kept": "Le style précédent est conservé.",
@@ -449,6 +451,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `This QML file uses a symbol type the conversion does not support (${symbol}). Export the style as SLD from QGIS.`,
     "styles.refusal.qml_empty": "This QML displays no feature in QGIS: unchecked rules, hidden categories or no symbol.",
+    "styles.refusal.encoding": "The encoding declared in this file is not recognized. Save it as UTF-8.",
     "styles.refusal.failed": "The conversion of this file failed.",
     "styles.refusal.qml_failed": "The conversion of this file failed. Export the style as SLD from QGIS.",
     "styles.refusal.previous_kept": "The previous style is kept.",

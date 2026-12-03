@@ -25,7 +25,7 @@ import PyramidNotice from "./sections/PyramidNotice";
 import ServiceDescriptionSection from "./sections/ServiceDescriptionSection";
 import FeatureInfoSection from "./sections/FeatureInfoSection";
 import ServiceTypeSection from "./sections/ServiceTypeSection";
-import StylesSection from "./sections/StylesSection";
+import StylesSection, { styleFilesReady } from "./sections/StylesSection";
 import TablesSection from "./sections/TablesSection";
 import {
     availableServiceAccesses,
@@ -147,7 +147,14 @@ export default function ServiceForm({ datastoreId, datasheetName, datasheet, end
 
     return (
         <FormProvider {...form}>
-            <form onSubmit={(e) => void submit(e)} noValidate>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    // un fichier de style en cours de conversion part converti
+                    void styleFilesReady().then(() => submit());
+                }}
+                noValidate
+            >
                 <MetadataSectionsContainer>
                     <MetadataSection title={t("section.type")}>
                         <ServiceTypeSection

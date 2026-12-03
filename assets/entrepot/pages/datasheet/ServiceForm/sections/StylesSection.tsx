@@ -21,7 +21,11 @@ type StyleFileInfo = { sourceName: string } & ({ kind: "intact" } | { kind: "con
 // fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
 const styleFiles = new WeakMap<File, StyleFileInfo>();
 
-type RowRefusal = ConversionRefusal | { code: "too_large" };
+type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" };
+
+// choix de fichier en cours, attendus avant l’envoi du formulaire
+const pendingChoices = new Set<Promise<void>>();
+export const styleFilesReady = () => Promise.all(pendingChoices);
 
 // .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, un autre fichier ou un SLD illisible est laissé au schéma
 const prepareStyleFile = async (file: File, tableName: string, lang: Language): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
@@ -42,7 +46,7 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
         text = decodeXml(bytes);
     } catch {
         // encodage déclaré inconnu du navigateur
-        return { refusal: { code: "failed" }, format: extension === "qml" ? "qml" : undefined };
+        return { refusal: { code: "encoding" } };
     }
     const version = extension === "sld" ? sldVersion(text) : undefined;
     if (extension === "sld" && version !== "1.1.0") {
@@ -209,7 +213,10 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                 const file = e.target.files?.[0];
                                 // vidé pour qu’un même fichier choisi à nouveau déclenche encore onChange
                                 e.target.value = "";
-                                if (file) void chooseFile(field.onChange, field.onBlur, file);
+                                if (!file) return;
+                                const choice = chooseFile(field.onChange, field.onBlur, file);
+                                pendingChoices.add(choice);
+                                void choice.finally(() => pendingChoices.delete(choice));
                             }}
                         />
                         <div id={`${id}-messages`} className={classes.messages}>
@@ -285,6 +292,8 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
             return t("styles.refusal.qml_symbol", { symbol: refusal.symbol });
         case "qml_empty":
             return t("styles.refusal.qml_empty");
+        case "encoding":
+            return t("styles.refusal.encoding");
         case "failed":
             return t(format === "qml" ? "styles.refusal.qml_failed" : "styles.refusal.failed");
     }

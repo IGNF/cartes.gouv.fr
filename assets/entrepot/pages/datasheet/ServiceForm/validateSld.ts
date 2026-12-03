@@ -14,7 +14,10 @@ export type SldError =
 
 /** version déclarée par la racine d’un SLD, `undefined` si le texte n’est pas un SLD lisible */
 export function sldVersion(text: string): string | undefined {
-    const root = new DOMParser().parseFromString(text, "application/xml").documentElement;
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+    // Chrome garde la racine d’un XML mal formé et y insère l’erreur
+    if (doc.getElementsByTagName("parsererror").length > 0) return undefined;
+    const root = doc.documentElement;
     return root.localName === "StyledLayerDescriptor" ? (root.getAttribute("version") ?? undefined) : undefined;
 }
 

@@ -76,4 +76,10 @@ describe("sldVersion", () => {
         expect(sldVersion("pas du XML")).toBeUndefined();
         expect(sldVersion('<qgis version="3.28"/>')).toBeUndefined();
     });
+
+    it("ne renvoie rien pour un SLD mal formé", () => {
+        expect(sldVersion(sld10().replace("</StyledLayerDescriptor>", ""))).toBeUndefined();
+        // forme du document que Chrome renvoie : la racine reste, l’erreur est insérée dedans
+        expect(sldVersion(sld10("<parsererror>error on line 2</parsererror>"))).toBeUndefined();
+    });
 });
