@@ -36,7 +36,8 @@ const leafRules = (parent: Element): Element[] =>
 
 const childRules = (parent: Element | null | undefined) => Array.from(parent?.children ?? []).filter((child) => child.localName === "rule");
 
-// dessine comme QGIS : sans règles décochées ni catégories masquées, ELSE réécrit ; renvoie la position des règles de premier niveau à filtre
+// shortcut: geostyler-qgis-parser lit ELSE sans filtre et garde règles décochées et catégories masquées, à retirer quand il les gère
+// renvoie la position des règles de premier niveau à filtre
 const prepareQmlRenderer = (renderer: Element): Set<number> => {
     renderer.querySelectorAll('rule[checkstate="0"], category[render="false"], range[render="false"]').forEach((element) => element.remove());
     for (const rule of Array.from(renderer.querySelectorAll('rule[filter="ELSE"]'))) {
@@ -56,7 +57,7 @@ const prepareQmlRenderer = (renderer: Element): Set<number> => {
     return new Set(topRules.flatMap((rule, index) => (rule.getAttribute("filter")?.trim() ? [index] : [])));
 };
 
-// la catégorie QGIS « toutes les autres valeurs » (valeur vide) prend les objets qu’aucune autre catégorie ne prend
+// shortcut: geostyler-qgis-parser filtre la catégorie « toutes les autres valeurs » sur une valeur vide, à retirer quand il la gère
 const withOtherValues = (renderer: Element, rules: Rule[]): Rule[] => {
     const isOther = (index: number) => renderer.getElementsByTagName("category")[index]?.getAttribute("value") === "";
     const others = rules.flatMap((rule, index) => (isOther(index) || !rule.filter ? [] : [rule.filter]));
@@ -104,14 +105,14 @@ const unsupportedLosses = (rule: string | undefined, unsupported: UnsupportedPro
                 ? [{ rule, key: "sprite" }]
                 : [];
         }
-        // le lecteur QGIS la renseigne pour toute surface, même opaque : signalée, elle le serait partout
+        // shortcut: geostyler-qgis-parser la renseigne pour toute surface, même opaque, à retirer quand il passe par fillOpacity
         if (path === "FillSymbolizer.opacity") return [];
         return [{ rule, raw: info ? `${path} : ${info}` : path }];
     });
 
 const isEmptySymbolizer = (symbolizer: Symbolizer) => Object.entries(symbolizer).every(([key, value]) => key === "kind" || value === undefined);
 
-// l’analyseur SLD peut lever au lieu de renvoyer ses erreurs (règle sans symbole)
+// shortcut: geostyler-sld-parser lève au lieu de renvoyer ses erreurs (règle sans symbole), à retirer quand il les renvoie
 const writeSld = async (style: Style) => {
     try {
         return await sldParser.writeStyle(style);
@@ -120,7 +121,7 @@ const writeSld = async (style: Style) => {
     }
 };
 
-// GeoServer ne dessine pas une image écrite dans le style (InlineContent refusé par l’Entrepôt, lien data: refusé au rendu)
+// shortcut: geostyler-sld-parser écrit InlineContent en SLD 1.0.0 (refusé par l’Entrepôt) et GeoServer refuse un lien data:, à retirer quand il le signale
 const isInlineImage = (symbolizer: Symbolizer) =>
     symbolizer.kind === "Icon" && typeof symbolizer.image === "string" && /^(data|base64):/.test(symbolizer.image);
 
@@ -179,7 +180,7 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     if (!read.output) return failed(read);
 
     const losses: StyleLoss[] = [];
-    // un filtre QGIS que geostyler ne sait pas lire revient vide : la règle dessinerait tous les objets
+    // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout), à retirer quand il le signale
     const readRules = read.output.rules.filter((rule, index) => {
         if (!filteredRules.has(index) || rule.filter !== undefined) return true;
         losses.push({ rule: rule.name || undefined, key: "filter" });
