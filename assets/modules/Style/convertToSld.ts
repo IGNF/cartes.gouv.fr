@@ -181,9 +181,9 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     // Chrome garde ce qui précède l’erreur : la conversion serait partielle
     if (doc.getElementsByTagName("parsererror").length > 0) return { refusal: { code: "malformed" } };
     const renderer = format === "qml" ? doc.querySelector("qgis > renderer-v2") : null;
-    // geostyler lirait les règles de toutes les couches et de tous les styles en un seul
-    const layers = doc.getElementsByTagNameNS("*", "NamedLayer").length + doc.getElementsByTagNameNS("*", "UserLayer").length;
-    if (format === "sld" && (layers !== 1 || doc.getElementsByTagNameNS("*", "UserStyle").length !== 1)) return { refusal: { code: "sld_layers" } };
+    // geostyler lirait les règles de toutes les couches et de tous les styles en un seul, et ne lit pas une UserLayer
+    const count = (name: string) => doc.getElementsByTagNameNS("*", name).length;
+    if (format === "sld" && (count("NamedLayer") !== 1 || count("UserLayer") !== 0 || count("UserStyle") !== 1)) return { refusal: { code: "sld_layers" } };
     const { flags, filtered, labels } = renderer
         ? inspectQmlRenderer(renderer)
         : { flags: sldElseRules(doc), filtered: new Set<number>(), labels: new Map<number, string>() };

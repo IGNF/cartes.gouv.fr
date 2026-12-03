@@ -125,6 +125,7 @@ describe("convertToSld", () => {
     it.each([
         ["deux couches", (sld: string) => sld.replace("</NamedLayer>", "</NamedLayer>" + (/<NamedLayer>[\s\S]*<\/NamedLayer>/.exec(sld)?.[0] ?? ""))],
         ["deux styles", (sld: string) => sld.replace("</UserStyle>", "</UserStyle>" + (/<UserStyle>[\s\S]*<\/UserStyle>/.exec(sld)?.[0] ?? ""))],
+        ["une UserLayer au lieu d’une NamedLayer", (sld: string) => sld.replaceAll("NamedLayer>", "UserLayer>")],
     ])("refuse un SLD 1.1.0 à %s", async (_, change) => {
         expect(await convertToSld(change(line11Sld), "sld", "troncon", "fr")).toEqual({ refusal: { code: "sld_layers" } });
     });
