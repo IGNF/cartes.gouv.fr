@@ -9,24 +9,21 @@ describe("decodeXml", () => {
     it("suit l’encodage déclaré", () => {
         const text = '<?xml version="1.0" encoding="ISO-8859-1"?><Literal>Forêt</Literal>';
 
-        expect(decodeXml(latin1(text))).toEqual({ text, encoding: "known" });
+        expect(decodeXml(latin1(text))).toEqual({ text, utf8: false });
     });
 
-    it("lit l’UTF-8 sans déclaration", () => {
-        expect(decodeXml(utf8("<Literal>Forêt</Literal>"))).toEqual({ text: "<Literal>Forêt</Literal>", encoding: "utf-8" });
-    });
-
-    it("lit l’UTF-8 déclaré", () => {
-        const text = '<?xml version="1.0" encoding="UTF-8"?><Literal>Forêt</Literal>';
-
-        expect(decodeXml(utf8(text))).toEqual({ text, encoding: "utf-8" });
+    it.each([
+        ["sans déclaration", "<Literal>Forêt</Literal>"],
+        ["déclaré", '<?xml version="1.0" encoding="UTF-8"?><Literal>Forêt</Literal>'],
+    ])("lit l’UTF-8 %s", (_, text) => {
+        expect(decodeXml(utf8(text))).toEqual({ text, utf8: true });
     });
 
     it.each([
         ["sans déclaration", "<Literal>Forêt</Literal>"],
         ["qui se déclarent en UTF-8", '<?xml version="1.0" encoding="UTF-8"?><Literal>Forêt</Literal>'],
-    ])("devine windows-1252 pour des octets %s qui ne sont pas de l’UTF-8", (_, text) => {
-        expect(decodeXml(latin1(text))).toEqual({ text, encoding: "guessed" });
+    ])("refuse des octets %s qui ne sont pas de l’UTF-8", (_, text) => {
+        expect(() => decodeXml(latin1(text))).toThrow(TypeError);
     });
 
     it("lit l’UTF-16 avec sa marque d’ordre des octets", () => {
@@ -35,27 +32,27 @@ describe("decodeXml", () => {
         bytes.set([0xff, 0xfe]);
         for (let i = 0; i < text.length; i++) bytes.set([text.charCodeAt(i), 0], 2 + i * 2);
 
-        expect(decodeXml(bytes.buffer)).toEqual({ text, encoding: "known" });
+        expect(decodeXml(bytes.buffer)).toEqual({ text, utf8: false });
     });
 
-    it("ignore une déclaration UTF-16 sans marque d’ordre des octets", () => {
+    it("lit en UTF-8 une déclaration UTF-16 sans marque d’ordre des octets", () => {
         const text = '<?xml version="1.0" encoding="UTF-16"?><Literal>Forêt</Literal>';
 
-        expect(decodeXml(utf8(text))).toEqual({ text, encoding: "utf-8" });
+        expect(decodeXml(utf8(text))).toEqual({ text, utf8: true });
     });
 
     it("lit en UTF-8 un fichier à marque UTF-8 qui déclare un autre encodage", () => {
         const text = '<?xml version="1.0" encoding="ISO-8859-1"?><Literal>Forêt</Literal>';
         const bytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new Uint8Array(utf8(text))]);
 
-        expect(decodeXml(bytes.buffer)).toEqual({ text, encoding: "known" });
+        expect(decodeXml(bytes.buffer)).toEqual({ text, utf8: false });
     });
 
     it("lit une déclaration avec des espaces autour du signe égal", () => {
         expect(decodeXml(latin1('<?xml version="1.0" encoding = "ISO-8859-15"?><Literal>\xa4</Literal>')).text).toContain("€");
     });
 
-    it("refuse un encodage inconnu", () => {
-        expect(() => decodeXml(latin1('<?xml version="1.0" encoding="x-inconnu"?><a/>'))).toThrow(RangeError);
+    it.each(["x-inconnu", "UTF-32"])("refuse l’encodage %s, inconnu du navigateur", (encoding) => {
+        expect(() => decodeXml(latin1(`<?xml version="1.0" encoding="${encoding}"?><a/>`))).toThrow(RangeError);
     });
 });

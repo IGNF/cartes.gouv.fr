@@ -103,7 +103,6 @@ const { i18n } = declareComponentKeys<
     | "styles.refusal.qml_advice"
     | "styles.refusal.nothing_left"
     | "styles.refusal.encoding"
-    | "styles.refusal.not_utf8"
     | "styles.refusal.failed"
     | "styles.refusal.qml_failed"
     | "styles.refusal.previous_kept"
@@ -282,8 +281,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.refusal.sld_layers": "Ce SLD doit contenir une seule couche (NamedLayer) avec un seul style (UserStyle).",
     "styles.refusal.nothing_left": "Aucun symbole de ce fichier n’a pu être converti.",
     "styles.refusal.qml_empty": "Ce QML n’affiche aucun objet dans QGIS : règles décochées, catégories masquées ou sans symbole.",
-    "styles.refusal.not_utf8": "Ce fichier n’est pas en UTF-8 et ne déclare pas son encodage. Enregistrez-le en UTF-8.",
-    "styles.refusal.encoding": "L’encodage déclaré dans ce fichier n’est pas reconnu. Enregistrez-le en UTF-8.",
+    "styles.refusal.encoding": "L’encodage de ce fichier n’est pas reconnu ou ne correspond pas à son contenu. Enregistrez-le en UTF-8.",
     "styles.refusal.failed": "La conversion de ce fichier a échoué.",
     "styles.refusal.qml_failed": "La conversion de ce fichier a échoué. Exportez le style en SLD depuis QGIS.",
     "styles.refusal.previous_kept": "Le style précédent est conservé.",
@@ -464,8 +462,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.refusal.sld_layers": "This SLD must contain a single layer (NamedLayer) with a single style (UserStyle).",
     "styles.refusal.nothing_left": "No symbol of this file could be converted.",
     "styles.refusal.qml_empty": "This QML displays no feature in QGIS: unchecked rules, hidden categories or no symbol.",
-    "styles.refusal.not_utf8": "This file is not UTF-8 and does not declare its encoding. Save it as UTF-8.",
-    "styles.refusal.encoding": "The encoding declared in this file is not recognized. Save it as UTF-8.",
+    "styles.refusal.encoding": "The encoding of this file is not recognized or does not match its content. Save it as UTF-8.",
     "styles.refusal.failed": "The conversion of this file failed.",
     "styles.refusal.qml_failed": "The conversion of this file failed. Export the style as SLD from QGIS.",
     "styles.refusal.previous_kept": "The previous style is kept.",

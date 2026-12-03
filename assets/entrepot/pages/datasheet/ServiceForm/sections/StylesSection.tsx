@@ -21,11 +21,17 @@ type StyleFileInfo = { sourceName: string } & ({ kind: "intact"; reencoded: bool
 // fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
 const styleFiles = new WeakMap<File, StyleFileInfo>();
 
-type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" } | { code: "not_utf8" };
+type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" };
 
-// .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, réencodé en UTF-8 si besoin ; un autre fichier ou un SLD illisible est laissé au schéma
-const withUtf8Declaration = (text: string) => text.replace(/^(\s*<\?xml[^>]*\sencoding\s*=\s*["'])[^"']*(["'])/, "$1UTF-8$2");
+// déclaration XML en UTF-8, ajoutée si absente : sans elle, le serveur prend le fichier pour du HTML
+const withUtf8Declaration = (text: string) => {
+    if (!/^\s*<\?xml/.test(text)) return `<?xml version="1.0" encoding="UTF-8"?>\n${text}`;
+    return text.replace(/^(\s*<\?xml[^>]*\sencoding\s*=\s*["'])([^"']*)(["'])/, (match, open: string, encoding: string, close: string) =>
+        /^utf-?8$/i.test(encoding) ? match : `${open}UTF-8${close}`
+    );
+};
 
+// .qml et SLD 1.1.0 convertis ; un SLD 1.0.0 part intact, réécrit en UTF-8 avec sa déclaration si besoin ; un autre fichier ou un SLD illisible est laissé au schéma
 const prepareStyleFile = async (file: File, tableName: string, lang: Language): Promise<{ file: File } | { refusal: RowRefusal; format?: "qml" }> => {
     if (file.size > STYLE_MAX_SIZE) return { refusal: { code: "too_large" } };
     const extension = file.name.split(".").pop()?.toLowerCase();
@@ -43,16 +49,16 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
     try {
         decoded = decodeXml(bytes);
     } catch {
-        // encodage déclaré inconnu du navigateur
+        // encodage inconnu du navigateur ou octets qui ne sont pas dans l’encodage déclaré
         return { refusal: { code: "encoding" } };
     }
-    const { text, encoding } = decoded;
+    const { text, utf8 } = decoded;
     const version = extension === "sld" ? sldVersion(text) : undefined;
     if (extension === "sld" && version !== "1.1.0") {
         if (version !== "1.0.0") return { file };
-        // l’Entrepôt n’accepte que l’UTF-8 sans marque ; un encodage deviné changerait le contenu
-        if (encoding === "guessed") return { refusal: { code: "not_utf8" } };
-        const sent = encoding === "utf-8" ? file : new File([withUtf8Declaration(text)], file.name, { type: "application/xml" });
+        // l’Entrepôt ne publie que l’UTF-8 sans marque
+        const rewritten = withUtf8Declaration(text);
+        const sent = utf8 && rewritten === text ? file : new File([rewritten], file.name, { type: "application/xml" });
         styleFiles.set(sent, { sourceName: file.name, kind: "intact", reencoded: sent !== file });
         return { file: sent };
     }
@@ -302,7 +308,7 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
         case "qml_symbol":
             return t("styles.refusal.qml_symbol", { symbol: refusal.symbol });
         case "malformed":
-            return t("styles.refusal.malformed");
+            return format === "qml" ? `${t("styles.refusal.malformed")} ${t("styles.refusal.qml_advice")}` : t("styles.refusal.malformed");
         case "sld_layers":
             return t("styles.refusal.sld_layers");
         case "qml_empty":
@@ -315,8 +321,6 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
             ].join(" ");
         case "encoding":
             return t("styles.refusal.encoding");
-        case "not_utf8":
-            return t("styles.refusal.not_utf8");
         case "failed":
             return t(format === "qml" ? "styles.refusal.qml_failed" : "styles.refusal.failed");
     }

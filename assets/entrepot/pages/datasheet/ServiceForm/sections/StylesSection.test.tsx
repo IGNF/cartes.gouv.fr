@@ -163,7 +163,24 @@ describe("StylesSection", () => {
         await select(new File([Uint8Array.from(text, (char) => char.charCodeAt(0))], "troncon.sld"));
 
         expect(style()).toBeUndefined();
-        expect(container.textContent).toContain("styles.refusal.not_utf8");
+        expect(container.textContent).toContain("styles.refusal.encoding");
+    });
+
+    it("ajoute la déclaration XML à un SLD 1.0.0 en UTF-8 qui n’en a pas", async () => {
+        const { select, style } = await renderSection();
+        const text = line10Sld.replace(/^<\?xml[^>]*\?>\s*/, "");
+
+        await select(new File([text], "troncon.sld"));
+
+        expect(await style()?.text()).toBe(`<?xml version="1.0" encoding="UTF-8"?>\n${text}`);
+    });
+
+    it("donne le conseil d’export SLD pour un QML mal formé", async () => {
+        const { container, select } = await renderSection();
+
+        await select(new File([fontMarkerQml.slice(0, 200)], "pct.qml"));
+
+        expect(container.textContent).toContain("styles.refusal.malformed styles.refusal.qml_advice");
     });
 
     it("garde le même fichier pour un SLD 1.0.0", async () => {
