@@ -153,7 +153,7 @@ describe("StylesSection", () => {
         const sent = new Uint8Array((await style()?.arrayBuffer()) ?? new ArrayBuffer(0));
         expect(style()?.name).toBe("troncon.sld");
         expect(new TextDecoder("utf-8", { fatal: true }).decode(sent)).toBe(text.replace('encoding="ISO-8859-1"', 'encoding="UTF-8"'));
-        expect(container.textContent).toContain("styles.intact styles.rewritten.encoding");
+        expect(container.textContent).toContain("styles.intact styles.rewritten");
     });
 
     it("refuse un SLD 1.0.0 qui n’est pas en UTF-8 et ne déclare pas son encodage", async () => {
@@ -176,7 +176,7 @@ describe("StylesSection", () => {
         await select(new File([text], "troncon.sld"));
 
         expect(await style()?.text()).toBe(`<?xml version="1.0" encoding="UTF-8"?>\n${text}`);
-        expect(container.textContent).toContain("styles.intact styles.rewritten.declaration");
+        expect(container.textContent).toContain("styles.intact styles.rewritten");
     });
 
     it("écrit UTF-8 dans une déclaration « utf8 »", async () => {

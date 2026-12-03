@@ -16,9 +16,7 @@ import { sldVersion } from "../validateSld";
 
 const STYLE_MAX_SIZE = 5 * 1024 * 1024;
 
-type StyleFileInfo = { sourceName: string } & (
-    { kind: "intact"; rewritten?: "encoding" | "declaration" } | { kind: "converted"; sld: string; report: ConversionReport }
-);
+type StyleFileInfo = { sourceName: string } & ({ kind: "intact"; rewritten: boolean } | { kind: "converted"; sld: string; report: ConversionReport });
 
 // fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
 const styleFiles = new WeakMap<File, StyleFileInfo>();
@@ -61,7 +59,7 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
         // l’Entrepôt ne publie que l’UTF-8 sans marque
         const rewritten = withUtf8Declaration(text);
         const sent = utf8 && rewritten === text ? file : new File([rewritten], file.name, { type: "application/xml" });
-        styleFiles.set(sent, { sourceName: file.name, kind: "intact", rewritten: sent === file ? undefined : utf8 ? "declaration" : "encoding" });
+        styleFiles.set(sent, { sourceName: file.name, kind: "intact", rewritten: sent !== file });
         return { file: sent };
     }
 
@@ -249,7 +247,7 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                 <Alert
                                     severity="info"
                                     small
-                                    description={info.rewritten ? `${t("styles.intact")} ${t(`styles.rewritten.${info.rewritten}`)}` : t("styles.intact")}
+                                    description={info.rewritten ? `${t("styles.intact")} ${t("styles.rewritten")}` : t("styles.intact")}
                                 />
                             )}
                             {info?.kind === "converted" && (

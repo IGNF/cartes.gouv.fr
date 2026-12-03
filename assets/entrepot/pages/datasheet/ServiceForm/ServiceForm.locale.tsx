@@ -86,8 +86,7 @@ const { i18n } = declareComponentKeys<
     | "styles.download_error"
     | "styles.converting"
     | "styles.intact"
-    | "styles.rewritten.encoding"
-    | "styles.rewritten.declaration"
+    | "styles.rewritten"
     | "styles.converted"
     | { K: "styles.rules_lost"; P: { lost: number; total: number }; R: string }
     | "styles.loss.sprite"
@@ -263,8 +262,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.converting": "Conversion du fichier en cours…",
     "styles.intact":
         "Le style du SLD sera directement utilisé pour cette couche, sans interprétation. Attention : si le fichier est mal configuré, il peut être rejeté lors de la publication du flux.",
-    "styles.rewritten.encoding": "Le fichier a été réenregistré en UTF-8, sans changement de contenu : l’Entrepôt n’accepte que l’UTF-8.",
-    "styles.rewritten.declaration": "Une déclaration XML en UTF-8 a été ajoutée ou corrigée en tête du fichier, sans changement de contenu.",
+    "styles.rewritten": "Le fichier a été réenregistré en UTF-8 avec une déclaration XML, sans changement de contenu.",
     "styles.converted":
         "Ce fichier a été converti en SLD 1.0.0. La conversion n’est pas fidèle à coup sûr : des symboles, filtres, étiquettes ou opacités peuvent être perdus sans être listés ici. Vérifiez le rendu du flux après publication.",
     "styles.rules_lost": ({ lost, total }) =>
@@ -445,8 +443,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.converting": "Converting the file…",
     "styles.intact":
         "The SLD style will be used as is for this layer, without interpretation. Warning: if the file is misconfigured, it may be rejected when the service is published.",
-    "styles.rewritten.encoding": "The file was saved again as UTF-8, with no change to its content: the Entrepôt only accepts UTF-8.",
-    "styles.rewritten.declaration": "A UTF-8 XML declaration was added or fixed at the top of the file, with no change to its content.",
+    "styles.rewritten": "The file was saved again as UTF-8 with an XML declaration, with no change to its content.",
     "styles.converted":
         "This file was converted to SLD 1.0.0. The conversion is not guaranteed to be faithful: symbols, filters, labels or opacities may be lost without being listed here. Check the service rendering after publishing.",
     "styles.rules_lost": ({ lost, total }) =>

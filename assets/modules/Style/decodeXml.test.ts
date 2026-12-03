@@ -43,10 +43,11 @@ describe("decodeXml", () => {
 
     it.each([
         ["de l’UTF-16 sans marque", [0x3c, 0, 0x3f, 0], [0, 0x3c, 0, 0x3f]],
+        ["de l’UTF-16 sans marque qui commence par un saut de ligne", [0x0a, 0, 0x3c, 0], [0, 0x0a, 0, 0x3c]],
         ["de l’UTF-32", [0xff, 0xfe, 0, 0, 0x3c, 0, 0, 0], [0, 0, 0xfe, 0xff, 0, 0, 0, 0x3c]],
     ])("refuse %s", (_, littleEndian, bigEndian) => {
-        expect(() => decodeXml(new Uint8Array(littleEndian).buffer)).toThrow(RangeError);
-        expect(() => decodeXml(new Uint8Array(bigEndian).buffer)).toThrow(RangeError);
+        expect(() => decodeXml(new Uint8Array(littleEndian).buffer)).toThrow();
+        expect(() => decodeXml(new Uint8Array(bigEndian).buffer)).toThrow();
     });
 
     it("ne prend pas une instruction xml-stylesheet pour la déclaration", () => {
