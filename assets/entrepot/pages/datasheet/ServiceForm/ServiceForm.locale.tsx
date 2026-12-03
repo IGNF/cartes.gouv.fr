@@ -92,10 +92,13 @@ const { i18n } = declareComponentKeys<
     | "styles.loss.fill_opacity"
     | "styles.loss.empty_symbol"
     | "styles.loss.labels"
+    | "styles.loss.filter"
+    | "styles.loss.inline_image"
     | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
     | "styles.refusal.too_large"
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
     | { K: "styles.refusal.qml_symbol"; P: { symbol: string }; R: string }
+    | "styles.refusal.qml_empty"
     | "styles.refusal.failed"
     | "styles.refusal.qml_failed"
     | "styles.refusal.previous_kept"
@@ -262,11 +265,14 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.loss.fill_opacity": "l’opacité globale est ignorée, utilisez l’opacité du fond et de la bordure.",
     "styles.loss.empty_symbol": "symbole vide ignoré.",
     "styles.loss.labels": "les étiquettes ne sont pas converties.",
+    "styles.loss.filter": "filtre QGIS non converti, règle retirée.",
+    "styles.loss.inline_image": "image intégrée au style retirée, le service ne peut pas l’afficher. Utilisez un lien vers l’image.",
     "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
     "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `Ce fichier QML utilise un type de symbole que la conversion ne prend pas en charge (${symbol}). Exportez le style en SLD depuis QGIS.`,
+    "styles.refusal.qml_empty": "Ce QML n’affiche aucun objet dans QGIS : règles décochées, catégories masquées ou sans symbole.",
     "styles.refusal.failed": "La conversion de ce fichier a échoué.",
     "styles.refusal.qml_failed": "La conversion de ce fichier a échoué. Exportez le style en SLD depuis QGIS.",
     "styles.refusal.previous_kept": "Le style précédent est conservé.",
@@ -435,11 +441,14 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.loss.fill_opacity": "the overall opacity is ignored, use the fill and stroke opacity instead.",
     "styles.loss.empty_symbol": "empty symbol ignored.",
     "styles.loss.labels": "labels are not converted.",
+    "styles.loss.filter": "QGIS filter not converted, rule removed.",
+    "styles.loss.inline_image": "image embedded in the style removed, the service cannot display it. Use a link to the image.",
     "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
     "styles.refusal.too_large": "The file exceeds 5 MB.",
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
     "styles.refusal.qml_symbol": ({ symbol }) =>
         `This QML file uses a symbol type the conversion does not support (${symbol}). Export the style as SLD from QGIS.`,
+    "styles.refusal.qml_empty": "This QML displays no feature in QGIS: unchecked rules, hidden categories or no symbol.",
     "styles.refusal.failed": "The conversion of this file failed.",
     "styles.refusal.qml_failed": "The conversion of this file failed. Export the style as SLD from QGIS.",
     "styles.refusal.previous_kept": "The previous style is kept.",

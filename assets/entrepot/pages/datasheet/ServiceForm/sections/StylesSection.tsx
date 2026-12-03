@@ -283,6 +283,8 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
             return t("styles.refusal.sld_error", { message: refusal.message });
         case "qml_symbol":
             return t("styles.refusal.qml_symbol", { symbol: refusal.symbol });
+        case "qml_empty":
+            return t("styles.refusal.qml_empty");
         case "failed":
             return t(format === "qml" ? "styles.refusal.qml_failed" : "styles.refusal.failed");
     }

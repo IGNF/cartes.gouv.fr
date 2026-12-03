@@ -16,6 +16,10 @@ import elseHiddenQml from "./__fixtures__/else-hidden-rules.qml?raw";
 import nestedRulesQml from "./__fixtures__/plu-nested-rules.qml?raw";
 import ruleWithoutSymbolQml from "./__fixtures__/plu-rule-without-symbol.qml?raw";
 import externalGraphicSld from "./__fixtures__/plu-external-graphic-1.0.0.sld?raw";
+import unreadableFilterQml from "./__fixtures__/unreadable-filter.qml?raw";
+import otherValuesQml from "./__fixtures__/other-values-category.qml?raw";
+import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
+import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -69,6 +73,38 @@ describe("convertToSld", () => {
         expect(report).toEqual({ sourceRules: 2, keptRules: 2, losses: [] });
         expect(autre).toMatch(/<ogc:Not>\s*<ogc:PropertyIsEqualTo>\s*<ogc:PropertyName>type<\/ogc:PropertyName>\s*<ogc:Literal>A<\/ogc:Literal>/);
         expect(sld).not.toContain("Masquée");
+    });
+
+    it("retire une règle dont geostyler ne lit pas le filtre QGIS", async () => {
+        const { sld, report } = converted(await convertToSld(unreadableFilterQml, "qml", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Bois", key: "filter" }] });
+        expect(sld).not.toContain("Bois");
+        expect(sld).toContain("<ogc:Literal>B</ogc:Literal>");
+    });
+
+    it("écrit la catégorie « toutes les autres valeurs » comme la négation des autres catégories", async () => {
+        const { sld, report } = converted(await convertToSld(otherValuesQml, "qml", "troncon", "fr"));
+        const other = /<Rule>\s*<Name>nature = <\/Name>([\s\S]*?)<\/Rule>/.exec(sld)?.[1] ?? "";
+
+        expect(report).toEqual({ sourceRules: 3, keptRules: 3, losses: [] });
+        expect(other).toMatch(/<ogc:Not>\s*<ogc:Or>[\s\S]*<ogc:Literal>foret<\/ogc:Literal>[\s\S]*<ogc:Literal>eau<\/ogc:Literal>/);
+        expect(other).not.toContain("<ogc:Literal/>");
+    });
+
+    it.each([
+        ["toutes les règles sont décochées", allUncheckedQml],
+        ["toutes les catégories sont masquées", otherValuesQml.replaceAll('render="true"', 'render="false"')],
+    ])("refuse un QML dont %s", async (_, text) => {
+        expect(await convertToSld(text, "qml", "troncon", "fr")).toEqual({ refusal: { code: "qml_empty" } });
+    });
+
+    it("retire une image intégrée au SLD, que le service ne peut pas afficher", async () => {
+        const { sld, report } = converted(await convertToSld(inlineImageSld, "sld", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Icone", key: "inline_image" }] });
+        expect(sld).not.toContain("InlineContent");
+        expect(validateSld(sld, "troncon")).toEqual([]);
     });
 
     it("refuse sans le nommer un type de symbole QML inconnu", async () => {
