@@ -45,10 +45,17 @@ describe("convertToSld", () => {
         expect(sld).toContain('xlink:href="https://data.geopf.fr/annexes/gpu/geoserver/images/info-70.png"');
     });
 
-    it("ne signale pas l’opacité globale que le lecteur QGIS donne à toute surface", async () => {
+    it("ne signale pas l’opacité globale que le lecteur QGIS donne à toute surface opaque", async () => {
         const { report } = converted(await convertToSld(planOpacityQml, "qml", "plan_d_eau", "fr"));
 
         expect(report.losses).toEqual([]);
+    });
+
+    it("signale la transparence d’une surface, que l’écriture SLD 1.0.0 perd", async () => {
+        const qml = planOpacityQml.replace('name="color" value="53,211,211,255"', 'name="color" value="53,211,211,128"');
+        const { report } = converted(await convertToSld(qml, "qml", "plan_d_eau", "fr"));
+
+        expect(report.losses).toEqual([{ rule: expect.any(String), key: "opacity" }]);
     });
 
     it("retire un symbole vide et garde les autres symboles de sa règle", async () => {

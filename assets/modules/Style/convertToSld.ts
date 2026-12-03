@@ -9,7 +9,7 @@ export type ConvertibleStyleFormat = "sld" | "qml";
 
 /** perte nommée par sa règle quand elle en a une : une clé du catalogue, ou le texte brut de geostyler */
 export type StyleLoss = { rule?: string } & (
-    { key: "sprite" | "empty_symbol" | "filter" | "inline_image" | "else_rule" | "hidden" | "other_values" | "merged_category" } | { raw: string }
+    { key: "sprite" | "empty_symbol" | "filter" | "inline_image" | "else_rule" | "hidden" | "other_values" | "merged_category" | "opacity" } | { raw: string }
 );
 
 export type ConversionReport = {
@@ -108,8 +108,12 @@ const unsupportedLosses = (rule: string | undefined, unsupported: UnsupportedPro
                 ? [{ rule, key: "sprite" }]
                 : [];
         }
-        // shortcut: geostyler-qgis-parser la renseigne pour toute surface, même opaque, à retirer quand il passe par fillOpacity
-        if (path === "FillSymbolizer.opacity") return [];
+        // shortcut: geostyler-qgis-parser met la transparence d’une surface dans l’opacité globale, que l’écriture SLD 1.0.0 perd ; à 1 rien n’est perdu ; à retirer quand il passe par fillOpacity
+        if (path === "FillSymbolizer.opacity") {
+            return symbolizers.some((symbolizer) => symbolizer.kind === "Fill" && symbolizer.opacity !== undefined && symbolizer.opacity !== 1)
+                ? [{ rule, key: "opacity" }]
+                : [];
+        }
         return [{ rule, raw: info ? `${path} : ${info}` : path }];
     });
 
