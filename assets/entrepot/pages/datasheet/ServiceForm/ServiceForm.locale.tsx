@@ -89,9 +89,7 @@ const { i18n } = declareComponentKeys<
     | "styles.converted"
     | { K: "styles.rules_lost"; P: { lost: number; total: number }; R: string }
     | "styles.loss.sprite"
-    | "styles.loss.fill_opacity"
     | "styles.loss.empty_symbol"
-    | "styles.loss.labels"
     | "styles.loss.filter"
     | "styles.loss.inline_image"
     | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
@@ -246,7 +244,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "table.missing": "Cette table n’existe plus dans le jeu de données : elle ne sera plus publiée à l’enregistrement.",
     "table.styled": "Cette table a un style : modifier son nom technique ou la décocher détache ce style du flux.",
     "styles.label": "Ajouter un fichier de style",
-    "styles.hint": "Taille maximale : 5 Mo. Formats supportés : SLD, QML.",
+    "styles.hint": "Taille maximale : 5 Mo. Formats supportés : SLD, QML. Un QML ou un SLD 1.1.0 est converti en SLD 1.0.0, avec des pertes possibles.",
     "styles.no_table": "Cochez d’abord une ou plusieurs tables.",
     "styles.raster": "Le style du flux dépend des données raster sources.",
     "styles.no_file": "Aucun fichier sélectionné.",
@@ -259,13 +257,12 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.converting": "Conversion du fichier en cours…",
     "styles.intact":
         "Le style du SLD sera directement utilisé pour cette couche, sans interprétation. Attention : si le fichier est mal configuré, il peut être rejeté lors de la publication du flux.",
-    "styles.converted": "Ce fichier a été converti en SLD 1.0.0. La conversion peut entraîner des pertes de style.",
+    "styles.converted":
+        "Ce fichier a été converti en SLD 1.0.0. La conversion n’est pas fidèle à coup sûr : des symboles, filtres, étiquettes ou opacités peuvent être perdus sans être listés ici. Vérifiez le rendu du flux après publication.",
     "styles.rules_lost": ({ lost, total }) =>
         lost === 1 ? `1 règle sur ${total} n’a pas pu être convertie.` : `${lost} règles sur ${total} n’ont pas pu être converties.`,
     "styles.loss.sprite": "les images issues d’un sprite ne sont pas conservées.",
-    "styles.loss.fill_opacity": "l’opacité globale est ignorée, utilisez l’opacité du fond et de la bordure.",
     "styles.loss.empty_symbol": "symbole vide ignoré.",
-    "styles.loss.labels": "les étiquettes ne sont pas converties.",
     "styles.loss.filter": "filtre QGIS non converti, règle retirée.",
     "styles.loss.inline_image": "image intégrée au style retirée, le service ne peut pas l’afficher. Utilisez un lien vers l’image.",
     "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
@@ -423,7 +420,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "table.missing": "This table no longer exists in the dataset: it will no longer be published when you save.",
     "table.styled": "This table has a style: changing its technical name or unchecking it detaches this style from the service.",
     "styles.label": "Add a style file",
-    "styles.hint": "Maximum size: 5 MB. Supported formats: SLD, QML.",
+    "styles.hint": "Maximum size: 5 MB. Supported formats: SLD, QML. A QML or SLD 1.1.0 file is converted to SLD 1.0.0, possibly with losses.",
     "styles.no_table": "Select one or more tables first.",
     "styles.raster": "The service style depends on the source raster data.",
     "styles.no_file": "No file selected.",
@@ -436,13 +433,12 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.converting": "Converting the file…",
     "styles.intact":
         "The SLD style will be used as is for this layer, without interpretation. Warning: if the file is misconfigured, it may be rejected when the service is published.",
-    "styles.converted": "This file was converted to SLD 1.0.0. The conversion may lose some style properties.",
+    "styles.converted":
+        "This file was converted to SLD 1.0.0. The conversion is not guaranteed to be faithful: symbols, filters, labels or opacities may be lost without being listed here. Check the service rendering after publishing.",
     "styles.rules_lost": ({ lost, total }) =>
         lost === 1 ? `1 rule out of ${total} could not be converted.` : `${lost} rules out of ${total} could not be converted.`,
     "styles.loss.sprite": "images taken from a sprite are not kept.",
-    "styles.loss.fill_opacity": "the overall opacity is ignored, use the fill and stroke opacity instead.",
     "styles.loss.empty_symbol": "empty symbol ignored.",
-    "styles.loss.labels": "labels are not converted.",
     "styles.loss.filter": "QGIS filter not converted, rule removed.",
     "styles.loss.inline_image": "image embedded in the style removed, the service cannot display it. Use a link to the image.",
     "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,

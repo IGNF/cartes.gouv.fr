@@ -8,7 +8,7 @@ import { qgisParser, sldParser } from "./parsers";
 export type ConvertibleStyleFormat = "sld" | "qml";
 
 /** perte nommée par sa règle quand elle en a une : une clé du catalogue, ou le texte brut de geostyler */
-export type StyleLoss = { rule?: string } & ({ key: "sprite" | "fill_opacity" | "empty_symbol" | "labels" | "filter" | "inline_image" } | { raw: string });
+export type StyleLoss = { rule?: string } & ({ key: "sprite" | "empty_symbol" | "filter" | "inline_image" } | { raw: string });
 
 export type ConversionReport = {
     /** règles du fichier source, comptées dans le XML */
@@ -87,12 +87,6 @@ const countQmlRules = (doc: Document): number | undefined => {
     }
 };
 
-// le lecteur QGIS ne garde les étiquettes que d’un rendu à symbole unique
-const qmlLabelsLost = (doc: Document, rules: Rule[]) =>
-    doc.documentElement.getAttribute("labelsEnabled") === "1" &&
-    doc.querySelector("qgis > labeling") !== null &&
-    !rules.some((rule) => rule.symbolizers.some((symbolizer) => symbolizer.kind === "Text"));
-
 // chemins des propriétés non prises en charge, par exemple « FillSymbolizer.opacity »
 const flattenUnsupported = (node: unknown, path: string[] = []): { path: string; info?: string }[] => {
     // geostyler donne le niveau de prise en charge seul (« none ») ou un objet avec une explication
@@ -110,7 +104,8 @@ const unsupportedLosses = (rule: string | undefined, unsupported: UnsupportedPro
                 ? [{ rule, key: "sprite" }]
                 : [];
         }
-        if (path === "FillSymbolizer.opacity") return [{ rule, key: "fill_opacity" }];
+        // le lecteur QGIS la renseigne pour toute surface, même opaque : signalée, elle le serait partout
+        if (path === "FillSymbolizer.opacity") return [];
         return [{ rule, raw: info ? `${path} : ${info}` : path }];
     });
 
@@ -125,11 +120,11 @@ const writeSld = async (style: Style) => {
     }
 };
 
-// une règle seule ; en cas d’échec, symbole par symbole, les symboles fautifs étant retirés
 // GeoServer ne dessine pas une image écrite dans le style (InlineContent refusé par l’Entrepôt, lien data: refusé au rendu)
 const isInlineImage = (symbolizer: Symbolizer) =>
     symbolizer.kind === "Icon" && typeof symbolizer.image === "string" && /^(data|base64):/.test(symbolizer.image);
 
+// une règle seule ; en cas d’échec, symbole par symbole, les symboles fautifs étant retirés
 const convertRule = async (name: string, source: Rule): Promise<{ rule?: Rule; losses: StyleLoss[] }> => {
     const ruleName = source.name || undefined;
     const symbolizers = (source.symbolizers ?? []).filter((symbolizer) => !isInlineImage(symbolizer));
@@ -196,8 +191,6 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     const rules = converted.flatMap((item) => item.rule ?? []);
     losses.push(...converted.flatMap((item) => item.losses));
     if (rules.length === 0) return failed("no symbol left");
-
-    if (format === "qml" && qmlLabelsLost(doc, rules)) losses.push({ key: "labels" });
 
     const written = await writeSld({ name: tableName, rules });
     if (written.errors?.length || !written.output) return failed(written.errors);

@@ -11,7 +11,6 @@ import line10Sld from "./__fixtures__/line-1.0.0.sld?raw";
 import line11Sld from "./__fixtures__/line-1.1.0.sld?raw";
 import emptySymbolSld from "./__fixtures__/plu-empty-symbol-1.0.0.sld?raw";
 import fontMarkerQml from "./__fixtures__/plu-font-marker.qml?raw";
-import labelsQml from "./__fixtures__/labels-rule-renderer.qml?raw";
 import elseHiddenQml from "./__fixtures__/else-hidden-rules.qml?raw";
 import nestedRulesQml from "./__fixtures__/plu-nested-rules.qml?raw";
 import ruleWithoutSymbolQml from "./__fixtures__/plu-rule-without-symbol.qml?raw";
@@ -44,10 +43,10 @@ describe("convertToSld", () => {
         expect(sld).toContain('xlink:href="https://data.geopf.fr/annexes/gpu/geoserver/images/info-70.png"');
     });
 
-    it("signale l’opacité globale d’une surface", async () => {
+    it("ne signale pas l’opacité globale que le lecteur QGIS donne à toute surface", async () => {
         const { report } = converted(await convertToSld(planOpacityQml, "qml", "plan_d_eau", "fr"));
 
-        expect(report.losses).toEqual([{ rule: "Single symbol", key: "fill_opacity" }]);
+        expect(report.losses).toEqual([]);
     });
 
     it("retire un symbole vide et garde les autres symboles de sa règle", async () => {
@@ -125,12 +124,6 @@ describe("convertToSld", () => {
         vi.restoreAllMocks();
 
         expect(report.losses).toEqual([{ rule: "Trait", raw: "LineSymbolizer.blur : none" }]);
-    });
-
-    it("signale des étiquettes QGIS perdues par un rendu par règles", async () => {
-        const { report } = converted(await convertToSld(labelsQml, "qml", "troncon", "fr"));
-
-        expect(report.losses).toEqual([{ key: "labels" }]);
     });
 
     it("ne nomme pas une règle sans nom", async () => {
