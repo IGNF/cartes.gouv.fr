@@ -29,7 +29,7 @@ export type ConversionRefusal =
     | { code: "nothing_left"; losses: StyleLoss[] }
     | { code: "failed" };
 
-export type ConversionResult = { sld: string; report: ConversionReport } | { refusal: ConversionRefusal };
+export type ConversionResult = { sld: string; style: Style; report: ConversionReport } | { refusal: ConversionRefusal };
 
 const failed = (detail: unknown): ConversionResult => {
     console.warn("Style conversion failed", detail);
@@ -140,6 +140,17 @@ const writeSld = async (style: Style) => {
     }
 };
 
+// l’Entrepôt sert les colonnes en minuscules ; couvre aussi les attributs des étiquettes
+const lowercasePropertyNames = (sld: string) =>
+    sld.replace(/(<(?:\w+:)?PropertyName>)([^<]*)(<\/(?:\w+:)?PropertyName>)/g, (_, open, name: string, close) => open + name.toLowerCase() + close);
+
+/** SLD 1.0.0 d’un style édité, nommé comme la table ; lève si geostyler ne l’écrit pas */
+export async function writeTableSld(style: Style, tableName: string): Promise<string> {
+    const written = await writeSld({ ...style, name: tableName });
+    if (written.errors?.length || !written.output) throw new AggregateError(written.errors ?? [], "SLD write failed");
+    return lowercasePropertyNames(written.output);
+}
+
 // shortcut: geostyler-sld-parser écrit InlineContent en SLD 1.0.0 (refusé par l’Entrepôt) et GeoServer refuse un lien data:, à retirer quand il le signale ; cherché aussi dans les motifs de fond et de trait
 const hasInlineImage = (symbolizer: unknown): boolean => {
     if (typeof symbolizer !== "object" || symbolizer === null) return false;
@@ -236,12 +247,8 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     const written = await writeSld({ name: tableName, rules });
     if (written.errors?.length || !written.output) return failed(written.errors);
 
-    // l’Entrepôt sert les colonnes en minuscules ; couvre aussi les attributs des étiquettes
-    const sld = written.output.replace(
-        /(<(?:\w+:)?PropertyName>)([^<]*)(<\/(?:\w+:)?PropertyName>)/g,
-        (_, open, name: string, close) => open + name.toLowerCase() + close
-    );
+    const sld = lowercasePropertyNames(written.output);
 
     const sourceRules = (format === "sld" ? doc.getElementsByTagNameNS("*", "Rule").length : renderer && countQmlRules(renderer)) ?? read.output.rules.length;
-    return { sld, report: { sourceRules, keptRules: rules.length, losses } };
+    return { sld, style: { name: tableName, rules }, report: { sourceRules, keptRules: rules.length, losses } };
 }
