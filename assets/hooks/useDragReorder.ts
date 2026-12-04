@@ -1,22 +1,31 @@
 import { useDrag } from "@mantine/hooks";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 export interface DragReorderState {
     from: number;
     to: number;
     dy: number;
-    height: number;
-    count: number;
+    /** hauteurs des lignes mesurées au début du geste : elles peuvent différer */
+    heights: number[];
 }
 
-export function getDragTarget(from: number, dy: number, height: number, count: number) {
-    return Math.min(Math.max(from + Math.round(dy / height), 0), count - 1);
+// La ligne saisie prend la place d’une voisine dès que son bord dépasse le milieu de celle-ci
+export function getDragTarget(from: number, dy: number, heights: number[]) {
+    const tops = heights.map((_, i) => heights.slice(0, i).reduce((sum, height) => sum + height, 0));
+    const middle = (i: number) => tops[i] + heights[i] / 2;
+    const top = tops[from] + dy;
+    const bottom = top + heights[from];
+    let to = from;
+    while (to + 1 < heights.length && bottom > middle(to + 1)) to++;
+    while (to - 1 >= 0 && top < middle(to - 1)) to--;
+    return to;
 }
 
-export function getDragOffset(index: number, { from, to, dy, height }: DragReorderState) {
+export function getDragOffset(index: number, { from, to, dy, heights }: DragReorderState) {
     if (index === from) return dy;
-    if (from < index && index <= to) return -height;
-    if (to <= index && index < from) return height;
+    if (from < index && index <= to) return -heights[from];
+    if (to <= index && index < from) return heights[from];
     return 0;
 }
 
@@ -42,7 +51,7 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
                     cancel();
                     return;
                 }
-                update({ from, to: from, dy: 0, height: rows[from].getBoundingClientRect().height, count });
+                update({ from, to: from, dy: 0, heights: rows.map((row) => row.getBoundingClientRect().height) });
                 return;
             }
 
@@ -52,12 +61,12 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
             if (last) {
                 update(null);
                 // Une ligne ajoutée ou supprimée pendant le geste rend les indices caducs
-                if (!canceled && current.from !== current.to && current.count === count) onReorder(current.from, current.to);
+                if (!canceled && current.from !== current.to && current.heights.length === count) onReorder(current.from, current.to);
                 return;
             }
 
             const dy = movement[1];
-            update({ ...current, dy, to: getDragTarget(current.from, dy, current.height, count) });
+            update({ ...current, dy, to: getDragTarget(current.from, dy, current.heights) });
         },
         { axis: "y" }
     );
@@ -67,4 +76,28 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
         dragIndex: state?.from ?? -1,
         getOffset: (index: number) => (state ? getDragOffset(index, state) : 0),
     };
+}
+
+// Déplacement au clavier : glissement View Transitions sauf mouvement réduit, nouvelle position annoncée au lecteur d’écran
+export function useAnimatedMove(count: number, move: (from: number, to: number) => void, announce: (position: number, count: number) => string) {
+    const [announcement, setAnnouncement] = useState("");
+    const movePending = useRef(false);
+
+    const moveWithTransition = (from: number, to: number) => {
+        if (to < 0 || to >= count || movePending.current) return;
+        // Les navigateurs sans View Transitions et le mouvement réduit gardent un déplacement instantané
+        if ("startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            // Le déplacement part à l’image suivante : un appui avant lirait un indice périmé
+            movePending.current = true;
+            const release = () => (movePending.current = false);
+            document.startViewTransition(() => flushSync(() => move(from, to))).updateCallbackDone.then(release, release);
+        } else {
+            move(from, to);
+        }
+        // Vider puis remplir : un texte identique au précédent ne serait pas relu
+        setAnnouncement("");
+        requestAnimationFrame(() => setAnnouncement(announce(to + 1, count)));
+    };
+
+    return { announcement, moveWithTransition };
 }

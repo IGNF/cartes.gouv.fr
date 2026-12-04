@@ -1,27 +1,53 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import Button from "@codegouvfr/react-dsfr/Button";
+import { createModal } from "@codegouvfr/react-dsfr/Modal";
+import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { type Style } from "geostyler-style";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { tss } from "tss-react";
 
 import api from "@/entrepot/api";
 import { type Language, useLang, useTranslation } from "@/i18n";
-import { type ConversionRefusal, type ConversionReport, convertToSld, type StyleLoss } from "@/modules/Style/convertToSld";
+import {
+    type ConversionRefusal,
+    type ConversionReport,
+    type ConversionResult,
+    convertToSld,
+    type StyleLoss,
+    writeTableSld,
+} from "@/modules/Style/convertToSld";
 import { decodeXml } from "@/modules/Style/decodeXml";
+import { defaultRule, type RuleItem, toRuleItems } from "@/modules/Style/styleRules";
 import { saveBlob } from "@/utils/browser";
 import { type ServiceFormValues } from "../serviceFormSchema";
 import { sldVersion } from "../validateSld";
 
+// geostyler et OpenLayers chargés seulement à l’ouverture d’un éditeur
+const StyleEditor = lazy(() => import("./StyleEditor"));
+
 const STYLE_MAX_SIZE = 5 * 1024 * 1024;
 
-type StyleFileInfo = { sourceName: string } & ({ kind: "intact"; rewritten: boolean } | { kind: "converted"; sld: string; report: ConversionReport });
+type StyleFileInfo = { sourceName: string } & (
+    | { kind: "intact"; rewritten: boolean }
+    | { kind: "converted"; style: Style; report: ConversionReport }
+    // le rapport de la conversion ou de la relecture reste : ses pertes sont toujours dans le fichier
+    | { kind: "edited"; style: Style; report?: RowReport }
+);
 
 // fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
 const styleFiles = new WeakMap<File, StyleFileInfo>();
 
-type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" };
+type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" } | { code: "download" };
+
+/** rapport affiché sur la ligne : conversion au dépôt, ou relecture d’un SLD 1.0.0 pour l’édition */
+type RowReport = { intro: "converted" | "edit_lossy"; report: ConversionReport };
+
+const fileReport = (info: StyleFileInfo | undefined): RowReport | undefined =>
+    info?.kind === "converted" ? { intro: "converted", report: info.report } : info?.kind === "edited" ? info.report : undefined;
 
 // déclaration XML en UTF-8, ajoutée si absente : sans elle, le serveur prend le fichier pour du HTML
 const withUtf8Declaration = (text: string) => {
@@ -66,21 +92,42 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
     const result = await convertToSld(text, extension, tableName, lang);
     if ("refusal" in result) return { refusal: result.refusal, format: extension === "qml" ? "qml" : undefined };
     const converted = new File([result.sld], `${tableName}.sld`, { type: "application/xml" });
-    styleFiles.set(converted, { sourceName: file.name, kind: "converted", sld: result.sld, report: result.report });
+    styleFiles.set(converted, { sourceName: file.name, kind: "converted", style: result.style, report: result.report });
     return { file: converted };
 };
+
+const lossConfirmModal = createModal({ id: "style-loss-confirm", isOpenedByDefault: false });
+
+/** perte d’un brouillon modifié : retrait du style ou annulation de l’édition */
+type LossKind = "remove" | "cancel";
 
 type StylesSectionProps = {
     /** modification : entrepôt du flux, pour télécharger le style enregistré d’une table */
     datastoreId?: string;
+    /** type de la colonne géométrique par table, pour le symbole d’un nouveau style */
+    geometries?: Readonly<Record<string, string>>;
 };
 
 /** un fichier de style par table cochée (WMS vecteur) : SLD 1.0.0 envoyé tel quel, SLD 1.1.0 et QML convertis en SLD 1.0.0 */
-export default function StylesSection({ datastoreId }: StylesSectionProps) {
+export default function StylesSection({ datastoreId, geometries }: StylesSectionProps) {
     const { t } = useTranslation("ServiceForm");
     const { control } = useFormContext<ServiceFormValues>();
     const tables = useWatch({ control, name: "tables" });
     const { classes } = useStyles();
+    const pendingLoss = useRef<{ discard: () => void; trigger: HTMLElement }>(undefined);
+    const [lossKind, setLossKind] = useState<LossKind>("remove");
+    const confirmLoss = (kind: LossKind, discard: () => void, trigger: HTMLElement) => {
+        pendingLoss.current = { discard, trigger };
+        setLossKind(kind);
+        lossConfirmModal.open();
+    };
+    // la modale est ouverte par code : DSFR ne rend pas le focus au bouton ; après confirmation, il a disparu
+    useIsModalOpen(lossConfirmModal, {
+        onConceal: () => {
+            const trigger = pendingLoss.current?.trigger;
+            requestAnimationFrame(() => trigger?.isConnected && trigger.focus());
+        },
+    });
 
     if (!tables.some((table) => table.selected)) {
         return <p className={fr.cx("fr-text--sm")}>{t("styles.no_table")}</p>;
@@ -99,11 +146,25 @@ export default function StylesSection({ datastoreId }: StylesSectionProps) {
                             key={table.native_name}
                             index={index}
                             tableName={table.native_name}
+                            geometry={geometries?.[table.native_name]}
+                            confirmLoss={confirmLoss}
                             savedStyle={datastoreId && table.saved_style_id ? { datastoreId, staticId: table.saved_style_id } : undefined}
                         />
                     ) : null
                 )}
             </ul>
+            {createPortal(
+                <lossConfirmModal.Component
+                    title={t(`styles.${lossKind}_confirm.title`)}
+                    buttons={[
+                        { children: t(`styles.${lossKind}_confirm.no`), doClosesModal: true, priority: "secondary" },
+                        { children: t(`styles.${lossKind}_confirm.yes`), onClick: () => pendingLoss.current?.discard(), doClosesModal: true },
+                    ]}
+                >
+                    {t("styles.remove_confirm.body")}
+                </lossConfirmModal.Component>,
+                document.body
+            )}
         </div>
     );
 }
@@ -111,24 +172,50 @@ export default function StylesSection({ datastoreId }: StylesSectionProps) {
 type StyleRowProps = {
     index: number;
     tableName: string;
+    geometry?: string;
+    /** demande confirmation avant de perdre un brouillon modifié */
+    confirmLoss: (kind: LossKind, discard: () => void, trigger: HTMLElement) => void;
     /** style enregistré, gardé tant qu’aucun nouveau fichier n’est choisi */
     savedStyle?: { datastoreId: string; staticId: string };
 };
 
-function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
+/** style ouvert dans l’éditeur ; le rapport accompagne un SLD 1.0.0 relu pour l’édition */
+type Draft = { items: RuleItem[]; dirty: boolean; sourceName: string; report?: RowReport };
+
+function StyleRow({ index, tableName, geometry, confirmLoss, savedStyle }: StyleRowProps) {
     const { t } = useTranslation("ServiceForm");
-    const { control } = useFormContext<ServiceFormValues>();
+    const { control, formState, getValues, setValue, trigger, unregister } = useFormContext<ServiceFormValues>();
     const { classes } = useStyles();
     const inputRef = useRef<HTMLInputElement>(null);
     const browseRef = useRef<HTMLButtonElement | null>(null);
+    const editRef = useRef<HTMLButtonElement | null>(null);
     const id = useId();
     const { lang } = useLang();
     const [refusal, setRefusal] = useState<{ refusal: RowRefusal; format?: "qml" }>();
     const [converting, setConverting] = useState(false);
+    const [draft, setDraft] = useState<Draft>();
+    // un brouillon modifié bloque l’envoi du formulaire, avec une erreur sur la ligne, et marque le formulaire modifié pour la confirmation avant de quitter
+    const updateDraft = (next: Draft | undefined) => {
+        setDraft(next);
+        const dirty = Boolean(next?.dirty);
+        if (dirty === Boolean(getValues(`tables.${index}.style_draft`))) return;
+        // retirer la clé plutôt que la passer à false : le formulaire redevient égal à ses valeurs initiales
+        if (dirty) setValue(`tables.${index}.style_draft`, true, { shouldDirty: true });
+        else unregister(`tables.${index}.style_draft`);
+        if (formState.isSubmitted) void trigger(`tables.${index}.style`);
+    };
+    const [saving, setSaving] = useState(false);
+    const [saveFailed, setSaveFailed] = useState(false);
     // un choix plus récent ou un retrait rend caduque une conversion en cours
     const attempt = useRef(0);
-    // ligne retirée (table décochée, autre donnée source) : sa conversion ne doit plus écrire dans le formulaire
-    useEffect(() => () => void attempt.current++, []);
+    // ligne retirée (table décochée, autre donnée source, autre type) : sa conversion n’écrit plus dans le formulaire et son brouillon perdu ne bloque plus l’envoi
+    useEffect(
+        () => () => {
+            attempt.current++;
+            unregister(`tables.${index}.style_draft`);
+        },
+        [index, unregister]
+    );
     const download = useMutation({
         mutationFn: async ({ datastoreId, staticId }: { datastoreId: string; staticId: string }) => {
             const sld = await api.statics.download(datastoreId, staticId);
@@ -154,8 +241,93 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
         if (current !== attempt.current) return;
         setConverting(false);
         // un fichier refusé laisse en place le dernier style valide
-        if ("refusal" in prepared) setRefusal(prepared);
-        else setFile(onChange, onBlur, prepared.file);
+        if ("refusal" in prepared) {
+            setRefusal(prepared);
+            return;
+        }
+        setFile(onChange, onBlur, prepared.file);
+        const info = styleFiles.get(prepared.file);
+        if (info?.kind === "converted") updateDraft({ items: toRuleItems(info.style.rules), dirty: false, sourceName: info.sourceName });
+    };
+    const closeEditor = () => {
+        // un enregistrement en cours ne doit plus écrire dans le formulaire
+        attempt.current++;
+        setSaving(false);
+        updateDraft(undefined);
+        setSaveFailed(false);
+        // l’éditeur disparaît : le focus revient sur « Modifier »
+        requestAnimationFrame(() => editRef.current?.focus());
+    };
+    const create = () =>
+        updateDraft({ items: toRuleItems([defaultRule(t("styles.editor.rule_name", { n: 1 }), geometry)]), dirty: true, sourceName: `${tableName}.sld` });
+    // un style converti ou édité s’ouvre tel quel ; un SLD 1.0.0, déposé ou publié, est relu par la conversion
+    const edit = async (file: File | undefined) => {
+        const info = file && styleFiles.get(file);
+        if (info && info.kind !== "intact") {
+            updateDraft({ items: toRuleItems(info.style.rules), dirty: false, sourceName: info.sourceName });
+            return;
+        }
+        const current = ++attempt.current;
+        setRefusal(undefined);
+        setConverting(true);
+        let text: string | undefined;
+        try {
+            text = file ? await file.text() : savedStyle ? await api.statics.download(savedStyle.datastoreId, savedStyle.staticId) : "";
+        } catch (error) {
+            console.warn("Style download failed", error);
+        }
+        let result: ConversionResult | { refusal: RowRefusal };
+        if (text === undefined) {
+            // un fichier local illisible relève du message de conversion
+            result = { refusal: { code: file ? "failed" : "download" } };
+        } else {
+            try {
+                result = await convertToSld(text, "sld", tableName, lang);
+            } catch (error) {
+                console.warn("Style reading failed", error);
+                result = { refusal: { code: "failed" } };
+            }
+        }
+        if (current !== attempt.current) return;
+        setConverting(false);
+        if ("refusal" in result) setRefusal({ refusal: result.refusal });
+        else {
+            const sourceName = info?.sourceName ?? file?.name ?? t("styles.current_name");
+            updateDraft({ items: toRuleItems(result.style.rules), dirty: false, sourceName, report: { intro: "edit_lossy", report: result.report } });
+        }
+    };
+    const save = async (onChange: (file: File | undefined) => void, onBlur: () => void, previous: File | undefined) => {
+        if (!draft) return;
+        // sans modification, le fichier reste tel quel : un SLD 1.0.0 part octet pour octet, un fichier converti garde son rapport
+        if (!draft.dirty) {
+            closeEditor();
+            return;
+        }
+        const current = ++attempt.current;
+        const style: Style = { name: tableName, rules: draft.items.map((item) => item.rule) };
+        setSaving(true);
+        setSaveFailed(false);
+        let sld: string | undefined;
+        try {
+            sld = await writeTableSld(style, tableName);
+        } catch (error) {
+            console.warn("Style writing failed", error);
+        }
+        if (current !== attempt.current) return;
+        setSaving(false);
+        if (sld === undefined) {
+            setSaveFailed(true);
+            return;
+        }
+        const file = new File([sld], `${tableName}.sld`, { type: "application/xml" });
+        styleFiles.set(file, {
+            sourceName: draft.sourceName,
+            kind: "edited",
+            style,
+            report: draft.report ?? fileReport(previous && styleFiles.get(previous)),
+        });
+        setFile(onChange, onBlur, file);
+        closeEditor();
     };
 
     return (
@@ -164,11 +336,21 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
             name={`tables.${index}.style`}
             render={({ field, fieldState: { error } }) => {
                 const info = field.value && styleFiles.get(field.value);
+                // pendant l’édition d’un SLD 1.0.0, le rapport de sa relecture
+                const report = draft?.report ?? fileReport(info);
                 return (
                     <li className={classes.row}>
-                        <span id={`${id}-table`}>{tableName}</span>
+                        <span
+                            id={`${id}-table`}
+                            // « Parcourir… » est masqué pendant l’édition : une erreur du champ met le focus sur la ligne
+                            ref={draft ? field.ref : undefined}
+                            tabIndex={draft ? -1 : undefined}
+                            aria-describedby={draft && error ? `${id}-error` : undefined}
+                        >
+                            {tableName}
+                        </span>
                         <span id={`${id}-file`} className={fr.cx(field.value && "fr-text--bold")}>
-                            {info?.sourceName ?? field.value?.name ?? (savedStyle ? t("styles.current") : t("styles.no_file"))}
+                            {info?.sourceName ?? field.value?.name ?? (savedStyle ? t(draft ? "styles.current_name" : "styles.current") : t("styles.no_file"))}
                             {!field.value && savedStyle && (
                                 <Button
                                     type="button"
@@ -183,23 +365,46 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                             )}
                         </span>
                         <span className={classes.actions}>
-                            <Button
-                                ref={(button: HTMLButtonElement | null) => {
-                                    field.ref(button);
-                                    browseRef.current = button;
-                                }}
-                                type="button"
-                                size="small"
-                                priority={field.value ? "tertiary" : "secondary"}
-                                // désactivé, le bouton qui a ouvert le sélecteur perdrait le focus
-                                nativeButtonProps={{
-                                    "aria-disabled": converting,
-                                    "aria-describedby": `${id}-table ${id}-file ${id}-messages${error ? ` ${id}-error` : ""}`,
-                                }}
-                                onClick={() => !converting && inputRef.current?.click()}
-                            >
-                                {field.value ? t("styles.change") : t("styles.browse")}
-                            </Button>
+                            {!draft && (
+                                <Button
+                                    ref={(button: HTMLButtonElement | null) => {
+                                        field.ref(button);
+                                        browseRef.current = button;
+                                    }}
+                                    type="button"
+                                    size="small"
+                                    priority={field.value ? "tertiary" : "secondary"}
+                                    // désactivé, le bouton qui a ouvert le sélecteur perdrait le focus
+                                    nativeButtonProps={{
+                                        "aria-disabled": converting,
+                                        "aria-describedby": `${id}-table ${id}-file ${id}-messages${error ? ` ${id}-error` : ""}`,
+                                    }}
+                                    onClick={() => !converting && inputRef.current?.click()}
+                                >
+                                    {field.value ? t("styles.change") : t("styles.browse")}
+                                </Button>
+                            )}
+                            {!draft && (
+                                <Button
+                                    ref={editRef}
+                                    type="button"
+                                    size="small"
+                                    priority="secondary"
+                                    title={
+                                        field.value || savedStyle
+                                            ? t("styles.edit_title", { table: tableName })
+                                            : t("styles.create_title", { table: tableName })
+                                    }
+                                    nativeButtonProps={{ "aria-disabled": converting }}
+                                    onClick={() => {
+                                        if (converting) return;
+                                        if (field.value || savedStyle) void edit(field.value);
+                                        else create();
+                                    }}
+                                >
+                                    {field.value || savedStyle ? t("styles.edit") : t("styles.create")}
+                                </Button>
+                            )}
                             {field.value && (
                                 <Button
                                     type="button"
@@ -207,13 +412,20 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                     priority="tertiary no outline"
                                     iconId="fr-icon-close-line"
                                     title={t("styles.remove", { table: tableName })}
-                                    onClick={() => {
-                                        attempt.current++;
-                                        setConverting(false);
-                                        setRefusal(undefined);
-                                        setFile(field.onChange, field.onBlur, undefined);
-                                        // le bouton cliqué disparaît : le focus revient sur « Parcourir… »
-                                        browseRef.current?.focus();
+                                    onClick={(event) => {
+                                        const remove = () => {
+                                            attempt.current++;
+                                            setConverting(false);
+                                            setSaving(false);
+                                            setRefusal(undefined);
+                                            updateDraft(undefined);
+                                            setSaveFailed(false);
+                                            setFile(field.onChange, field.onBlur, undefined);
+                                            // le bouton cliqué disparaît : le focus revient sur « Parcourir… »
+                                            requestAnimationFrame(() => browseRef.current?.focus());
+                                        };
+                                        if (draft?.dirty) confirmLoss("remove", remove, event.currentTarget);
+                                        else remove();
                                     }}
                                 />
                             )}
@@ -237,52 +449,34 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
                                     severity="error"
                                     small
                                     description={
-                                        field.value || savedStyle
+                                        (field.value || savedStyle) && refusal.refusal.code !== "download"
                                             ? `${refusalMessage(t, refusal.refusal, refusal.format)} ${t("styles.refusal.previous_kept")}`
                                             : refusalMessage(t, refusal.refusal, refusal.format)
                                     }
                                 />
                             )}
-                            {info?.kind === "intact" && (
+                            {info?.kind === "intact" && !draft && (
                                 <Alert
                                     severity="info"
                                     small
                                     description={info.rewritten ? `${t("styles.intact")} ${t("styles.rewritten")}` : t("styles.intact")}
                                 />
                             )}
-                            {info?.kind === "converted" && (
-                                <Alert
-                                    severity="warning"
-                                    small
-                                    description={
-                                        <>
-                                            {t("styles.converted")}
-                                            {info.report.keptRules < info.report.sourceRules && (
-                                                <>
-                                                    {" "}
-                                                    {t("styles.rules_lost", {
-                                                        lost: info.report.sourceRules - info.report.keptRules,
-                                                        total: info.report.sourceRules,
-                                                    })}
-                                                </>
-                                            )}
-                                            {info.report.losses.length > 0 && (
-                                                <ul className={fr.cx("fr-mb-0")}>
-                                                    {[...new Set(info.report.losses.map((loss) => lossMessage(t, loss)))].map((message) => (
-                                                        <li key={message}>{message}</li>
-                                                    ))}
-                                                </ul>
-                                            )}
-                                        </>
-                                    }
-                                />
-                            )}
+                            {report && <ReportAlert {...report} />}
                         </div>
-                        {info?.kind === "converted" && (
-                            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- un bloc défilant doit pouvoir défiler au clavier
-                            <pre className={classes.code} tabIndex={0}>
-                                <code>{info.sld}</code>
-                            </pre>
+                        {draft && (
+                            <Suspense fallback={<p className={fr.cx("fr-text--sm")}>{t("styles.editor.loading")}</p>}>
+                                <StyleEditor
+                                    tableName={tableName}
+                                    geometry={geometry}
+                                    items={draft.items}
+                                    onItemsChange={(items) => updateDraft({ ...draft, items, dirty: true })}
+                                    saving={saving}
+                                    saveFailed={saveFailed}
+                                    onSave={() => void save(field.onChange, field.onBlur, field.value)}
+                                    onCancel={(trigger) => (draft.dirty ? confirmLoss("cancel", closeEditor, trigger) : closeEditor())}
+                                />
+                            </Suspense>
                         )}
                         {error && (
                             <p id={`${id}-error`} className={fr.cx("fr-error-text", "fr-mt-0")}>
@@ -298,6 +492,31 @@ function StyleRow({ index, tableName, savedStyle }: StyleRowProps) {
 }
 
 type T = ReturnType<typeof useTranslation<"ServiceForm">>["t"];
+
+function ReportAlert({ intro, report }: RowReport) {
+    const { t } = useTranslation("ServiceForm");
+    return (
+        <Alert
+            severity="warning"
+            small
+            description={
+                <>
+                    {t(intro === "converted" ? "styles.converted" : "styles.edit_lossy")}
+                    {report.keptRules < report.sourceRules && (
+                        <> {t("styles.rules_lost", { lost: report.sourceRules - report.keptRules, total: report.sourceRules })}</>
+                    )}
+                    {report.losses.length > 0 && (
+                        <ul className={fr.cx("fr-mb-0")}>
+                            {[...new Set(report.losses.map((loss) => lossMessage(t, loss)))].map((message) => (
+                                <li key={message}>{message}</li>
+                            ))}
+                        </ul>
+                    )}
+                </>
+            }
+        />
+    );
+}
 
 const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
     switch (refusal.code) {
@@ -323,6 +542,8 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
             return t("styles.refusal.encoding");
         case "failed":
             return t(format === "qml" ? "styles.refusal.qml_failed" : "styles.refusal.failed");
+        case "download":
+            return t("styles.download_error");
     }
 };
 
@@ -345,22 +566,11 @@ const useStyles = tss.withName({ StylesSection }).create({
         padding: `${fr.spacing("1w")} ${fr.spacing("1w")}`,
         borderBottom: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
         overflowWrap: "anywhere",
-        "& > p, & > div, & > pre": { gridColumn: "1 / -1" },
+        "& > p, & > div, & > section": { gridColumn: "1 / -1" },
     },
     // les alertes DSFR s’annoncent seules ; vide, la zone n’ajoute pas d’espace à la ligne
     messages: {
         "&:empty": { display: "none" },
-    },
-    code: {
-        maxHeight: "20rem",
-        overflow: "auto",
-        margin: 0,
-        padding: fr.spacing("1w"),
-        backgroundColor: fr.colors.decisions.background.alt.grey.default,
-        border: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
-        fontSize: "0.75rem",
-        lineHeight: "1.25rem",
-        "& code": { fontSize: "inherit", lineHeight: "inherit" },
     },
     actions: {
         display: "flex",

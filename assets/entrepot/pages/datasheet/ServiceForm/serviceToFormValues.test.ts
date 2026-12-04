@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { OfferingStatusEnum, OfferingTypeEnum, type Service, StoredDataTypeEnum, type VectorDb } from "@/@types/app";
-import { featureInfoColumns, markdownToText, serviceToFormValues } from "./serviceToFormValues";
+import { featureInfoColumns, markdownToText, serviceToFormValues, tableGeometries } from "./serviceToFormValues";
 
 type Fixture = {
     type?: OfferingTypeEnum;
@@ -276,5 +276,20 @@ describe("featureInfoColumns", () => {
             type_infos: { relations: [{ name: "points", attributes: { geom: "geometry(Point)" }, type: "TABLE", primary_key: [] }] },
         } as unknown as VectorDb;
         expect(serviceToFormValues(service(), vectorDb).tables[0].featureinfo_unavailable).toBe(true);
+    });
+});
+
+describe("tableGeometries", () => {
+    it("donne le type de la colonne géométrique des tables géométriques", () => {
+        const vectorDb = {
+            type_infos: {
+                relations: [
+                    { name: "parcelles", attributes: { nom: "text", geom: "geometry(MultiPolygon,2154)" }, type: "TABLE", primary_key: [] },
+                    { name: "sans_geometrie", attributes: { nom: "text" }, type: "TABLE", primary_key: [] },
+                ],
+            },
+        } as unknown as VectorDb;
+        expect(tableGeometries(vectorDb)).toEqual({ parcelles: "geometry(MultiPolygon,2154)" });
+        expect(tableGeometries(undefined)).toEqual({});
     });
 });

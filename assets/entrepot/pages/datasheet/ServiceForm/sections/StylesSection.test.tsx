@@ -14,6 +14,8 @@ import fontMarkerQml from "@/modules/Style/__fixtures__/plu-font-marker.qml?raw"
 
 vi.mock("@/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }), useLang: () => ({ lang: "fr" }) }));
 vi.mock("@/entrepot/api", () => ({ default: {} }));
+// OpenLayers ne dessine pas dans jsdom
+vi.mock("geostyler", () => ({ Renderer: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,18 +64,34 @@ const renderSection = async () => {
         await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
         return async () => act(async () => release());
     };
+    const click = async (label: string, selector = "button") => {
+        const element = Array.from(container.querySelectorAll<HTMLElement>(selector)).find(
+            (item) => item.title === label || item.textContent?.trim() === label
+        );
+        if (!element) throw new Error(`no ${selector} ${label}`);
+        await act(async () => element.click());
+    };
+    // l’éditeur est chargé à la demande : React ne l’affiche qu’à la sortie d’un act
+    const editorOpened = () =>
+        vi.waitFor(async () => {
+            await act(async () => {});
+            expect(container.querySelector("section")).not.toBeNull();
+        });
     return {
         container,
+        click,
+        editorOpened,
         select,
         selectSlowly,
         hide: () => act(async () => hide()),
         style: () => form?.getValues("tables.0.style"),
+        form: () => form,
     };
 };
 
 describe("StylesSection", () => {
-    it("convertit un SLD 1.1.0 en un fichier <table>.sld et affiche l’avertissement", async () => {
-        const { container, select, style } = await renderSection();
+    it("convertit un SLD 1.1.0 en un fichier <table>.sld, affiche l’avertissement et ouvre l’éditeur", async () => {
+        const { container, click, editorOpened, select, style } = await renderSection();
 
         await select(new File([line11Sld], "cours.sld"));
 
@@ -81,7 +99,75 @@ describe("StylesSection", () => {
         expect(await style()?.text()).toContain('version="1.0.0"');
         expect(container.textContent).toContain("cours.sld");
         expect(container.textContent).toContain("styles.converted");
-        expect(container.querySelector("pre code")?.textContent).toContain("<Name>troncon</Name>");
+        await editorOpened();
+        await click("styles.editor.code", "label");
+        await act(async () => vi.waitFor(() => expect(container.querySelector("pre code")?.textContent).toContain("<Name>troncon</Name>")));
+
+        await click("styles.editor.cancel");
+        expect(container.querySelector("section")).toBeNull();
+        expect(style()?.name).toBe("troncon.sld");
+    });
+
+    it("rend intact un SLD 1.0.0 ouvert puis annulé, avec l’avertissement d’édition", async () => {
+        const { container, click, editorOpened, form, select, style } = await renderSection();
+        const file = new File([line10Sld], "troncon.sld");
+        await select(file);
+
+        await click("styles.edit");
+        await editorOpened();
+        expect(container.textContent).toContain("styles.edit_lossy");
+        expect(container.textContent).not.toContain("styles.intact");
+
+        // sans modification, « Annuler » ferme sans confirmation
+        await click("styles.editor.cancel");
+        expect(form()?.getValues("tables.0")).not.toHaveProperty("style_draft");
+        expect(style()).toBe(file);
+        expect(container.textContent).toContain("styles.intact");
+        expect(container.textContent).not.toContain("styles.edit_lossy");
+    });
+
+    it("garde le fichier converti et son rapport après « Enregistrer » sans modification", async () => {
+        const { container, click, editorOpened, select, style } = await renderSection();
+        await select(new File([line11Sld], "cours.sld"));
+        const converted = style();
+        await editorOpened();
+
+        await click("styles.editor.save");
+        expect(container.querySelector("section")).toBeNull();
+        expect(style()).toBe(converted);
+        expect(container.textContent).toContain("styles.converted");
+    });
+
+    it("garde le rapport de conversion après « Enregistrer » avec modification", async () => {
+        const { container, click, editorOpened, select, style } = await renderSection();
+        await select(new File([line11Sld], "cours.sld"));
+        const converted = style();
+        await editorOpened();
+
+        await click("styles.editor.add");
+        await click("styles.editor.save");
+        await act(async () => vi.waitFor(() => expect(style()).not.toBe(converted)));
+        expect(container.textContent).toContain("styles.converted");
+    });
+
+    it("crée un style d’une règle, en ajoute une et l’enregistre en <table>.sld", async () => {
+        const { container, click, editorOpened, form, style } = await renderSection();
+
+        await click("styles.create");
+        await editorOpened();
+        expect(style()).toBeUndefined();
+        expect(form()?.getValues("tables.0.style_draft")).toBe(true);
+        await click("styles.editor.add");
+        await click("styles.editor.save");
+        await act(async () => vi.waitFor(() => expect(style()).toBeDefined()));
+
+        const sld = await style()!.text();
+        expect(style()?.name).toBe("troncon.sld");
+        expect(sld.match(/<(?:\w+:)?Rule>/g)).toHaveLength(2);
+        expect(sld).toContain("circle");
+        expect(container.querySelector("section")).toBeNull();
+        expect(container.textContent).toContain("troncon.sld");
+        expect(form()?.getValues("tables.0")).not.toHaveProperty("style_draft");
     });
 
     it("laisse le champ vide avec l’erreur pour un QML refusé", async () => {
@@ -142,6 +228,17 @@ describe("StylesSection", () => {
         await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
 
         expect(style()).toBeUndefined();
+    });
+
+    it("ne laisse pas un brouillon modifié bloquer l’envoi après le retrait de la ligne", async () => {
+        const { click, editorOpened, form, hide } = await renderSection();
+        await click("styles.create");
+        await editorOpened();
+        expect(form()?.getValues("tables.0.style_draft")).toBe(true);
+
+        await hide();
+
+        expect(form()?.getValues("tables.0")).not.toHaveProperty("style_draft");
     });
 
     it("réencode en UTF-8 un SLD 1.0.0 dont l’encodage est déclaré", async () => {

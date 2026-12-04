@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { validateSld } from "@/entrepot/pages/datasheet/ServiceForm/validateSld";
-import { convertToSld, type ConversionResult } from "./convertToSld";
+import { convertToSld, type ConversionResult, writeTableSld } from "./convertToSld";
 import { sldParser } from "./parsers";
 
 import planOpacityQml from "./__fixtures__/plan-opacity.qml?raw";
@@ -306,5 +306,15 @@ describe("convertToSld", () => {
 
     it("refuse un fichier qui n’est pas du XML", async () => {
         expect(await convertToSld("pas du XML", "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "malformed" } });
+    });
+});
+
+describe("writeTableSld", () => {
+    it("écrit le style rendu par la conversion, nommé comme la table, colonnes en minuscules", async () => {
+        const { style } = converted(await convertToSld(line11Sld, "sld", "troncon", "fr"));
+        const rule = { ...style.rules[0], filter: ["==", "NATURE", "canal"] as ["==", string, string] };
+        const sld = await writeTableSld({ ...style, rules: [rule] }, "autre_table");
+        expect(validateSld(sld, "autre_table")).toEqual([]);
+        expect(sld).toContain("<ogc:PropertyName>nature</ogc:PropertyName>");
     });
 });

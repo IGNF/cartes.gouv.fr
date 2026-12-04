@@ -62,7 +62,7 @@ import {
     type ServiceEditFormValues,
     type ServiceFormValues,
 } from "../ServiceForm/serviceFormSchema";
-import { featureInfoColumns, serviceToFormValues } from "../ServiceForm/serviceToFormValues";
+import { featureInfoColumns, serviceToFormValues, tableGeometries } from "../ServiceForm/serviceToFormValues";
 import ServicePreviewSection from "./ServicePreviewSection";
 
 // flux sur une base vecteur : tables à choisir
@@ -141,6 +141,7 @@ function ServicePageContent(props: ServicePageContentProps) {
 
     const values = useMemo(() => serviceToFormValues(service, vectorDbQuery.data), [service, vectorDbQuery.data]);
     const featureInfoTableColumns = useMemo(() => featureInfoColumns(vectorDbQuery.data), [vectorDbQuery.data]);
+    const geometries = useMemo(() => tableGeometries(vectorDbQuery.data), [vectorDbQuery.data]);
 
     return (
         <>
@@ -150,6 +151,7 @@ function ServicePageContent(props: ServicePageContentProps) {
                 {...props}
                 values={values}
                 featureInfoTableColumns={featureInfoTableColumns}
+                geometries={geometries}
                 editable={editable}
                 canSave={canSave}
             />
@@ -161,13 +163,15 @@ type ServiceSheetProps = ServicePageContentProps & {
     values: ServiceFormValues;
     /** WMS vecteur : attributs proposés dans l’infobulle, par table */
     featureInfoTableColumns: Readonly<Record<string, string[]>>;
+    /** WMS vecteur : type de la colonne géométrique, par table */
+    geometries: Readonly<Record<string, string>>;
     /** formulaire initialisé une fois depuis `values` ; sinon lecture seule, qui suit le flux relu */
     editable: boolean;
     /** bouton « Enregistrer » affiché (droits et type), actif seulement quand la page est modifiable */
     canSave: boolean;
 };
 
-function ServiceSheet({ datastoreId, datasheetName, service, readAt, values, featureInfoTableColumns, editable, canSave }: ServiceSheetProps) {
+function ServiceSheet({ datastoreId, datasheetName, service, readAt, values, featureInfoTableColumns, geometries, editable, canSave }: ServiceSheetProps) {
     const { t } = useTranslation("ServicePage");
     const { t: tForm } = useTranslation("ServiceForm");
     const { classes, cx } = useStyles();
@@ -409,7 +413,7 @@ function ServiceSheet({ datastoreId, datasheetName, service, readAt, values, fea
 
                     {editable && isWmsVector && (
                         <MetadataSection title={tForm("section.styles")}>
-                            <StylesSection datastoreId={datastoreId} />
+                            <StylesSection datastoreId={datastoreId} geometries={geometries} />
                         </MetadataSection>
                     )}
 

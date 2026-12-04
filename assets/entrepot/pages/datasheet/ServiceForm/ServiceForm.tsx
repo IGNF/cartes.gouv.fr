@@ -42,7 +42,7 @@ import {
     type ServiceFormValues,
     type ServiceType,
 } from "./serviceFormSchema";
-import { defaultTables, featureInfoColumns } from "./serviceToFormValues";
+import { defaultTables, featureInfoColumns, tableGeometries } from "./serviceToFormValues";
 
 type ServiceFormProps = {
     datastoreId: string;
@@ -106,6 +106,7 @@ export default function ServiceForm({ datastoreId, datasheetName, datasheet, end
     const storedDataId = useWatch({ control, name: "stored_data_id" });
     const vectorDbQuery = useQuery(vectorDbQueryOptions(datastoreId, withTables ? storedDataId : ""));
     const featureInfoTableColumns = useMemo(() => featureInfoColumns(vectorDbQuery.data), [vectorDbQuery.data]);
+    const geometries = useMemo(() => tableGeometries(vectorDbQuery.data), [vectorDbQuery.data]);
 
     // les tables appartiennent au jeu précédent : vidées, puis remplies quand la base choisie est lue
     const loadTables = (id: string) => {
@@ -211,7 +212,7 @@ export default function ServiceForm({ datastoreId, datasheetName, datasheet, end
                     )}
                     {(type === "wms" || type === "wmts") && (
                         <MetadataSection title={t("section.styles")}>
-                            {raster ? <p className={fr.cx("fr-mb-0")}>{t("styles.raster")}</p> : <StylesSection />}
+                            {raster ? <p className={fr.cx("fr-mb-0")}>{t("styles.raster")}</p> : <StylesSection geometries={geometries} />}
                         </MetadataSection>
                     )}
                     {withTables && type === "wms" && (
