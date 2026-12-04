@@ -1,14 +1,18 @@
 import { type Rule, type Symbolizer } from "geostyler-style";
 
-import { defaultSymbolizerOfKind } from "./symbols";
+import { defaultSymbolizerOfKind, type SymbolKind } from "./symbols";
 
-/** symbole par défaut selon le type de la colonne géométrique, par exemple « geometry(MultiPolygon) » ; point si illisible */
-export const defaultSymbolizer = (geometry?: string): Symbolizer => {
+/** type de symbole d’une colonne géométrique, par exemple « geometry(MultiPolygon) » ; rien si le type est inconnu ou pas encore lu */
+export const symbolKindOf = (geometry?: string): SymbolKind | undefined => {
     const type = geometry?.match(/^geometry\(([^,)]*)/i)?.[1] ?? "";
-    if (/polygon|surface/i.test(type)) return defaultSymbolizerOfKind("Fill");
-    if (/line|curve/i.test(type)) return defaultSymbolizerOfKind("Line");
-    return defaultSymbolizerOfKind("Mark");
+    if (/polygon|surface/i.test(type)) return "Fill";
+    if (/line|curve/i.test(type)) return "Line";
+    if (/point/i.test(type)) return "Mark";
+    return undefined;
 };
+
+/** symbole par défaut selon la géométrie de la table ; point si elle est inconnue */
+export const defaultSymbolizer = (geometry?: string): Symbolizer => defaultSymbolizerOfKind(symbolKindOf(geometry) ?? "Mark");
 
 export const defaultRule = (name: string, geometry?: string): Rule => ({ name, symbolizers: [defaultSymbolizer(geometry)] });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addRule, defaultRule, defaultSymbolizer, duplicateRule, moveItem, nextRuleName, removeItem, toRuleItems } from "./styleRules";
+import { addRule, defaultRule, defaultSymbolizer, symbolKindOf, duplicateRule, moveItem, nextRuleName, removeItem, toRuleItems } from "./styleRules";
 
 const names = (items: ReturnType<typeof toRuleItems>) => items.map((item) => item.rule.name);
 
@@ -16,6 +16,13 @@ describe("defaultSymbolizer", () => {
         [undefined, "Mark"],
     ])("%s → %s", (geometry, kind) => {
         expect(defaultSymbolizer(geometry)).toMatchObject({ kind, color: "#000091" });
+    });
+
+    it("ne donne pas de type pour une géométrie inconnue ou pas encore lue, mais un point par défaut", () => {
+        expect(symbolKindOf("geometry(Geometry)")).toBeUndefined();
+        expect(symbolKindOf(undefined)).toBeUndefined();
+        expect(symbolKindOf("geometry(MultiPoint)")).toBe("Mark");
+        expect(defaultSymbolizer("geometry(Geometry)")).toMatchObject({ kind: "Mark" });
     });
 
     it("nomme la règle", () => {

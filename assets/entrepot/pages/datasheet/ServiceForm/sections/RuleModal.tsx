@@ -7,6 +7,7 @@ import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
+import { symbolKindOf } from "@/modules/Style/styleRules";
 import SymbolsTab from "./symbols/SymbolsTab";
 
 type RuleModalProps = {
@@ -81,7 +82,8 @@ export default function RuleModal({ open, rule, geometry, onChange, onApply, onC
                                     <Input id={nameId} value={rule.name} onChange={(event) => onChange({ ...rule, name: event.target.value })} />
                                     <p className={classes.label}>{t("styles.rule_modal.preview")}</p>
                                     <div className={classes.preview} aria-hidden>
-                                        <Renderer symbolizers={rule.symbolizers} />
+                                        {/* objet d’exemple de la géométrie de la table ; inconnue : geostyler suit le premier symbole */}
+                                        <Renderer symbolizers={rule.symbolizers} symbolizerKind={symbolKindOf(geometry)} />
                                     </div>
                                 </div>
                                 <Tabs

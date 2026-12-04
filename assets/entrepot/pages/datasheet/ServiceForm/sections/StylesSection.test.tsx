@@ -15,8 +15,17 @@ import fontMarkerQml from "@/modules/Style/__fixtures__/plu-font-marker.qml?raw"
 vi.mock("@/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }), useLang: () => ({ lang: "fr" }) }));
 vi.mock("@/entrepot/api", () => ({ default: {} }));
 vi.mock("@codegouvfr/react-dsfr/useIsDark", () => ({ useIsDark: () => ({ isDark: false }) }));
+// type d’objet d’exemple passé à chaque prévisualisation
+const previewKinds = vi.hoisted(() => [] as (string | undefined)[]);
 // OpenLayers ne dessine pas dans jsdom
-vi.mock("geostyler", () => ({ Renderer: () => null, GeoStylerContext: ({ children }: PropsWithChildren) => children, locale: {} }));
+vi.mock("geostyler", () => ({
+    Renderer: ({ symbolizerKind }: { symbolizerKind?: string }) => {
+        previewKinds.push(symbolizerKind);
+        return null;
+    },
+    GeoStylerContext: ({ children }: PropsWithChildren) => children,
+    locale: {},
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // colonnes antd selon la largeur d’écran (onglet « Symboles ») : jsdom n’a pas matchMedia
@@ -38,7 +47,7 @@ beforeAll(() => import("./StyleEditor"), 30000);
 let unmount: (() => void) | undefined;
 afterEach(() => unmount?.());
 
-const renderSection = async () => {
+const renderSection = async (geometries?: Record<string, string>) => {
     let form: UseFormReturn<ServiceFormValues> | undefined;
     let hide = () => {};
     const queryClient = new QueryClient();
@@ -48,7 +57,7 @@ const renderSection = async () => {
         hide = () => setShown(false);
         return (
             <QueryClientProvider client={queryClient}>
-                <FormProvider {...form}>{shown && <StylesSection />}</FormProvider>
+                <FormProvider {...form}>{shown && <StylesSection geometries={geometries} />}</FormProvider>
             </QueryClientProvider>
         );
     }
@@ -207,6 +216,17 @@ describe("StylesSection", () => {
         await click("styles.editor.save");
         await act(async () => vi.waitFor(() => expect(style()).toBeDefined()));
         expect(await style()!.text()).not.toContain("renommée");
+    });
+
+    it("dessine la prévisualisation de la règle sur un objet de la géométrie de la table", async () => {
+        const { click, editorOpened } = await renderSection({ troncon: "geometry(MultiLineString)" });
+        await click("styles.create");
+        await editorOpened();
+        previewKinds.length = 0;
+
+        await click("styles.editor.edit");
+        await vi.waitFor(() => expect(document.body.querySelector(".ant-modal")).not.toBeNull());
+        expect(previewKinds).toContain("Line");
     });
 
     it("laisse le champ vide avec l’erreur pour un QML refusé", async () => {
