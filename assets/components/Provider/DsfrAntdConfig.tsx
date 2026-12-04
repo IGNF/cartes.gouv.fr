@@ -1,3 +1,5 @@
+// antd 5 sous React 19 : rendu des méthodes statiques et de l’effet de clic ; ici plutôt que dans main.tsx pour ne pas charger antd sur toutes les pages
+import "@ant-design/v5-patch-for-react-19";
 import { fr } from "@codegouvfr/react-dsfr";
 import { useIsDark } from "@codegouvfr/react-dsfr/useIsDark";
 import { ConfigProvider } from "antd";
