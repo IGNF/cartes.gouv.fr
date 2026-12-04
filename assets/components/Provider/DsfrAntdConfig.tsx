@@ -183,7 +183,8 @@ const useStyles = tss.withName({ DsfrAntdConfig }).create(() => ({
         },
     },
     modal: {
-        "& .ant-modal-title": { fontWeight: 700 },
+        // place réservée au bouton « Fermer », plus large que l’icône prévue par antd
+        "& .ant-modal-title": { fontWeight: 700, paddingInlineEnd: "6rem" },
         // antd taille le bouton pour une icône seule
         "& .ant-modal-close": { width: "auto", height: "auto", top: fr.spacing("2w"), insetInlineEnd: fr.spacing("2w"), padding: "4px 8px" },
     },
