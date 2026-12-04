@@ -2,17 +2,47 @@
 import "@ant-design/v5-patch-for-react-19";
 import { fr } from "@codegouvfr/react-dsfr";
 import { useIsDark } from "@codegouvfr/react-dsfr/useIsDark";
-import { ConfigProvider } from "antd";
+import { ConfigProvider, theme } from "antd";
+import frFR from "antd/locale/fr_FR";
 import { FC, PropsWithChildren } from "react";
+import { tss } from "tss-react";
+
+import { useLang, useTranslation } from "@/i18n";
 
 const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
     const { isDark } = useIsDark();
+    const { t } = useTranslation("Common");
+    const { lang } = useLang();
+    const { classes } = useStyles();
 
     const { decisions, options } = fr.colors.getHex({ isDark });
+    // fond des champs « filled » : celui des champs DSFR
+    const filledField = { colorFillTertiary: decisions.background.contrast.grey.default, colorFillSecondary: decisions.background.contrast.grey.hover };
 
     return (
         <ConfigProvider
+            // antd est en anglais par défaut
+            locale={lang === "fr" ? frFR : undefined}
+            variant="filled"
+            input={{ className: classes.field }}
+            inputNumber={{ className: classes.field }}
+            textArea={{ className: classes.field }}
+            select={{ className: classes.field }}
+            tabs={{ className: classes.tabs }}
+            modal={{
+                className: classes.modal,
+                // rc-dialog pose aria-label="Close" sur le bouton, sauf si closable en fournit un
+                closable: {
+                    "aria-label": t("close"),
+                    closeIcon: (
+                        <span className={classes.close}>
+                            {t("close")} <span className={fr.cx("fr-icon-close-line", "fr-icon--sm")} aria-hidden />
+                        </span>
+                    ),
+                },
+            }}
             theme={{
+                algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
                 token: {
                     colorPrimary: options.blueFrance.sun113_625.default,
                     colorPrimaryHover: options.blueFrance.sun113_625.hover,
@@ -70,8 +100,30 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                         primaryShadow: "none",
                         padding: 16,
                         paddingBlock: 16,
-                        paddingInline: 16,
+                        paddingInline: 24,
+                        controlHeight: 40,
+                        fontWeight: 500,
+                        defaultBorderColor: decisions.border.actionHigh.blueFrance.default,
+                        defaultColor: decisions.text.actionHigh.blueFrance.default,
+                        primaryColor: decisions.text.inverted.blueFrance.default,
+                        // l’algorithme sombre d’antd recalcule colorPrimary : couleurs DSFR imposées au bouton
+                        colorPrimary: decisions.background.actionHigh.blueFrance.default,
+                        colorPrimaryHover: decisions.background.actionHigh.blueFrance.hover,
+                        colorPrimaryActive: decisions.background.actionHigh.blueFrance.active,
                     },
+                    Modal: {
+                        borderRadiusLG: 0,
+                        titleFontSize: 24,
+                        titleLineHeight: 32 / 24,
+                        paddingContentHorizontalLG: 32,
+                        contentBg: decisions.background.lifted.grey.default,
+                        headerBg: decisions.background.lifted.grey.default,
+                        footerBg: decisions.background.lifted.grey.default,
+                    },
+                    Tabs: { horizontalItemPadding: "8px 16px", horizontalItemGutter: 4, titleFontSize: 16 },
+                    Input: filledField,
+                    InputNumber: filledField,
+                    Select: filledField,
                     // Input: {
                     //     padding: 16,
                     //     paddingBlock: 8,
@@ -93,5 +145,44 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
         </ConfigProvider>
     );
 };
+
+const useStyles = tss.withName({ DsfrAntdConfig }).create(() => ({
+    // champs DSFR : fond contrasté, coins hauts arrondis, bordure basse
+    field: {
+        borderRadius: "4px 4px 0 0",
+        boxShadow: `inset 0 -2px 0 0 ${fr.colors.decisions.border.plain.grey.default}`,
+        "&.ant-select .ant-select-selector": { borderRadius: "4px 4px 0 0" },
+    },
+    // onglets DSFR encadrés : onglet actif sur fond de page avec trait bleu en haut
+    tabs: {
+        "& > .ant-tabs-nav::before": { borderBottomColor: fr.colors.decisions.border.default.grey.default },
+        "& > .ant-tabs-nav .ant-tabs-ink-bar": { display: "none" },
+        "& > .ant-tabs-nav .ant-tabs-tab": {
+            backgroundColor: fr.colors.decisions.background.actionLow.blueFrance.default,
+            color: fr.colors.decisions.text.title.grey.default,
+            fontWeight: 700,
+            "&:hover": { backgroundColor: fr.colors.decisions.background.actionLow.blueFrance.hover },
+        },
+        "& > .ant-tabs-nav .ant-tabs-tab-active": {
+            backgroundColor: fr.colors.decisions.background.default.grey.default,
+            boxShadow: `inset 0 2px 0 0 ${fr.colors.decisions.border.active.blueFrance.default}, inset 1px 0 0 0 ${fr.colors.decisions.border.default.grey.default}, inset -1px 0 0 0 ${fr.colors.decisions.border.default.grey.default}`,
+            "&:hover": { backgroundColor: fr.colors.decisions.background.default.grey.hover },
+            "& .ant-tabs-tab-btn": { color: fr.colors.decisions.text.active.blueFrance.default },
+        },
+    },
+    modal: {
+        "& .ant-modal-title": { fontWeight: 700 },
+        // antd taille le bouton pour une icône seule
+        "& .ant-modal-close": { width: "auto", height: "auto", top: fr.spacing("2w"), insetInlineEnd: fr.spacing("2w"), padding: "4px 8px" },
+    },
+    close: {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
+        color: fr.colors.decisions.text.actionHigh.blueFrance.default,
+        fontSize: 14,
+        fontWeight: 500,
+    },
+}));
 
 export default DsfrAntdConfig;

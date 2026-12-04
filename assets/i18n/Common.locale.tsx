@@ -17,6 +17,7 @@ const { i18n } = declareComponentKeys<
     | "save"
     | "copy"
     | "cancel"
+    | "close"
     | "delete"
     | "see"
     | "see_2"
@@ -65,6 +66,7 @@ export const commonFrTranslations: Translations<"fr">["Common"] = {
     save: "Sauvegarder",
     copy: "Copier",
     cancel: "Annuler",
+    close: "Fermer",
     delete: "Supprimer",
     see: "Consulter",
     see_2: "Voir",
@@ -116,6 +118,7 @@ export const commonEnTranslations: Translations<"en">["Common"] = {
     save: "Save",
     copy: "Copy",
     cancel: "Cancel",
+    close: "Close",
     delete: "Delete",
     see: "Check",
     see_2: "View",
