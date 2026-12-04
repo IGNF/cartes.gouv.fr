@@ -167,7 +167,6 @@ const { i18n } = declareComponentKeys<
     | "styles.symbols.shape_x"
     | "styles.symbols.mark_color"
     | "styles.symbols.size"
-    | "styles.symbols.offset_x"
     | "styles.symbols.offset_y"
     | "styles.symbols.rotation"
     | "styles.symbols.mark_stroke"
@@ -194,6 +193,7 @@ const { i18n } = declareComponentKeys<
     | "styles.symbols.pattern_color"
     | "styles.symbols.pattern_size"
     | "styles.symbols.fill_offset_hint"
+    | "styles.symbols.pattern_background_hint"
     | { K: "styles.symbols.color_value"; P: { label: string; color: string; opacity: number }; R: string }
     | { K: "styles.symbols.dash"; P: { n: number }; R: string }
     | { K: "styles.symbols.gap"; P: { n: number }; R: string }
@@ -451,7 +451,6 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.symbols.shape_x": "Croix en X",
     "styles.symbols.mark_color": "Couleur de la forme",
     "styles.symbols.size": "Taille (px)",
-    "styles.symbols.offset_x": "Décalage horizontal (px)",
     "styles.symbols.offset_y": "Décalage vertical (px)",
     "styles.symbols.rotation": "Rotation (°)",
     "styles.symbols.mark_stroke": "Bordure",
@@ -478,6 +477,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.symbols.pattern_color": "Couleur du motif",
     "styles.symbols.pattern_size": "Taille du motif (px)",
     "styles.symbols.fill_offset_hint": "Une surface ne se décale pas : ajoutez un symbole « Ligne » décalé.",
+    "styles.symbols.pattern_background_hint": "Un motif n’a pas de fond : pour un fond coloré, ajoutez un symbole « Surface » placé avant celui-ci.",
     "styles.symbols.color_value": ({ label, color, opacity }) => `${label} : ${color}, opacité ${opacity} %`,
     "styles.symbols.dash": ({ n }) => `Tiret ${n} (px)`,
     "styles.symbols.gap": ({ n }) => `Espace ${n} (px)`,
@@ -736,7 +736,6 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.symbols.shape_x": "X",
     "styles.symbols.mark_color": "Shape color",
     "styles.symbols.size": "Size (px)",
-    "styles.symbols.offset_x": "Horizontal offset (px)",
     "styles.symbols.offset_y": "Vertical offset (px)",
     "styles.symbols.rotation": "Rotation (°)",
     "styles.symbols.mark_stroke": "Border",
@@ -763,6 +762,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.symbols.pattern_color": "Pattern color",
     "styles.symbols.pattern_size": "Pattern size (px)",
     "styles.symbols.fill_offset_hint": "A polygon cannot be offset: add an offset “Line” symbol.",
+    "styles.symbols.pattern_background_hint": "A pattern has no background: for a colored background, add a “Polygon” symbol before this one.",
     "styles.symbols.color_value": ({ label, color, opacity }) => `${label}: ${color}, opacity ${opacity}%`,
     "styles.symbols.dash": ({ n }) => `Dash ${n} (px)`,
     "styles.symbols.gap": ({ n }) => `Gap ${n} (px)`,

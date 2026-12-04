@@ -12,8 +12,6 @@ export const sldParser = new SldStyleParser({
     },
     locale: "fr",
     sldVersion: "1.0.0",
-    // sans lui, le décalage d’un point ou d’une icône (Displacement) est jeté en 1.0.0
-    sldEnvironment: "GeoServer",
 });
 sldParser.title = "SLD 1.0.0";
 

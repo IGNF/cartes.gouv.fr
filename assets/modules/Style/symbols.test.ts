@@ -14,7 +14,6 @@ import {
     SYMBOL_KINDS,
     toColorValue,
     toDashPairs,
-    toOffset,
 } from "./symbols";
 
 describe("types de symbole", () => {
@@ -50,11 +49,6 @@ describe("conversions des champs", () => {
         expect(setProperty({ kind: "Line" } as LineSymbolizer, "width", 3)).toEqual({ kind: "Line", width: 3 });
     });
 
-    it("retire un décalage nul", () => {
-        expect(toOffset(4, undefined)).toEqual([4, 0]);
-        expect(toOffset(undefined, 0)).toBeUndefined();
-    });
-
     it("passe d’une couleur et d’une opacité à une valeur avec alpha, et inversement", () => {
         expect(toColorValue("#000091")).toBe("#000091ff");
         expect(toColorValue("#ffffff", 0)).toBe("#ffffff00");
@@ -86,12 +80,14 @@ describe("motifs", () => {
         expect(getPattern({ kind: "Fill", graphicFill: { kind: "Icon", image: "https://example.org/a.png" } })).toBe("custom");
     });
 
-    it("pose un motif en gardant la couleur et la taille du précédent, et le retire", () => {
-        const fill = setPattern({ kind: "Fill", color: "#fff" }, "slash");
+    it("pose un motif sans couleur de fond, en gardant la couleur et la taille du précédent, et le retire", () => {
+        const fill = setPattern({ kind: "Fill", color: "#fff", fillOpacity: 0.5 }, "slash");
+        expect(fill).not.toHaveProperty("color");
+        expect(fill).not.toHaveProperty("fillOpacity");
         expect(fill.graphicFill).toEqual({ kind: "Mark", wellKnownName: "shape://slash", strokeColor: "#000091", radius: 4 });
         const mark = fill.graphicFill as MarkSymbolizer;
         const crossed = setPattern({ ...fill, graphicFill: { ...mark, strokeColor: "#e1000f", radius: 6 } }, "times");
         expect(crossed.graphicFill).toMatchObject({ wellKnownName: "shape://times", strokeColor: "#e1000f", radius: 6 });
-        expect(setPattern(crossed, "none")).toEqual({ kind: "Fill", color: "#fff" });
+        expect(setPattern(crossed, "none")).toEqual({ kind: "Fill" });
     });
 });

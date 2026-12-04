@@ -319,12 +319,13 @@ describe("writeTableSld", () => {
         expect(sld).toContain("<ogc:PropertyName>nature</ogc:PropertyName>");
     });
 
-    it("garde le décalage d’un point et d’une ligne et le motif d’une surface en SLD 1.0.0", async () => {
+    // l’Entrepôt refuse Displacement en 1.0.0 : le décalage d’un point est jeté
+    it("jette le décalage d’un point, garde celui d’une ligne et le motif d’une surface en SLD 1.0.0", async () => {
         const { style } = converted(await convertToSld(symbolsSld, "sld", "symboles", "fr"));
         const sld = await writeTableSld(style, "symboles");
 
         expect(validateSld(sld, "symboles")).toEqual([]);
-        expect(sld).toMatch(/<Displacement>\s*<DisplacementX>4<\/DisplacementX>\s*<DisplacementY>-2<\/DisplacementY>/);
+        expect(sld).not.toContain("Displacement");
         expect(sld).toContain("<PerpendicularOffset>5</PerpendicularOffset>");
         expect(sld).toContain("<WellKnownName>shape://slash</WellKnownName>");
     });

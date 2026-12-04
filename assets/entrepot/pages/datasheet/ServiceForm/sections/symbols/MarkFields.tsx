@@ -2,7 +2,7 @@ import { Col, Row } from "antd";
 import { type MarkSymbolizer } from "geostyler-style";
 
 import { useTranslation } from "@/i18n";
-import { MARK_SHAPES, numberValue, radiusToSize, setProperty, sizeToRadius, stringValue, toOffset } from "@/modules/Style/symbols";
+import { MARK_SHAPES, radiusToSize, setProperty, sizeToRadius, stringValue } from "@/modules/Style/symbols";
 import ColorField from "./ColorField";
 import { NumberField, SelectField } from "./FormFields";
 
@@ -14,7 +14,6 @@ type MarkFieldsProps = {
 export default function MarkFields({ symbolizer, onSymbolizerChange }: MarkFieldsProps) {
     const { t } = useTranslation("ServiceForm");
     const set = <K extends keyof MarkSymbolizer>(key: K, value: MarkSymbolizer[K] | undefined) => onSymbolizerChange(setProperty(symbolizer, key, value));
-    const [x, y] = (symbolizer.offset ?? []).map(numberValue);
 
     return (
         <>
@@ -41,12 +40,6 @@ export default function MarkFields({ symbolizer, onSymbolizerChange }: MarkField
                         min={0}
                         onChange={(size) => set("radius", sizeToRadius(size))}
                     />
-                </Col>
-                <Col xs={24} sm={12}>
-                    <NumberField label={t("styles.symbols.offset_x")} value={x} onChange={(next) => set("offset", toOffset(next, y))} />
-                </Col>
-                <Col xs={24} sm={12}>
-                    <NumberField label={t("styles.symbols.offset_y")} value={y} onChange={(next) => set("offset", toOffset(x, next))} />
                 </Col>
                 <Col xs={24} sm={12}>
                     <NumberField label={t("styles.symbols.rotation")} value={symbolizer.rotate} min={-360} max={360} onChange={(next) => set("rotate", next)} />

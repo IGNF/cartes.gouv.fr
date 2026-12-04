@@ -23,13 +23,15 @@ export default function FillFields({ symbolizer, onSymbolizerChange }: FillField
 
     return (
         <>
-            <ColorField
-                label={t("styles.symbols.fill_color")}
-                symbolizer={symbolizer}
-                colorKey="color"
-                opacityKey="fillOpacity"
-                onSymbolizerChange={onSymbolizerChange}
-            />
+            {pattern === "none" && (
+                <ColorField
+                    label={t("styles.symbols.fill_color")}
+                    symbolizer={symbolizer}
+                    colorKey="color"
+                    opacityKey="fillOpacity"
+                    onSymbolizerChange={onSymbolizerChange}
+                />
+            )}
             <Row gutter={16}>
                 <Col xs={24} sm={12}>
                     <ColorField
@@ -82,6 +84,7 @@ export default function FillFields({ symbolizer, onSymbolizerChange }: FillField
                     </Col>
                 </Row>
             )}
+            {pattern !== "none" && <p className={fr.cx("fr-hint-text")}>{t("styles.symbols.pattern_background_hint")}</p>}
             <p className={fr.cx("fr-hint-text")}>{t("styles.symbols.fill_offset_hint")}</p>
         </>
     );

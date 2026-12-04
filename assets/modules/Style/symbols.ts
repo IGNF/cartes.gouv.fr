@@ -60,9 +60,6 @@ export const radiusToSize = (radius: Expression<number> | undefined) => {
 };
 export const sizeToRadius = (size: number | undefined) => (size === undefined ? undefined : size / 2);
 
-/** décalage retiré quand les deux valeurs sont nulles ou vides */
-export const toOffset = (x: number | undefined, y: number | undefined): [number, number] | undefined => (x || y ? [x ?? 0, y ?? 0] : undefined);
-
 /** valeur du sélecteur de couleur : « #rrggbbaa » pour une couleur hexadécimale */
 export const toColorValue = (color: string, opacity = 1): string =>
     /^#[0-9a-f]{6}$/i.test(color)
@@ -92,12 +89,14 @@ export const getPattern = (fill: FillSymbolizer): Pattern => {
     return (graphic.kind === "Mark" && PATTERNS.find((pattern) => graphic.wellKnownName === `shape://${pattern}`)) || "custom";
 };
 
-/** motif choisi ; la couleur et la taille du motif précédent sont gardées */
+/** motif choisi ; la couleur et la taille du motif précédent sont gardées, la couleur du fond est retirée */
 export const setPattern = (fill: FillSymbolizer, pattern: Exclude<Pattern, "custom">): FillSymbolizer => {
     if (pattern === "none") return setProperty(fill, "graphicFill", undefined);
     const current = fill.graphicFill?.kind === "Mark" ? fill.graphicFill : undefined;
+    // GeoServer ne dessine pas la couleur d’un fond qui a un motif
+    const { color: _color, fillOpacity: _fillOpacity, ...rest } = fill;
     return {
-        ...fill,
+        ...rest,
         graphicFill: {
             kind: "Mark",
             wellKnownName: `shape://${pattern}`,
