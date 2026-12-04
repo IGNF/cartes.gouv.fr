@@ -4,8 +4,7 @@ import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 import { fr } from "@codegouvfr/react-dsfr";
 import Button from "@codegouvfr/react-dsfr/Button";
 import ToggleSwitch from "@codegouvfr/react-dsfr/ToggleSwitch";
-import { useDrag } from "@/hooks/useDrag";
-import { DragProvider } from "@/contexts/drag";
+import { useDragReorder } from "@/hooks/useDragReorder";
 
 import KeyValueItem, { KeyValues } from "./KeyValueItem";
 import { InputHTMLAttributes } from "react";
@@ -72,7 +71,7 @@ function KeyValueList(props: KeyValueListProps) {
     });
     const keyValueError = get(errors, `${name}.message`) ?? get(errors, `${name}.root.message`);
     const hasError = Boolean(keyValueError);
-    const drag = useDrag(move);
+    const { ref, dragIndex, getOffset } = useDragReorder(fields.length, move);
 
     function handleAdd() {
         append({ key: "", value: "" });
@@ -99,13 +98,16 @@ function KeyValueList(props: KeyValueListProps) {
                     )}
                 />
             </div>
-            <DragProvider value={drag}>
+            <div ref={ref}>
                 {fields.map((field, i) => {
                     return (
                         <KeyValueItem
                             key={field.id}
                             index={i}
+                            active={dragIndex === i}
+                            offset={getOffset(i)}
                             name={name}
+                            onMove={(from, to) => to >= 0 && to < fields.length && move(from, to)}
                             onRemove={remove}
                             valueInputProps={valueInputProps}
                             valueOptions={valueOptions}
@@ -113,7 +115,7 @@ function KeyValueList(props: KeyValueListProps) {
                         />
                     );
                 })}
-            </DragProvider>
+            </div>
             <div>
                 <Button className={fr.cx("fr-mr-1v")} iconId={"fr-icon-add-circle-line"} priority="tertiary" onClick={handleAdd} type="button">
                     Ajouter

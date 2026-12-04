@@ -1,10 +1,9 @@
-import { useDragItem } from "@/hooks/useDrag";
 import { fr } from "@codegouvfr/react-dsfr";
 import Button from "@codegouvfr/react-dsfr/Button";
 import Input from "@codegouvfr/react-dsfr/Input";
 import { tss } from "tss-react";
 import { useFormContext } from "react-hook-form";
-import { InputHTMLAttributes } from "react";
+import { InputHTMLAttributes, KeyboardEvent } from "react";
 import { get } from "@/utils";
 import Select, { SelectProps } from "@codegouvfr/react-dsfr/SelectNext";
 
@@ -17,7 +16,10 @@ export type KeyValues = KeyValue[];
 
 interface KeyValueListProps {
     index: number;
+    active: boolean;
+    offset: number;
     name: string;
+    onMove: (from: number, to: number) => void;
     onRemove: (index: number) => void;
     valueInputProps?: InputHTMLAttributes<HTMLInputElement>;
     valueOptions?: SelectProps.Option[];
@@ -25,9 +27,8 @@ interface KeyValueListProps {
 }
 
 function KeyValueItem(props: KeyValueListProps) {
-    const { index, name, onRemove, valueInputProps, valueOptions = [], valueType = "textInput" } = props;
-    const { dragIndex, ref, startDrag } = useDragItem();
-    const { classes, cx } = useStyles({ active: dragIndex === index });
+    const { index, active, offset, name, onMove, onRemove, valueInputProps, valueOptions = [], valueType = "textInput" } = props;
+    const { classes, cx } = useStyles({ active });
     const {
         formState: { errors },
         register,
@@ -41,8 +42,12 @@ function KeyValueItem(props: KeyValueListProps) {
     const keyError = errorMessage("key");
     const valueError = errorMessage("value");
 
-    function handleMove(index: number) {
-        return (event: { pageY: number }) => startDrag(event, index);
+    function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+        const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (step) {
+            event.preventDefault();
+            onMove(index, index + step);
+        }
     }
 
     function handleRemove(index: number) {
@@ -50,13 +55,14 @@ function KeyValueItem(props: KeyValueListProps) {
     }
 
     return (
-        <div className={cx(fr.cx("fr-pb-1w"), classes.row, classes.drag)} ref={ref}>
+        <div className={cx(fr.cx("fr-pb-1w"), classes.row, classes.drag)} style={{ translate: `0 ${offset}px` }}>
             <div>
                 <Button
                     title="Ordonner"
                     priority={"tertiary no outline"}
                     iconId={"ri-draggable"}
-                    nativeButtonProps={{ onMouseDown: handleMove(index) }}
+                    className={classes.handle}
+                    nativeButtonProps={{ "data-drag-handle": true, onKeyDown: handleKeyDown }}
                     type="button"
                 />
             </div>
@@ -107,6 +113,9 @@ const useStyles = tss.withParams<{ active: boolean }>().create(({ active }) => (
         position: "relative",
         zIndex: active ? 1 : 0,
         scale: active ? 1.01 : 1,
+    },
+    handle: {
+        touchAction: "none",
     },
     row: {
         display: "flex",
