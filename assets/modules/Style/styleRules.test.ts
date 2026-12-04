@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addRule, defaultRule, defaultSymbolizer, duplicateRule, moveRule, nextRuleName, removeRule, toRuleItems } from "./styleRules";
+import { addRule, defaultRule, defaultSymbolizer, symbolKindOf, duplicateRule, moveItem, nextRuleName, removeItem, toRuleItems } from "./styleRules";
 
 const names = (items: ReturnType<typeof toRuleItems>) => items.map((item) => item.rule.name);
 
@@ -16,6 +16,13 @@ describe("defaultSymbolizer", () => {
         [undefined, "Mark"],
     ])("%s → %s", (geometry, kind) => {
         expect(defaultSymbolizer(geometry)).toMatchObject({ kind, color: "#000091" });
+    });
+
+    it("ne donne pas de type pour une géométrie inconnue ou pas encore lue, mais un point par défaut", () => {
+        expect(symbolKindOf("geometry(Geometry)")).toBeUndefined();
+        expect(symbolKindOf(undefined)).toBeUndefined();
+        expect(symbolKindOf("geometry(MultiPoint)")).toBe("Mark");
+        expect(defaultSymbolizer("geometry(Geometry)")).toMatchObject({ kind: "Mark" });
     });
 
     it("nomme la règle", () => {
@@ -46,12 +53,12 @@ describe("opérations sur les règles", () => {
     });
 
     it("supprime", () => {
-        expect(names(removeRule(items, 1))).toEqual(["A", "C"]);
+        expect(names(removeItem(items, 1))).toEqual(["A", "C"]);
     });
 
     it("déplace dans les deux sens sans toucher l’original", () => {
-        expect(names(moveRule(items, 0, 2))).toEqual(["B", "C", "A"]);
-        expect(names(moveRule(items, 2, 0))).toEqual(["C", "A", "B"]);
+        expect(names(moveItem(items, 0, 2))).toEqual(["B", "C", "A"]);
+        expect(names(moveItem(items, 2, 0))).toEqual(["C", "A", "B"]);
         expect(names(items)).toEqual(["A", "B", "C"]);
     });
 });

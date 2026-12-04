@@ -7,11 +7,15 @@ import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
+import { symbolKindOf } from "@/modules/Style/styleRules";
+import SymbolsTab from "./symbols/SymbolsTab";
 
 type RuleModalProps = {
     open: boolean;
     /** copie de travail de la règle, appliquée seulement par « Valider » */
     rule?: Rule;
+    /** colonne géométrique de la table, par exemple « geometry(MultiPolygon) » */
+    geometry?: string;
     onChange: (rule: Rule) => void;
     onApply: () => void;
     onClose: () => void;
@@ -29,8 +33,8 @@ const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
     trigger.focus();
 };
 
-/** modale « Modifier la règle » : nom et prévisualisation ; onglets remplis par les tranches suivantes */
-export default function RuleModal({ open, rule, onChange, onApply, onClose }: RuleModalProps) {
+/** modale « Modifier la règle » : nom, prévisualisation et symboles ; onglets « Filtres » et « Échelle » remplis par les tranches suivantes */
+export default function RuleModal({ open, rule, geometry, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
     const nameId = useId();
@@ -38,13 +42,7 @@ export default function RuleModal({ open, rule, onChange, onApply, onClose }: Ru
     const tabContent = (content: ReactNode) => <div className={classes.panel}>{content}</div>;
 
     return (
-        <GeoStylerContext
-            value={{
-                locale: locale.fr_FR,
-                // symboles d’une table vecteur : ni icône, ni texte, ni image
-                composition: { Editor: { iconEditor: { visibility: false }, textEditor: { visibility: false }, rasterEditor: { visibility: false } } },
-            }}
-        >
+        <GeoStylerContext value={{ locale: locale.fr_FR }}>
             <DsfrAntdConfig>
                 {/* fenêtres antd dans l’onglet actif : hors de la zone qui défile, avant le pied de modale dans l’ordre de tabulation */}
                 <ConfigProvider getPopupContainer={(trigger) => trigger?.closest<HTMLElement>(".ant-tabs-tabpane") ?? document.body}>
@@ -84,12 +82,23 @@ export default function RuleModal({ open, rule, onChange, onApply, onClose }: Ru
                                     <Input id={nameId} value={rule.name} onChange={(event) => onChange({ ...rule, name: event.target.value })} />
                                     <p className={classes.label}>{t("styles.rule_modal.preview")}</p>
                                     <div className={classes.preview} aria-hidden>
-                                        <Renderer symbolizers={rule.symbolizers} />
+                                        {/* objet d’exemple de la géométrie de la table ; inconnue : geostyler suit le premier symbole */}
+                                        <Renderer symbolizers={rule.symbolizers} symbolizerKind={symbolKindOf(geometry)} />
                                     </div>
                                 </div>
                                 <Tabs
                                     items={[
-                                        { key: "symbols", label: t("styles.rule_modal.symbols"), children: tabContent(null) },
+                                        {
+                                            key: "symbols",
+                                            label: t("styles.rule_modal.symbols"),
+                                            children: tabContent(
+                                                <SymbolsTab
+                                                    symbolizers={rule.symbolizers}
+                                                    geometry={geometry}
+                                                    onSymbolizersChange={(symbolizers) => onChange({ ...rule, symbolizers })}
+                                                />
+                                            ),
+                                        },
                                         { key: "filters", label: t("styles.rule_modal.filters"), children: tabContent(null) },
                                         { key: "scale", label: t("styles.rule_modal.scale"), children: tabContent(null) },
                                     ]}

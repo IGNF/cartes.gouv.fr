@@ -153,6 +153,57 @@ const { i18n } = declareComponentKeys<
     | "styles.rule_modal.scale"
     | "styles.rule_modal.cancel"
     | "styles.rule_modal.apply"
+    | "styles.symbols.type"
+    | "styles.symbols.kind_Mark"
+    | "styles.symbols.kind_Line"
+    | "styles.symbols.kind_Fill"
+    | "styles.symbols.not_editable"
+    | "styles.symbols.shape"
+    | "styles.symbols.shape_circle"
+    | "styles.symbols.shape_square"
+    | "styles.symbols.shape_triangle"
+    | "styles.symbols.shape_star"
+    | "styles.symbols.shape_cross"
+    | "styles.symbols.shape_x"
+    | "styles.symbols.mark_color"
+    | "styles.symbols.size"
+    | "styles.symbols.offset_y"
+    | "styles.symbols.rotation"
+    | "styles.symbols.mark_stroke"
+    | "styles.symbols.stroke_width"
+    | "styles.symbols.line_color"
+    | "styles.symbols.dashes"
+    | "styles.symbols.dash_add"
+    | "styles.symbols.cap"
+    | "styles.symbols.cap_butt"
+    | "styles.symbols.cap_round"
+    | "styles.symbols.cap_square"
+    | "styles.symbols.fill_color"
+    | "styles.symbols.outline_color"
+    | "styles.symbols.pattern"
+    | "styles.symbols.pattern_none"
+    | "styles.symbols.pattern_horline"
+    | "styles.symbols.pattern_vertline"
+    | "styles.symbols.pattern_slash"
+    | "styles.symbols.pattern_backslash"
+    | "styles.symbols.pattern_plus"
+    | "styles.symbols.pattern_times"
+    | "styles.symbols.pattern_dot"
+    | "styles.symbols.pattern_custom"
+    | "styles.symbols.pattern_color"
+    | "styles.symbols.pattern_size"
+    | "styles.symbols.fill_offset_hint"
+    | "styles.symbols.pattern_background_hint"
+    | { K: "styles.symbols.color_value"; P: { label: string; color: string; opacity: number }; R: string }
+    | { K: "styles.symbols.dash"; P: { n: number }; R: string }
+    | { K: "styles.symbols.gap"; P: { n: number }; R: string }
+    | { K: "styles.symbols.dash_remove"; P: { n: number }; R: string }
+    | "styles.symbols.add"
+    | "styles.symbols.order_hint"
+    | { K: "styles.symbols.title"; P: { n: number }; R: string }
+    | { K: "styles.symbols.move"; P: { n: number }; R: string }
+    | { K: "styles.symbols.delete"; P: { n: number }; R: string }
+    | { K: "styles.symbols.moved"; P: { position: number; count: number }; R: string }
     | "styles.editor.add"
     | "styles.editor.no_rule"
     | "styles.editor.save"
@@ -386,6 +437,57 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.rule_modal.scale": "Échelle",
     "styles.rule_modal.cancel": "Annuler",
     "styles.rule_modal.apply": "Valider",
+    "styles.symbols.type": "Type",
+    "styles.symbols.kind_Mark": "Point",
+    "styles.symbols.kind_Line": "Ligne",
+    "styles.symbols.kind_Fill": "Surface",
+    "styles.symbols.not_editable": "Symbole non modifiable pour l’instant",
+    "styles.symbols.shape": "Forme",
+    "styles.symbols.shape_circle": "Cercle",
+    "styles.symbols.shape_square": "Carré",
+    "styles.symbols.shape_triangle": "Triangle",
+    "styles.symbols.shape_star": "Étoile",
+    "styles.symbols.shape_cross": "Croix",
+    "styles.symbols.shape_x": "Croix en X",
+    "styles.symbols.mark_color": "Couleur de la forme",
+    "styles.symbols.size": "Taille (px)",
+    "styles.symbols.offset_y": "Décalage vertical (px)",
+    "styles.symbols.rotation": "Rotation (°)",
+    "styles.symbols.mark_stroke": "Bordure",
+    "styles.symbols.stroke_width": "Épaisseur (px)",
+    "styles.symbols.line_color": "Couleur de la ligne",
+    "styles.symbols.dashes": "Tirets",
+    "styles.symbols.dash_add": "Ajouter un tiret",
+    "styles.symbols.cap": "Terminaison",
+    "styles.symbols.cap_butt": "Plate",
+    "styles.symbols.cap_round": "Ronde",
+    "styles.symbols.cap_square": "Carrée",
+    "styles.symbols.fill_color": "Couleur du fond",
+    "styles.symbols.outline_color": "Couleur de la bordure",
+    "styles.symbols.pattern": "Motif",
+    "styles.symbols.pattern_none": "Aucun",
+    "styles.symbols.pattern_horline": "Hachures horizontales",
+    "styles.symbols.pattern_vertline": "Hachures verticales",
+    "styles.symbols.pattern_slash": "Diagonales /",
+    "styles.symbols.pattern_backslash": "Diagonales \\",
+    "styles.symbols.pattern_plus": "Quadrillage (+)",
+    "styles.symbols.pattern_times": "Croisillons (×)",
+    "styles.symbols.pattern_dot": "Points",
+    "styles.symbols.pattern_custom": "Motif personnalisé (importé)",
+    "styles.symbols.pattern_color": "Couleur du motif",
+    "styles.symbols.pattern_size": "Taille du motif (px)",
+    "styles.symbols.fill_offset_hint": "Une surface ne se décale pas : ajoutez un symbole « Ligne » décalé.",
+    "styles.symbols.pattern_background_hint": "Un motif n’a pas de fond : pour un fond coloré, ajoutez un symbole « Surface » placé avant celui-ci.",
+    "styles.symbols.color_value": ({ label, color, opacity }) => `${label} : ${color}, opacité ${opacity} %`,
+    "styles.symbols.dash": ({ n }) => `Tiret ${n} (px)`,
+    "styles.symbols.gap": ({ n }) => `Espace ${n} (px)`,
+    "styles.symbols.dash_remove": ({ n }) => `Retirer le tiret ${n}`,
+    "styles.symbols.add": "Ajouter un symbole",
+    "styles.symbols.order_hint": "Les symboles sont dessinés de haut en bas : le dernier recouvre les autres.",
+    "styles.symbols.title": ({ n }) => `Symbole ${n}`,
+    "styles.symbols.move": ({ n }) => `Déplacer le symbole ${n} (flèches haut et bas au clavier)`,
+    "styles.symbols.delete": ({ n }) => `Supprimer le symbole ${n}`,
+    "styles.symbols.moved": ({ position, count }) => `Symbole déplacé en position ${position} sur ${count}`,
     "styles.editor.add": "Ajouter un style",
     "styles.editor.no_rule": "Ajoutez au moins une règle pour enregistrer le style.",
     "styles.editor.save": "Enregistrer",
@@ -620,6 +722,57 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.rule_modal.scale": "Scale",
     "styles.rule_modal.cancel": "Cancel",
     "styles.rule_modal.apply": "Apply",
+    "styles.symbols.type": "Type",
+    "styles.symbols.kind_Mark": "Point",
+    "styles.symbols.kind_Line": "Line",
+    "styles.symbols.kind_Fill": "Polygon",
+    "styles.symbols.not_editable": "This symbol cannot be edited yet",
+    "styles.symbols.shape": "Shape",
+    "styles.symbols.shape_circle": "Circle",
+    "styles.symbols.shape_square": "Square",
+    "styles.symbols.shape_triangle": "Triangle",
+    "styles.symbols.shape_star": "Star",
+    "styles.symbols.shape_cross": "Cross",
+    "styles.symbols.shape_x": "X",
+    "styles.symbols.mark_color": "Shape color",
+    "styles.symbols.size": "Size (px)",
+    "styles.symbols.offset_y": "Vertical offset (px)",
+    "styles.symbols.rotation": "Rotation (°)",
+    "styles.symbols.mark_stroke": "Border",
+    "styles.symbols.stroke_width": "Width (px)",
+    "styles.symbols.line_color": "Line color",
+    "styles.symbols.dashes": "Dashes",
+    "styles.symbols.dash_add": "Add a dash",
+    "styles.symbols.cap": "Line end",
+    "styles.symbols.cap_butt": "Flat",
+    "styles.symbols.cap_round": "Round",
+    "styles.symbols.cap_square": "Square",
+    "styles.symbols.fill_color": "Fill color",
+    "styles.symbols.outline_color": "Border color",
+    "styles.symbols.pattern": "Pattern",
+    "styles.symbols.pattern_none": "None",
+    "styles.symbols.pattern_horline": "Horizontal hatching",
+    "styles.symbols.pattern_vertline": "Vertical hatching",
+    "styles.symbols.pattern_slash": "Diagonals /",
+    "styles.symbols.pattern_backslash": "Diagonals \\",
+    "styles.symbols.pattern_plus": "Grid (+)",
+    "styles.symbols.pattern_times": "Crosshatch (×)",
+    "styles.symbols.pattern_dot": "Dots",
+    "styles.symbols.pattern_custom": "Custom pattern (imported)",
+    "styles.symbols.pattern_color": "Pattern color",
+    "styles.symbols.pattern_size": "Pattern size (px)",
+    "styles.symbols.fill_offset_hint": "A polygon cannot be offset: add an offset “Line” symbol.",
+    "styles.symbols.pattern_background_hint": "A pattern has no background: for a colored background, add a “Polygon” symbol before this one.",
+    "styles.symbols.color_value": ({ label, color, opacity }) => `${label}: ${color}, opacity ${opacity}%`,
+    "styles.symbols.dash": ({ n }) => `Dash ${n} (px)`,
+    "styles.symbols.gap": ({ n }) => `Gap ${n} (px)`,
+    "styles.symbols.dash_remove": ({ n }) => `Remove dash ${n}`,
+    "styles.symbols.add": "Add a symbol",
+    "styles.symbols.order_hint": "Symbols are drawn from top to bottom: the last one covers the others.",
+    "styles.symbols.title": ({ n }) => `Symbol ${n}`,
+    "styles.symbols.move": ({ n }) => `Move symbol ${n} (up and down arrow keys)`,
+    "styles.symbols.delete": ({ n }) => `Delete symbol ${n}`,
+    "styles.symbols.moved": ({ position, count }) => `Symbol moved to position ${position} of ${count}`,
     "styles.editor.add": "Add a style",
     "styles.editor.no_rule": "Add at least one rule to save the style.",
     "styles.editor.save": "Save",

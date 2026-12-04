@@ -19,6 +19,7 @@ import unreadableFilterQml from "./__fixtures__/unreadable-filter.qml?raw";
 import otherValuesQml from "./__fixtures__/other-values-category.qml?raw";
 import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
 import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
+import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -316,5 +317,16 @@ describe("writeTableSld", () => {
         const sld = await writeTableSld({ ...style, rules: [rule] }, "autre_table");
         expect(validateSld(sld, "autre_table")).toEqual([]);
         expect(sld).toContain("<ogc:PropertyName>nature</ogc:PropertyName>");
+    });
+
+    // l’Entrepôt refuse Displacement en 1.0.0 : le décalage d’un point est jeté
+    it("jette le décalage d’un point, garde celui d’une ligne et le motif d’une surface en SLD 1.0.0", async () => {
+        const { style } = converted(await convertToSld(symbolsSld, "sld", "symboles", "fr"));
+        const sld = await writeTableSld(style, "symboles");
+
+        expect(validateSld(sld, "symboles")).toEqual([]);
+        expect(sld).not.toContain("Displacement");
+        expect(sld).toContain("<PerpendicularOffset>5</PerpendicularOffset>");
+        expect(sld).toContain("<WellKnownName>shape://slash</WellKnownName>");
     });
 });

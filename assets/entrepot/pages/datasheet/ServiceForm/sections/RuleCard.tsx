@@ -3,9 +3,9 @@ import Button from "@codegouvfr/react-dsfr/Button";
 import { Renderer } from "geostyler";
 import { CqlParser } from "geostyler-cql-parser";
 import { type Rule } from "geostyler-style";
-import { type KeyboardEvent } from "react";
 import { tss } from "tss-react";
 
+import { moveOnArrowKey } from "@/hooks/useDragReorder";
 import { useLang, useTranslation } from "@/i18n";
 
 const cqlParser = new CqlParser();
@@ -23,7 +23,8 @@ const filterText = (filter: Rule["filter"]): string | undefined => {
 type RuleCardProps = {
     rule: Rule;
     index: number;
-    transitionName: string;
+    /** absent quand une modale est ouverte : une carte nommée serait dessinée par-dessus pendant une transition */
+    transitionName?: string;
     /** carte saisie par la poignée */
     active: boolean;
     offset: number;
@@ -58,12 +59,7 @@ export default function RuleCard({ rule, index, transitionName, active, offset, 
                 className={classes.handle}
                 nativeButtonProps={{
                     "data-drag-handle": true,
-                    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
-                        const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-                        if (!step) return;
-                        event.preventDefault();
-                        onMove(index, index + step);
-                    },
+                    onKeyDown: (event) => moveOnArrowKey(event, index, onMove),
                 }}
             />
             <div className={classes.preview} aria-hidden>

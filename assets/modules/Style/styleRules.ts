@@ -1,14 +1,18 @@
 import { type Rule, type Symbolizer } from "geostyler-style";
 
-const DEFAULT_COLOR = "#000091";
+import { defaultSymbolizerOfKind, type SymbolKind } from "./symbols";
 
-/** symbole par défaut selon le type de la colonne géométrique, par exemple « geometry(MultiPolygon) » ; point si illisible */
-export const defaultSymbolizer = (geometry?: string): Symbolizer => {
+/** type de symbole d’une colonne géométrique, par exemple « geometry(MultiPolygon) » ; rien si le type est inconnu ou pas encore lu */
+export const symbolKindOf = (geometry?: string): SymbolKind | undefined => {
     const type = geometry?.match(/^geometry\(([^,)]*)/i)?.[1] ?? "";
-    if (/polygon|surface/i.test(type)) return { kind: "Fill", color: DEFAULT_COLOR };
-    if (/line|curve/i.test(type)) return { kind: "Line", color: DEFAULT_COLOR, width: 2 };
-    return { kind: "Mark", wellKnownName: "circle", color: DEFAULT_COLOR, radius: 5 };
+    if (/polygon|surface/i.test(type)) return "Fill";
+    if (/line|curve/i.test(type)) return "Line";
+    if (/point/i.test(type)) return "Mark";
+    return undefined;
 };
+
+/** symbole par défaut selon la géométrie de la table ; point si elle est inconnue */
+export const defaultSymbolizer = (geometry?: string): Symbolizer => defaultSymbolizerOfKind(symbolKindOf(geometry) ?? "Mark");
 
 export const defaultRule = (name: string, geometry?: string): Rule => ({ name, symbolizers: [defaultSymbolizer(geometry)] });
 
@@ -37,9 +41,9 @@ export const nextRuleName = (items: RuleItem[], format: (n: number) => string): 
     return format(2 * items.length + 1);
 };
 
-export const removeRule = (items: RuleItem[], index: number): RuleItem[] => items.filter((_, i) => i !== index);
+export const removeItem = <T>(items: T[], index: number): T[] => items.filter((_, i) => i !== index);
 
-export const moveRule = (items: RuleItem[], from: number, to: number): RuleItem[] => {
+export const moveItem = <T>(items: T[], from: number, to: number): T[] => {
     const moved = [...items];
     moved.splice(to, 0, ...moved.splice(from, 1));
     return moved;

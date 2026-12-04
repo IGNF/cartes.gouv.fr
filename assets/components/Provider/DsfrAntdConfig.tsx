@@ -16,8 +16,13 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
     const { classes } = useStyles();
 
     const { decisions, options } = fr.colors.getHex({ isDark });
-    // fond des champs « filled » : celui des champs DSFR
-    const filledField = { colorFillTertiary: decisions.background.contrast.grey.default, colorFillSecondary: decisions.background.contrast.grey.hover };
+    // champs DSFR : fond « filled », 40 px de haut, 16 px de marge intérieure
+    const filledField = {
+        colorFillTertiary: decisions.background.contrast.grey.default,
+        colorFillSecondary: decisions.background.contrast.grey.hover,
+        controlHeight: 40,
+        paddingInline: 16,
+    };
 
     return (
         <ConfigProvider
@@ -120,7 +125,8 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                     Tabs: { horizontalItemPadding: "8px 16px", horizontalItemGutter: 4, titleFontSize: 16 },
                     Input: filledField,
                     InputNumber: filledField,
-                    Select: filledField,
+                    // le sélecteur retire l’épaisseur de bordure de paddingSM
+                    Select: { ...filledField, paddingSM: 17 },
                     // Input: {
                     //     padding: 16,
                     //     paddingBlock: 8,
