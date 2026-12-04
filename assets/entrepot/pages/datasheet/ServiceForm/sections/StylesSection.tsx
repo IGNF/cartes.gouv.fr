@@ -32,13 +32,22 @@ const StyleEditor = lazy(() => import("./StyleEditor"));
 const STYLE_MAX_SIZE = 5 * 1024 * 1024;
 
 type StyleFileInfo = { sourceName: string } & (
-    { kind: "intact"; rewritten: boolean } | { kind: "converted"; style: Style; report: ConversionReport } | { kind: "edited"; style: Style }
+    | { kind: "intact"; rewritten: boolean }
+    | { kind: "converted"; style: Style; report: ConversionReport }
+    // le rapport de la conversion ou de la relecture reste : ses pertes sont toujours dans le fichier
+    | { kind: "edited"; style: Style; report?: RowReport }
 );
 
 // fichier du formulaire → fichier choisi : les valeurs du formulaire restent un simple File, le rapport survit à une table décochée puis recochée
 const styleFiles = new WeakMap<File, StyleFileInfo>();
 
-type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" };
+type RowRefusal = ConversionRefusal | { code: "too_large" } | { code: "encoding" } | { code: "download" };
+
+/** rapport affiché sur la ligne : conversion au dépôt, ou relecture d’un SLD 1.0.0 pour l’édition */
+type RowReport = { intro: "converted" | "edit_lossy"; report: ConversionReport };
+
+const fileReport = (info: StyleFileInfo | undefined): RowReport | undefined =>
+    info?.kind === "converted" ? { intro: "converted", report: info.report } : info?.kind === "edited" ? info.report : undefined;
 
 // déclaration XML en UTF-8, ajoutée si absente : sans elle, le serveur prend le fichier pour du HTML
 const withUtf8Declaration = (text: string) => {
@@ -87,7 +96,10 @@ const prepareStyleFile = async (file: File, tableName: string, lang: Language): 
     return { file: converted };
 };
 
-const removeConfirmModal = createModal({ id: "style-remove-confirm", isOpenedByDefault: false });
+const lossConfirmModal = createModal({ id: "style-loss-confirm", isOpenedByDefault: false });
+
+/** perte d’un brouillon modifié : retrait du style ou annulation de l’édition */
+type LossKind = "remove" | "cancel";
 
 type StylesSectionProps = {
     /** modification : entrepôt du flux, pour télécharger le style enregistré d’une table */
@@ -102,15 +114,17 @@ export default function StylesSection({ datastoreId, geometries }: StylesSection
     const { control } = useFormContext<ServiceFormValues>();
     const tables = useWatch({ control, name: "tables" });
     const { classes } = useStyles();
-    const pendingRemoval = useRef<{ remove: () => void; trigger: HTMLElement }>(undefined);
-    const confirmRemoval = (remove: () => void, trigger: HTMLElement) => {
-        pendingRemoval.current = { remove, trigger };
-        removeConfirmModal.open();
+    const pendingLoss = useRef<{ discard: () => void; trigger: HTMLElement }>(undefined);
+    const [lossKind, setLossKind] = useState<LossKind>("remove");
+    const confirmLoss = (kind: LossKind, discard: () => void, trigger: HTMLElement) => {
+        pendingLoss.current = { discard, trigger };
+        setLossKind(kind);
+        lossConfirmModal.open();
     };
-    // la modale est ouverte par code : DSFR ne rend pas le focus au bouton ; après un retrait, il a disparu
-    useIsModalOpen(removeConfirmModal, {
+    // la modale est ouverte par code : DSFR ne rend pas le focus au bouton ; après confirmation, il a disparu
+    useIsModalOpen(lossConfirmModal, {
         onConceal: () => {
-            const trigger = pendingRemoval.current?.trigger;
+            const trigger = pendingLoss.current?.trigger;
             requestAnimationFrame(() => trigger?.isConnected && trigger.focus());
         },
     });
@@ -133,22 +147,22 @@ export default function StylesSection({ datastoreId, geometries }: StylesSection
                             index={index}
                             tableName={table.native_name}
                             geometry={geometries?.[table.native_name]}
-                            confirmRemoval={confirmRemoval}
+                            confirmLoss={confirmLoss}
                             savedStyle={datastoreId && table.saved_style_id ? { datastoreId, staticId: table.saved_style_id } : undefined}
                         />
                     ) : null
                 )}
             </ul>
             {createPortal(
-                <removeConfirmModal.Component
-                    title={t("styles.remove_confirm.title")}
+                <lossConfirmModal.Component
+                    title={t(`styles.${lossKind}_confirm.title`)}
                     buttons={[
-                        { children: t("styles.remove_confirm.no"), doClosesModal: true, priority: "secondary" },
-                        { children: t("styles.remove_confirm.yes"), onClick: () => pendingRemoval.current?.remove(), doClosesModal: true },
+                        { children: t(`styles.${lossKind}_confirm.no`), doClosesModal: true, priority: "secondary" },
+                        { children: t(`styles.${lossKind}_confirm.yes`), onClick: () => pendingLoss.current?.discard(), doClosesModal: true },
                     ]}
                 >
                     {t("styles.remove_confirm.body")}
-                </removeConfirmModal.Component>,
+                </lossConfirmModal.Component>,
                 document.body
             )}
         </div>
@@ -160,17 +174,17 @@ type StyleRowProps = {
     tableName: string;
     geometry?: string;
     /** demande confirmation avant de perdre un brouillon modifié */
-    confirmRemoval: (remove: () => void, trigger: HTMLElement) => void;
+    confirmLoss: (kind: LossKind, discard: () => void, trigger: HTMLElement) => void;
     /** style enregistré, gardé tant qu’aucun nouveau fichier n’est choisi */
     savedStyle?: { datastoreId: string; staticId: string };
 };
 
 /** style ouvert dans l’éditeur ; le rapport accompagne un SLD 1.0.0 relu pour l’édition */
-type Draft = { items: RuleItem[]; dirty: boolean; sourceName: string; report?: ConversionReport };
+type Draft = { items: RuleItem[]; dirty: boolean; sourceName: string; report?: RowReport };
 
-function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: StyleRowProps) {
+function StyleRow({ index, tableName, geometry, confirmLoss, savedStyle }: StyleRowProps) {
     const { t } = useTranslation("ServiceForm");
-    const { control } = useFormContext<ServiceFormValues>();
+    const { control, formState, getValues, setValue, trigger, unregister } = useFormContext<ServiceFormValues>();
     const { classes } = useStyles();
     const inputRef = useRef<HTMLInputElement>(null);
     const browseRef = useRef<HTMLButtonElement | null>(null);
@@ -180,6 +194,16 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
     const [refusal, setRefusal] = useState<{ refusal: RowRefusal; format?: "qml" }>();
     const [converting, setConverting] = useState(false);
     const [draft, setDraft] = useState<Draft>();
+    // un brouillon modifié bloque l’envoi du formulaire, avec une erreur sur la ligne, et marque le formulaire modifié pour la confirmation avant de quitter
+    const updateDraft = (next: Draft | undefined) => {
+        setDraft(next);
+        const dirty = Boolean(next?.dirty);
+        if (dirty === Boolean(getValues(`tables.${index}.style_draft`))) return;
+        // retirer la clé plutôt que la passer à false : le formulaire redevient égal à ses valeurs initiales
+        if (dirty) setValue(`tables.${index}.style_draft`, true, { shouldDirty: true });
+        else unregister(`tables.${index}.style_draft`);
+        if (formState.isSubmitted) void trigger(`tables.${index}.style`);
+    };
     const [saving, setSaving] = useState(false);
     const [saveFailed, setSaveFailed] = useState(false);
     // un choix plus récent ou un retrait rend caduque une conversion en cours
@@ -217,46 +241,56 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
         }
         setFile(onChange, onBlur, prepared.file);
         const info = styleFiles.get(prepared.file);
-        if (info?.kind === "converted") setDraft({ items: toRuleItems(info.style.rules), dirty: false, sourceName: info.sourceName });
+        if (info?.kind === "converted") updateDraft({ items: toRuleItems(info.style.rules), dirty: false, sourceName: info.sourceName });
     };
     const closeEditor = () => {
         // un enregistrement en cours ne doit plus écrire dans le formulaire
         attempt.current++;
         setSaving(false);
-        setDraft(undefined);
+        updateDraft(undefined);
         setSaveFailed(false);
         // l’éditeur disparaît : le focus revient sur « Modifier »
         requestAnimationFrame(() => editRef.current?.focus());
     };
     const create = () =>
-        setDraft({ items: toRuleItems([defaultRule(t("styles.editor.rule_name", { n: 1 }), geometry)]), dirty: true, sourceName: `${tableName}.sld` });
+        updateDraft({ items: toRuleItems([defaultRule(t("styles.editor.rule_name", { n: 1 }), geometry)]), dirty: true, sourceName: `${tableName}.sld` });
     // un style converti ou édité s’ouvre tel quel ; un SLD 1.0.0, déposé ou publié, est relu par la conversion
     const edit = async (file: File | undefined) => {
         const info = file && styleFiles.get(file);
         if (info && info.kind !== "intact") {
-            setDraft({ items: toRuleItems(info.style.rules), dirty: false, sourceName: info.sourceName });
+            updateDraft({ items: toRuleItems(info.style.rules), dirty: false, sourceName: info.sourceName });
             return;
         }
         const current = ++attempt.current;
         setRefusal(undefined);
         setConverting(true);
-        let result: ConversionResult;
+        let text: string | undefined;
         try {
-            const text = file ? await file.text() : savedStyle ? await api.statics.download(savedStyle.datastoreId, savedStyle.staticId) : "";
-            result = await convertToSld(text, "sld", tableName, lang);
+            text = file ? await file.text() : savedStyle ? await api.statics.download(savedStyle.datastoreId, savedStyle.staticId) : "";
         } catch (error) {
-            console.warn("Style reading failed", error);
-            result = { refusal: { code: "failed" } };
+            console.warn("Style download failed", error);
+        }
+        let result: ConversionResult | { refusal: RowRefusal };
+        if (text === undefined) {
+            // un fichier local illisible relève du message de conversion
+            result = { refusal: { code: file ? "failed" : "download" } };
+        } else {
+            try {
+                result = await convertToSld(text, "sld", tableName, lang);
+            } catch (error) {
+                console.warn("Style reading failed", error);
+                result = { refusal: { code: "failed" } };
+            }
         }
         if (current !== attempt.current) return;
         setConverting(false);
         if ("refusal" in result) setRefusal({ refusal: result.refusal });
         else {
             const sourceName = info?.sourceName ?? file?.name ?? t("styles.current_name");
-            setDraft({ items: toRuleItems(result.style.rules), dirty: false, sourceName, report: result.report });
+            updateDraft({ items: toRuleItems(result.style.rules), dirty: false, sourceName, report: { intro: "edit_lossy", report: result.report } });
         }
     };
-    const save = async (onChange: (file: File | undefined) => void, onBlur: () => void) => {
+    const save = async (onChange: (file: File | undefined) => void, onBlur: () => void, previous: File | undefined) => {
         if (!draft) return;
         // sans modification, le fichier reste tel quel : un SLD 1.0.0 part octet pour octet, un fichier converti garde son rapport
         if (!draft.dirty) {
@@ -280,7 +314,12 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
             return;
         }
         const file = new File([sld], `${tableName}.sld`, { type: "application/xml" });
-        styleFiles.set(file, { sourceName: draft.sourceName, kind: "edited", style });
+        styleFiles.set(file, {
+            sourceName: draft.sourceName,
+            kind: "edited",
+            style,
+            report: draft.report ?? fileReport(previous && styleFiles.get(previous)),
+        });
         setFile(onChange, onBlur, file);
         closeEditor();
     };
@@ -291,6 +330,8 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
             name={`tables.${index}.style`}
             render={({ field, fieldState: { error } }) => {
                 const info = field.value && styleFiles.get(field.value);
+                // pendant l’édition d’un SLD 1.0.0, le rapport de sa relecture
+                const report = draft?.report ?? fileReport(info);
                 return (
                     <li className={classes.row}>
                         <span
@@ -371,13 +412,13 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
                                             setConverting(false);
                                             setSaving(false);
                                             setRefusal(undefined);
-                                            setDraft(undefined);
+                                            updateDraft(undefined);
                                             setSaveFailed(false);
                                             setFile(field.onChange, field.onBlur, undefined);
                                             // le bouton cliqué disparaît : le focus revient sur « Parcourir… »
                                             requestAnimationFrame(() => browseRef.current?.focus());
                                         };
-                                        if (draft?.dirty) confirmRemoval(remove, event.currentTarget);
+                                        if (draft?.dirty) confirmLoss("remove", remove, event.currentTarget);
                                         else remove();
                                     }}
                                 />
@@ -402,7 +443,7 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
                                     severity="error"
                                     small
                                     description={
-                                        field.value || savedStyle
+                                        (field.value || savedStyle) && refusal.refusal.code !== "download"
                                             ? `${refusalMessage(t, refusal.refusal, refusal.format)} ${t("styles.refusal.previous_kept")}`
                                             : refusalMessage(t, refusal.refusal, refusal.format)
                                     }
@@ -415,8 +456,7 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
                                     description={info.rewritten ? `${t("styles.intact")} ${t("styles.rewritten")}` : t("styles.intact")}
                                 />
                             )}
-                            {info?.kind === "converted" && <ReportAlert intro={t("styles.converted")} report={info.report} />}
-                            {draft?.report && <ReportAlert intro={t("styles.edit_lossy")} report={draft.report} />}
+                            {report && <ReportAlert {...report} />}
                         </div>
                         {draft && (
                             <Suspense fallback={<p className={fr.cx("fr-text--sm")}>{t("styles.editor.loading")}</p>}>
@@ -424,11 +464,11 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
                                     tableName={tableName}
                                     geometry={geometry}
                                     items={draft.items}
-                                    onItemsChange={(items) => setDraft({ ...draft, items, dirty: true })}
+                                    onItemsChange={(items) => updateDraft({ ...draft, items, dirty: true })}
                                     saving={saving}
                                     saveFailed={saveFailed}
-                                    onSave={() => void save(field.onChange, field.onBlur)}
-                                    onCancel={closeEditor}
+                                    onSave={() => void save(field.onChange, field.onBlur, field.value)}
+                                    onCancel={(trigger) => (draft.dirty ? confirmLoss("cancel", closeEditor, trigger) : closeEditor())}
                                 />
                             </Suspense>
                         )}
@@ -447,7 +487,7 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
 
 type T = ReturnType<typeof useTranslation<"ServiceForm">>["t"];
 
-function ReportAlert({ intro, report }: { intro: string; report: ConversionReport }) {
+function ReportAlert({ intro, report }: RowReport) {
     const { t } = useTranslation("ServiceForm");
     return (
         <Alert
@@ -455,7 +495,7 @@ function ReportAlert({ intro, report }: { intro: string; report: ConversionRepor
             small
             description={
                 <>
-                    {intro}
+                    {t(intro === "converted" ? "styles.converted" : "styles.edit_lossy")}
                     {report.keptRules < report.sourceRules && (
                         <> {t("styles.rules_lost", { lost: report.sourceRules - report.keptRules, total: report.sourceRules })}</>
                     )}
@@ -496,6 +536,8 @@ const refusalMessage = (t: T, refusal: RowRefusal, format?: "qml"): string => {
             return t("styles.refusal.encoding");
         case "failed":
             return t(format === "qml" ? "styles.refusal.qml_failed" : "styles.refusal.failed");
+        case "download":
+            return t("styles.download_error");
     }
 };
 

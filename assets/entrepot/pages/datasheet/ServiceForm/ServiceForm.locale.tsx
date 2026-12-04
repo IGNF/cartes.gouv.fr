@@ -122,6 +122,9 @@ const { i18n } = declareComponentKeys<
     | "styles.remove_confirm.body"
     | "styles.remove_confirm.yes"
     | "styles.remove_confirm.no"
+    | "styles.cancel_confirm.title"
+    | "styles.cancel_confirm.yes"
+    | "styles.cancel_confirm.no"
     | { K: "styles.editor.title"; P: { table: string }; R: string }
     | "styles.editor.loading"
     | "styles.editor.view"
@@ -201,6 +204,7 @@ const { i18n } = declareComponentKeys<
     | "validation.table.description.required"
     | "validation.description.required"
     | "validation.table.style.required"
+    | "validation.table.style.unsaved"
     | "validation.table.style.extension"
     | "validation.table.style.empty"
     | "validation.table.style.unreadable"
@@ -351,6 +355,9 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.remove_confirm.body": "Les modifications non enregistrées seront perdues.",
     "styles.remove_confirm.yes": "Retirer",
     "styles.remove_confirm.no": "Annuler",
+    "styles.cancel_confirm.title": "Abandonner les modifications ?",
+    "styles.cancel_confirm.yes": "Abandonner",
+    "styles.cancel_confirm.no": "Continuer l’édition",
     "styles.editor.title": ({ table }) => `Style de la table ${table}`,
     "styles.editor.loading": "Chargement de l’éditeur…",
     "styles.editor.view": "Affichage",
@@ -434,6 +441,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "validation.table.description.required": "Le résumé de la table est obligatoire",
     "validation.description.required": "La description du flux est obligatoire",
     "validation.table.style.required": "Le fichier de style de la table est obligatoire",
+    "validation.table.style.unsaved": "Enregistrez ou annulez les modifications du style de la table",
     "validation.table.style.extension": "Le fichier de style doit être au format SLD ou QML",
     "validation.table.style.empty": "Le fichier de style est vide",
     "validation.table.style.unreadable": "Le fichier de style n’a pas pu être lu : choisissez-le à nouveau",
@@ -581,6 +589,9 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.remove_confirm.body": "Unsaved changes will be lost.",
     "styles.remove_confirm.yes": "Remove",
     "styles.remove_confirm.no": "Cancel",
+    "styles.cancel_confirm.title": "Discard the changes?",
+    "styles.cancel_confirm.yes": "Discard",
+    "styles.cancel_confirm.no": "Keep editing",
     "styles.editor.title": ({ table }) => `Style of table ${table}`,
     "styles.editor.loading": "Loading the editor…",
     "styles.editor.view": "View",
@@ -663,6 +674,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "validation.table.description.required": "The table summary is required",
     "validation.description.required": "The service description is required",
     "validation.table.style.required": "The table style file is required",
+    "validation.table.style.unsaved": "Save or cancel the changes to the table style",
     "validation.table.style.extension": "The style file must be an SLD or QML file",
     "validation.table.style.empty": "The style file is empty",
     "validation.table.style.unreadable": "The style file could not be read: select it again",

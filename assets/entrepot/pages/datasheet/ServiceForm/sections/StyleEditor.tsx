@@ -24,7 +24,8 @@ export type StyleEditorProps = {
     saving: boolean;
     saveFailed: boolean;
     onSave: () => void;
-    onCancel: () => void;
+    /** reçoit le bouton cliqué, qui reprend le focus si l’utilisateur continue l’édition */
+    onCancel: (trigger: HTMLElement) => void;
 };
 
 /** éditeur du style d’une table, sous sa ligne : le brouillon appartient à la ligne, rien n’est écrit dans le formulaire avant « Enregistrer » */
@@ -147,7 +148,7 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                 alignment="right"
                 className={fr.cx("fr-mt-2w")}
                 buttons={[
-                    { children: t("styles.editor.cancel"), priority: "secondary", type: "button", onClick: () => onCancel() },
+                    { children: t("styles.editor.cancel"), priority: "secondary", type: "button", onClick: (event) => onCancel(event.currentTarget) },
                     {
                         children: t("styles.editor.save"),
                         type: "button",

@@ -170,6 +170,8 @@ const buildServiceFormObject = ({
             style: z.instanceof(File).optional(),
             // modification WMS vecteur : fichier de style enregistré, gardé sans nouveau fichier
             saved_style_id: z.string().optional(),
+            // éditeur de style ouvert avec des modifications non enregistrées
+            style_draft: z.boolean().optional(),
             // modification : table enregistrée absente de la base, affichée mais non cochable
             missing: z.boolean().optional(),
             // WMS vecteur : attributs affichés dans l’infobulle
@@ -181,7 +183,9 @@ const buildServiceFormObject = ({
         .superRefine(async (table, ctx) => {
             if (!table.selected) return;
             if (type === "wms") {
-                if (table.style === undefined) {
+                if (table.style_draft) {
+                    ctx.addIssue({ code: "custom", path: ["style"], message: t("validation.table.style.unsaved") });
+                } else if (table.style === undefined) {
                     if (table.saved_style_id === undefined) ctx.addIssue({ code: "custom", path: ["style"], message: t("validation.table.style.required") });
                 } else if (!table.style.name.toLowerCase().endsWith(".sld")) {
                     ctx.addIssue({ code: "custom", path: ["style"], message: t("validation.table.style.extension") });

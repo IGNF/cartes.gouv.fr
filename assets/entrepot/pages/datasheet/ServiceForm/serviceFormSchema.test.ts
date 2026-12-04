@@ -163,6 +163,10 @@ describe("buildServiceFormSchema", () => {
             expect(await issueMessages(wms({}, "a".repeat(1000)), undefined, "wms")).toEqual({});
         });
 
+        it("bloque l’envoi tant qu’un éditeur de style a des modifications non enregistrées", async () => {
+            expect(await issueMessages(wms({ style_draft: true }), undefined, "wms")).toEqual({ "tables.0.style": "validation.table.style.unsaved" });
+        });
+
         it("exige un fichier .sld conforme par table cochée", async () => {
             expect(await issueMessages(wms({ style: undefined }), undefined, "wms")).toEqual({ "tables.0.style": "validation.table.style.required" });
             expect(await issueMessages(wms({ style: new File([sld()], "communes.qml") }), undefined, "wms")).toEqual({
