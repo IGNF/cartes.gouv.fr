@@ -1,0 +1,254 @@
+import SldStyleParser from "geostyler-sld-parser";
+import { isFilter, type Rule, type Style, type Symbolizer, type UnsupportedProperties } from "geostyler-style";
+
+import { type Language } from "@/i18n";
+
+import { qgisParser, sldParser } from "./parsers";
+
+export type ConvertibleStyleFormat = "sld" | "qml";
+
+/** perte nommée par sa règle quand elle en a une : une clé du catalogue, ou le texte brut de geostyler */
+export type StyleLoss = { rule?: string } & (
+    | { key: "sprite" | "empty_symbol" | "filter" | "inline_image" | "else_rule" | "hidden" | "other_values" | "merged_category" | "opacity" | "unit" }
+    | { raw: string }
+);
+
+export type ConversionReport = {
+    /** règles du fichier source, comptées dans le XML */
+    sourceRules: number;
+    keptRules: number;
+    losses: StyleLoss[];
+};
+
+export type ConversionRefusal =
+    | { code: "sld_error"; message: string }
+    | { code: "malformed" }
+    | { code: "sld_layers" }
+    | { code: "qml_symbol"; symbol: string }
+    | { code: "qml_empty" }
+    | { code: "nothing_left"; losses: StyleLoss[] }
+    | { code: "failed" };
+
+export type ConversionResult = { sld: string; style: Style; report: ConversionReport } | { refusal: ConversionRefusal };
+
+const failed = (detail: unknown): ConversionResult => {
+    console.warn("Style conversion failed", detail);
+    return { refusal: { code: "failed" } };
+};
+
+const childRules = (parent: Element | null | undefined) => Array.from(parent?.children ?? []).filter((child) => child.localName === "rule");
+
+type RuleFlag = "else_rule" | "hidden" | "other_values" | "merged_category";
+
+// shortcut: geostyler-qgis-parser rend mal ELSE, éléments masqués, « autres valeurs » et catégories fusionnées ; repérés par position pour être retirés, à revoir quand il les gère
+const inspectQmlRenderer = (renderer: Element): { flags: Map<number, RuleFlag>; filtered: Set<number>; labels: Map<number, string> } => {
+    const flags = new Map<number, RuleFlag>();
+    // geostyler nomme une catégorie fusionnée « attribut = undefined »
+    const labels = new Map<number, string>();
+    const filtered = new Set<number>();
+    const rules = childRules(Array.from(renderer.children).find((child) => child.localName === "rules"));
+    rules.forEach((rule, index) => {
+        const filter = rule.getAttribute("filter")?.trim();
+        if (rule.getAttribute("checkstate") === "0") flags.set(index, "hidden");
+        else if (filter?.toUpperCase() === "ELSE") flags.set(index, "else_rule");
+        else if (filter) filtered.add(index);
+    });
+    Array.from(renderer.getElementsByTagName("category")).forEach((category, index) => {
+        if (category.getAttribute("render") === "false") flags.set(index, "hidden");
+        else if (!category.hasAttribute("value")) {
+            flags.set(index, "merged_category");
+            labels.set(index, category.getAttribute("label") ?? "");
+        } else if (category.getAttribute("value") === "") flags.set(index, "other_values");
+    });
+    Array.from(renderer.getElementsByTagName("range")).forEach((range, index) => {
+        if (range.getAttribute("render") === "false") flags.set(index, "hidden");
+    });
+    return { flags, filtered, labels };
+};
+
+// shortcut: geostyler-sld-parser perd ElseFilter, la règle dessinerait tout ; repérée par position pour être retirée, à revoir quand il le lit
+const sldElseRules = (doc: Document) =>
+    new Map(
+        Array.from(doc.getElementsByTagNameNS("*", "Rule")).flatMap((rule, index): [number, RuleFlag][] =>
+            Array.from(rule.children).some((child) => child.localName === "ElseFilter") ? [[index, "else_rule"]] : []
+        )
+    );
+
+// règles dessinées par QGIS : règles affichées avec un symbole à toute profondeur, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
+const countQmlRules = (renderer: Element): number | undefined => {
+    switch (renderer.getAttribute("type")) {
+        case "RuleRenderer": {
+            const rules = Array.from(renderer.children).find((child) => child.localName === "rules");
+            return Array.from(rules?.querySelectorAll("rule[symbol]") ?? []).filter((rule) => !rule.closest('rule[checkstate="0"]')).length;
+        }
+        case "categorizedSymbol":
+            return renderer.querySelectorAll('category:not([render="false"])').length;
+        case "graduatedSymbol":
+            return renderer.querySelectorAll('range:not([render="false"])').length;
+        case "singleSymbol":
+            return 1;
+        default:
+            return undefined;
+    }
+};
+
+// chemins des propriétés non prises en charge, par exemple « FillSymbolizer.opacity »
+const flattenUnsupported = (node: unknown, path: string[] = []): { path: string; info?: string }[] => {
+    // geostyler donne le niveau de prise en charge seul (« none ») ou un objet avec une explication
+    if (typeof node === "string") return [{ path: path.join("."), info: node }];
+    if (typeof node !== "object" || node === null) return [];
+    if ("support" in node) return [{ path: path.join("."), info: "info" in node ? String(node.info) : undefined }];
+    return Object.entries(node).flatMap(([key, value]) => flattenUnsupported(value, [...path, key]));
+};
+
+const unsupportedLosses = (rule: string | undefined, unsupported: UnsupportedProperties | undefined, symbolizers: Symbolizer[]): StyleLoss[] =>
+    flattenUnsupported(unsupported?.Symbolizer).flatMap(({ path, info }): StyleLoss[] => {
+        // geostyler le déclare pour toute icône, alors qu’une image donnée par un lien est écrite telle quelle
+        if (path === "IconSymbolizer.image") {
+            return symbolizers.some((symbolizer) => symbolizer.kind === "Icon" && typeof symbolizer.image === "object" && "source" in symbolizer.image)
+                ? [{ rule, key: "sprite" }]
+                : [];
+        }
+        // shortcut: geostyler-qgis-parser met la transparence d’une surface dans l’opacité globale, que l’écriture SLD 1.0.0 perd ; à 1 rien n’est perdu ; à retirer quand il passe par fillOpacity
+        if (path === "FillSymbolizer.opacity") {
+            return symbolizers.some((symbolizer) => symbolizer.kind === "Fill" && symbolizer.opacity !== undefined && symbolizer.opacity !== 1)
+                ? [{ rule, key: "opacity" }]
+                : [];
+        }
+        return [{ rule, raw: info ? `${path} : ${info}` : path }];
+    });
+
+// shortcut: geostyler lit les tailles QGIS (millimètres, points...) et SLD 1.1.0 (uom) sans leur unité et les écrit en pixels, à retirer quand il les convertit
+const SIZE_UNIT_KEYS = new Set(["line_width_unit", "outline_width_unit", "size_unit"]);
+const hasNonPixelSizes = (doc: Document, renderer: Element | null): boolean =>
+    renderer
+        ? Array.from(renderer.querySelectorAll("Option[name], prop[k]")).some((option) => {
+              // QML récent : Option name/value ; ancien : prop k/v
+              const name = option.getAttribute("name") ?? option.getAttribute("k") ?? "";
+              return SIZE_UNIT_KEYS.has(name) && (option.getAttribute("value") ?? option.getAttribute("v")) !== "Pixel";
+          })
+        : Array.from(doc.querySelectorAll("[uom]")).some((element) => !element.getAttribute("uom")?.endsWith("/pixel"));
+
+const isEmptySymbolizer = (symbolizer: Symbolizer) => Object.entries(symbolizer).every(([key, value]) => key === "kind" || value === undefined);
+
+// shortcut: geostyler-sld-parser lève au lieu de renvoyer ses erreurs (règle sans symbole), à retirer quand il les renvoie
+const writeSld = async (style: Style) => {
+    try {
+        return await sldParser.writeStyle(style);
+    } catch (error) {
+        return { errors: [error as Error], output: undefined, unsupportedProperties: undefined };
+    }
+};
+
+// l’Entrepôt sert les colonnes en minuscules ; couvre aussi les attributs des étiquettes
+const lowercasePropertyNames = (sld: string) =>
+    sld.replace(/(<(?:\w+:)?PropertyName>)([^<]*)(<\/(?:\w+:)?PropertyName>)/g, (_, open, name: string, close) => open + name.toLowerCase() + close);
+
+/** SLD 1.0.0 d’un style édité, nommé comme la table ; lève si geostyler ne l’écrit pas */
+export async function writeTableSld(style: Style, tableName: string): Promise<string> {
+    const written = await writeSld({ ...style, name: tableName });
+    if (written.errors?.length || !written.output) throw new AggregateError(written.errors ?? [], "SLD write failed");
+    return lowercasePropertyNames(written.output);
+}
+
+// shortcut: geostyler-sld-parser écrit InlineContent en SLD 1.0.0 (refusé par l’Entrepôt) et GeoServer refuse un lien data:, à retirer quand il le signale ; cherché aussi dans les motifs de fond et de trait
+const hasInlineImage = (symbolizer: unknown): boolean => {
+    if (typeof symbolizer !== "object" || symbolizer === null) return false;
+    const { kind, image, graphicFill, graphicStroke } = symbolizer as { kind?: unknown; image?: unknown; graphicFill?: unknown; graphicStroke?: unknown };
+    return (kind === "Icon" && typeof image === "string" && /^(data|base64):/.test(image)) || hasInlineImage(graphicFill) || hasInlineImage(graphicStroke);
+};
+
+// motif à image intégrée retiré seul : la couleur et le contour du symbole restent
+const withoutInlineImage = (symbolizer: Symbolizer): Symbolizer | undefined => {
+    if (!hasInlineImage(symbolizer)) return symbolizer;
+    if (symbolizer.kind === "Icon") return undefined;
+    const kept = Object.fromEntries(
+        Object.entries(symbolizer).filter(([key, value]) => !((key === "graphicFill" || key === "graphicStroke") && hasInlineImage(value)))
+    ) as Symbolizer;
+    return isEmptySymbolizer(kept) ? undefined : kept;
+};
+
+// une règle seule ; en cas d’échec, symbole par symbole, les symboles fautifs étant retirés
+const convertRule = async (name: string, source: Rule): Promise<{ rule?: Rule; losses: StyleLoss[] }> => {
+    const ruleName = source.name || undefined;
+    const symbolizers = (source.symbolizers ?? []).map(withoutInlineImage).filter((symbolizer) => symbolizer !== undefined);
+    const losses: StyleLoss[] = (source.symbolizers ?? []).some(hasInlineImage) ? [{ rule: ruleName, key: "inline_image" }] : [];
+    if (symbolizers.length === 0) return { losses };
+    const rule = { ...source, symbolizers };
+
+    const whole = await writeSld({ name, rules: [rule] });
+    if (!whole.errors?.length) return { rule, losses: [...losses, ...unsupportedLosses(ruleName, whole.unsupportedProperties, symbolizers)] };
+
+    const results = await Promise.all(symbolizers.map((symbolizer) => writeSld({ name, rules: [{ ...rule, symbolizers: [symbolizer] }] })));
+    const kept: Symbolizer[] = [];
+    results.forEach((result, i) => {
+        if (result.errors?.length) {
+            losses.push(isEmptySymbolizer(symbolizers[i]) ? { rule: ruleName, key: "empty_symbol" } : { rule: ruleName, raw: result.errors[0].message });
+        } else {
+            kept.push(symbolizers[i]);
+            losses.push(...unsupportedLosses(ruleName, result.unsupportedProperties, [symbolizers[i]]));
+        }
+    });
+    return { rule: kept.length > 0 ? { ...rule, symbolizers: kept } : undefined, losses };
+};
+
+const readRefusal = (format: ConvertibleStyleFormat, errors: Error[]): ConversionResult => {
+    // une erreur de syntaxe XML arrive sous la forme d’un TypeError, comme dans validateStyle
+    const named = errors.find((error) => !(error instanceof TypeError));
+    if (named && format === "sld") return { refusal: { code: "sld_error", message: named.message } };
+    // le lecteur QGIS nomme seulement la classe d’un marqueur
+    const symbol = named?.message.match(/MarkerClass (\S+)/)?.[1];
+    if (symbol && format === "qml") return { refusal: { code: "qml_symbol", symbol } };
+    return failed(errors);
+};
+
+/** Convertit un SLD 1.1.0 ou un QML en SLD 1.0.0 nommé comme la table, sans les règles mal rendues ; refuse un fichier illisible, ambigu ou vide. */
+export async function convertToSld(text: string, format: ConvertibleStyleFormat, tableName: string, lang: Language): Promise<ConversionResult> {
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+    // Chrome garde ce qui précède l’erreur : la conversion serait partielle
+    if (doc.getElementsByTagName("parsererror").length > 0) return { refusal: { code: "malformed" } };
+    const renderer = format === "qml" ? doc.querySelector("qgis > renderer-v2") : null;
+    // geostyler lirait les règles de toutes les couches et de tous les styles en un seul, et ne lit pas une UserLayer
+    const count = (name: string) => doc.getElementsByTagNameNS("*", name).length;
+    if (format === "sld" && (count("NamedLayer") !== 1 || count("UserLayer") !== 0 || count("UserStyle") !== 1)) return { refusal: { code: "sld_layers" } };
+    const { flags, filtered, labels } = renderer
+        ? inspectQmlRenderer(renderer)
+        : { flags: sldElseRules(doc), filtered: new Set<number>(), labels: new Map<number, string>() };
+    // sans règle, catégorie ni classe affichée, geostyler dessinerait tous les objets avec le premier symbole
+    if (renderer && countQmlRules(renderer) === 0) return { refusal: { code: "qml_empty" } };
+
+    let read;
+    try {
+        // les erreurs de lecture d’un QML ne sont qu’en anglais
+        read = await (format === "sld" ? new SldStyleParser({ locale: lang, sldVersion: "1.1.0" }).readStyle(text) : qgisParser.readStyle(text));
+    } catch (error) {
+        return failed(error);
+    }
+    if (read.errors?.length) return readRefusal(format, read.errors);
+    if (!read.output) return failed(read);
+
+    const losses: StyleLoss[] = [];
+    const readRules = read.output.rules.filter((rule, index) => {
+        // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout) ou garde un arbre que l’écriture SLD vide (IN, LIKE, <>), à retirer quand il le signale
+        const unreadable = (filtered.has(index) && rule.filter === undefined) || (rule.filter !== undefined && !isFilter(rule.filter));
+        const key = flags.get(index) ?? (unreadable ? "filter" : undefined);
+        if (!key) return true;
+        // une règle sans symbole ne dessine rien : la retirer ne perd rien
+        if (rule.symbolizers?.length) losses.push({ rule: (labels.get(index) ?? rule.name) || undefined, key });
+        return false;
+    });
+    const converted = await Promise.all(readRules.map((rule) => convertRule(tableName, rule)));
+    const rules = converted.flatMap((item) => item.rule ?? []);
+    losses.push(...converted.flatMap((item) => item.losses));
+    if (rules.length === 0) return losses.length > 0 ? { refusal: { code: "nothing_left", losses } } : failed("no symbol left");
+    // seulement pour un style produit : une unité n’explique pas un refus
+    if (hasNonPixelSizes(doc, renderer)) losses.unshift({ key: "unit" });
+
+    const written = await writeSld({ name: tableName, rules });
+    if (written.errors?.length || !written.output) return failed(written.errors);
+
+    const sld = lowercasePropertyNames(written.output);
+
+    const sourceRules = (format === "sld" ? doc.getElementsByTagNameNS("*", "Rule").length : renderer && countQmlRules(renderer)) ?? read.output.rules.length;
+    return { sld, style: { name: tableName, rules }, report: { sourceRules, keptRules: rules.length, losses } };
+}

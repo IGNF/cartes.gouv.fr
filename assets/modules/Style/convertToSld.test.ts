@@ -1,0 +1,332 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { validateSld } from "@/entrepot/pages/datasheet/ServiceForm/validateSld";
+import { convertToSld, type ConversionResult, writeTableSld } from "./convertToSld";
+import { sldParser } from "./parsers";
+
+import planOpacityQml from "./__fixtures__/plan-opacity.qml?raw";
+import lineQml from "./__fixtures__/line.qml?raw";
+import line10Sld from "./__fixtures__/line-1.0.0.sld?raw";
+import line11Sld from "./__fixtures__/line-1.1.0.sld?raw";
+import emptySymbolSld from "./__fixtures__/plu-empty-symbol-1.0.0.sld?raw";
+import fontMarkerQml from "./__fixtures__/plu-font-marker.qml?raw";
+import elseHiddenQml from "./__fixtures__/else-hidden-rules.qml?raw";
+import nestedRulesQml from "./__fixtures__/plu-nested-rules.qml?raw";
+import ruleWithoutSymbolQml from "./__fixtures__/plu-rule-without-symbol.qml?raw";
+import externalGraphicSld from "./__fixtures__/plu-external-graphic-1.0.0.sld?raw";
+import unreadableFilterQml from "./__fixtures__/unreadable-filter.qml?raw";
+import otherValuesQml from "./__fixtures__/other-values-category.qml?raw";
+import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
+import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
+import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
+
+const converted = (result: ConversionResult) => {
+    if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
+    return result;
+};
+
+describe("convertToSld", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([
+        ["SLD 1.1.0", line11Sld, "sld"],
+        ["QML", lineQml, "qml"],
+    ] as const)("convertit un %s sans perte en un SLD 1.0.0 accepté pour la table", async (_, text, format) => {
+        const { sld, report } = converted(await convertToSld(text, format, "troncon", "fr"));
+
+        expect(validateSld(sld, "troncon")).toEqual([]);
+        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [] });
+    });
+
+    it("garde une icône donnée par un lien sans signaler de perte", async () => {
+        const { sld, report } = converted(await convertToSld(externalGraphicSld, "sld", "info_pct", "fr"));
+
+        expect(report.losses).toEqual([]);
+        expect(sld).toContain('xlink:href="https://data.geopf.fr/annexes/gpu/geoserver/images/info-70.png"');
+    });
+
+    it("ne signale pas l’opacité globale que le lecteur QGIS donne à toute surface opaque", async () => {
+        const { report } = converted(await convertToSld(planOpacityQml, "qml", "plan_d_eau", "fr"));
+
+        expect(report.losses).toEqual([]);
+    });
+
+    it("signale la transparence d’une surface, que l’écriture SLD 1.0.0 perd", async () => {
+        const qml = planOpacityQml.replace('name="color" value="53,211,211,255"', 'name="color" value="53,211,211,128"');
+        const { report } = converted(await convertToSld(qml, "qml", "plan_d_eau", "fr"));
+
+        expect(report.losses).toEqual([{ rule: "Single symbol", key: "opacity" }]);
+    });
+
+    it.each([
+        ["un QML en millimètres", lineQml.replace('name="line_width_unit" value="Pixel"', 'name="line_width_unit" value="MM"'), "qml"],
+        ["un SLD 1.1.0 en mètres", line11Sld.replace("<se:LineSymbolizer>", '<se:LineSymbolizer uom="http://www.opengeospatial.org/se/units/metre">'), "sld"],
+    ] as const)("signale les tailles d’%s, écrites en pixels", async (_, text, format) => {
+        expect(converted(await convertToSld(text, format, "troncon", "fr")).report.losses).toEqual([{ key: "unit" }]);
+    });
+
+    it.each([
+        ["un QML", lineQml, "qml"],
+        ["un SLD 1.1.0", line11Sld.replace("<se:LineSymbolizer>", '<se:LineSymbolizer uom="http://www.opengeospatial.org/se/units/pixel">'), "sld"],
+    ] as const)("ne signale rien pour %s en pixels", async (_, text, format) => {
+        expect(converted(await convertToSld(text, format, "troncon", "fr")).report.losses).toEqual([]);
+    });
+
+    it("retire un symbole vide et garde les autres symboles de sa règle", async () => {
+        const { sld, report } = converted(await convertToSld(emptySymbolSld, "sld", "prescription_surf", "fr"));
+
+        expect(report.losses).toEqual([{ rule: "Éléments de continuité écologique et trame verte et bleue", key: "empty_symbol" }]);
+        expect(sld.match(/<PolygonSymbolizer>/g)).toHaveLength(1);
+        expect(validateSld(sld, "prescription_surf")).toEqual([]);
+    });
+
+    it("ne compte pas une règle ELSE sans symbole, qui ne dessine rien, et passe les attributs en minuscules", async () => {
+        const { sld, report } = converted(await convertToSld(ruleWithoutSymbolQml, "qml", "information_lin", "fr"));
+
+        // largeurs en points dans ce QML PLU
+        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [{ key: "unit" }] });
+        expect(sld).toContain("<ogc:PropertyName>typeinf</ogc:PropertyName>");
+        expect(validateSld(sld, "information_lin")).toEqual([]);
+    });
+
+    it.each(["ELSE", " else "])("retire et signale une règle %s et une règle décochée, que la conversion rendrait mal", async (filter) => {
+        const { sld, report } = converted(await convertToSld(elseHiddenQml.replace('filter="ELSE"', `filter="${filter}"`), "qml", "troncon", "fr"));
+
+        expect(report).toEqual({
+            sourceRules: 2,
+            keptRules: 1,
+            losses: [
+                { rule: "Autre", key: "else_rule" },
+                { rule: "Masquée", key: "hidden" },
+            ],
+        });
+        expect(sld).not.toContain("Autre");
+        expect(sld).not.toContain("Masquée");
+    });
+
+    it("retire une règle dont geostyler ne lit pas le filtre QGIS", async () => {
+        const { sld, report } = converted(await convertToSld(unreadableFilterQml, "qml", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Bois", key: "filter" }] });
+        expect(sld).not.toContain("Bois");
+        expect(sld).toContain("<ogc:Literal>B</ogc:Literal>");
+    });
+
+    it.each([
+        ["IN", "&quot;type&quot; IN ('A','C')"],
+        ["<>", "&quot;type&quot; &lt;&gt; 'X'"],
+        ["LIKE", "&quot;type&quot; LIKE 'A%'"],
+        ["une fonction inconnue", "regexp_match(&quot;type&quot;, 'A')"],
+    ])("retire et signale un filtre %s que geostyler lit sans pouvoir l’écrire", async (_, filter) => {
+        const qml = unreadableFilterQml.replace(`filter="&quot;surface&quot; ILIKE '%bois%'"`, `filter="${filter}"`);
+        const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Bois", key: "filter" }] });
+        expect(sld).not.toMatch(/<Filter[^>]*\/>/);
+    });
+
+    it("retire et signale la catégorie « toutes les autres valeurs » et une catégorie masquée", async () => {
+        const qml = otherValuesQml.replace('render="true" value="eau"', 'render="false" value="eau"');
+        const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
+
+        expect(report).toEqual({
+            sourceRules: 2,
+            keptRules: 1,
+            losses: [
+                { rule: "nature = eau", key: "hidden" },
+                { rule: "nature = ", key: "other_values" },
+            ],
+        });
+        expect(sld).toContain("<ogc:Literal>foret</ogc:Literal>");
+        expect(sld).not.toContain("<Name>nature = eau</Name>");
+        expect(sld).not.toContain("<ogc:Literal/>");
+    });
+
+    it.each([
+        ["toutes les règles sont décochées", allUncheckedQml],
+        ["toutes les catégories sont masquées", otherValuesQml.replaceAll('render="true"', 'render="false"')],
+    ])("refuse un QML dont %s", async (_, text) => {
+        expect(await convertToSld(text, "qml", "troncon", "fr")).toEqual({ refusal: { code: "qml_empty" } });
+    });
+
+    it("retire une image intégrée au SLD, que le service ne peut pas afficher", async () => {
+        const { sld, report } = converted(await convertToSld(inlineImageSld, "sld", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Icone", key: "inline_image" }] });
+        expect(sld).not.toContain("InlineContent");
+        expect(validateSld(sld, "troncon")).toEqual([]);
+    });
+
+    it.each([
+        ["deux couches", (sld: string) => sld.replace("</NamedLayer>", "</NamedLayer>" + (/<NamedLayer>[\s\S]*<\/NamedLayer>/.exec(sld)?.[0] ?? ""))],
+        ["deux styles", (sld: string) => sld.replace("</UserStyle>", "</UserStyle>" + (/<UserStyle>[\s\S]*<\/UserStyle>/.exec(sld)?.[0] ?? ""))],
+        ["une UserLayer au lieu d’une NamedLayer", (sld: string) => sld.replaceAll("NamedLayer>", "UserLayer>")],
+    ])("refuse un SLD 1.1.0 à %s", async (_, change) => {
+        expect(await convertToSld(change(line11Sld), "sld", "troncon", "fr")).toEqual({ refusal: { code: "sld_layers" } });
+    });
+
+    it("compte le symbole d’une règle parente, que QGIS dessine aussi", async () => {
+        const parent = lineQml.replace(
+            /<rules key="([^"]*)">[\s\S]*?<\/rules>/,
+            '<rules key="r"><rule key="p" label="Parent" symbol="0"><rule key="c" filter="&quot;type&quot; = \'A\'" label="Enfant"/></rule></rules>'
+        );
+        const { report } = converted(await convertToSld(parent, "qml", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [] });
+        const withChildSymbol = parent.replace('label="Enfant"', 'label="Enfant" symbol="0"');
+        expect(converted(await convertToSld(withChildSymbol, "qml", "troncon", "fr")).report).toEqual({ sourceRules: 2, keptRules: 1, losses: [] });
+    });
+
+    it("donne les pertes connues quand aucun symbole ne reste", async () => {
+        const sld = inlineImageSld.replace(/<se:Rule>\s*<se:Name>Point[\s\S]*?<\/se:Rule>/, "");
+
+        expect(await convertToSld(sld, "sld", "troncon", "fr")).toEqual({
+            refusal: { code: "nothing_left", losses: [{ rule: "Icone", key: "inline_image" }] },
+        });
+    });
+
+    it.each([
+        ["un QML tronqué", otherValuesQml.slice(0, otherValuesQml.indexOf('value="eau"')), "qml"],
+        ["un SLD tronqué", line11Sld.slice(0, line11Sld.indexOf("<se:Rule>")), "sld"],
+    ] as const)("refuse %s plutôt que d’en convertir une partie", async (_, text, format) => {
+        expect(await convertToSld(text, format, "troncon", "fr")).toEqual({ refusal: { code: "malformed" } });
+    });
+
+    it.each([
+        ["un fond", "<se:PolygonSymbolizer><se:Fill><se:GraphicFill>{graphic}</se:GraphicFill></se:Fill></se:PolygonSymbolizer>"],
+        ["un trait", "<se:LineSymbolizer><se:Stroke><se:GraphicStroke>{graphic}</se:GraphicStroke></se:Stroke></se:LineSymbolizer>"],
+    ])("retire une image intégrée dans le motif d’%s", async (_, symbolizer) => {
+        const graphic =
+            '<se:Graphic><se:ExternalGraphic><se:InlineContent encoding="base64">PHN2Zy8+</se:InlineContent><se:Format>image/svg+xml</se:Format></se:ExternalGraphic><se:Size>8</se:Size></se:Graphic>';
+        const sld = line11Sld.replace(
+            /<se:LineSymbolizer>[\s\S]*<\/se:LineSymbolizer>/,
+            symbolizer.replace("{graphic}", graphic) + "<se:LineSymbolizer><se:Stroke/></se:LineSymbolizer>"
+        );
+        const { sld: written, report } = converted(await convertToSld(sld, "sld", "troncon", "fr"));
+
+        expect(report.losses).toEqual([{ rule: "Trait", key: "inline_image" }]);
+        expect(written).not.toContain("InlineContent");
+    });
+
+    it.each([
+        [
+            "le fond et le contour",
+            '<se:PolygonSymbolizer><se:Fill><se:GraphicFill>{graphic}</se:GraphicFill><se:SvgParameter name="fill">#ff0000</se:SvgParameter></se:Fill><se:Stroke><se:SvgParameter name="stroke">#000000</se:SvgParameter></se:Stroke></se:PolygonSymbolizer>',
+            ["#ff0000", "#000000"],
+        ],
+        [
+            "la couleur du trait",
+            '<se:LineSymbolizer><se:Stroke><se:GraphicStroke>{graphic}</se:GraphicStroke><se:SvgParameter name="stroke">#00ff00</se:SvgParameter></se:Stroke></se:LineSymbolizer>',
+            ["#00ff00"],
+        ],
+    ])("garde %s quand seul le motif contient une image intégrée", async (_, symbolizer, colors) => {
+        const graphic =
+            '<se:Graphic><se:ExternalGraphic><se:InlineContent encoding="base64">PHN2Zy8+</se:InlineContent><se:Format>image/svg+xml</se:Format></se:ExternalGraphic><se:Size>8</se:Size></se:Graphic>';
+        const sld = line11Sld.replace(/<se:LineSymbolizer>[\s\S]*<\/se:LineSymbolizer>/, symbolizer.replace("{graphic}", graphic));
+        const { sld: written, report } = converted(await convertToSld(sld, "sld", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [{ rule: "Trait", key: "inline_image" }] });
+        expect(written).not.toContain("InlineContent");
+        for (const color of colors) expect(written).toContain(color);
+    });
+
+    it("retire et signale une règle ElseFilter d’un SLD 1.1.0, que geostyler lirait sans filtre", async () => {
+        const rule = /<se:Rule>[\s\S]*<\/se:Rule>/.exec(line11Sld)?.[0] ?? "";
+        const sld = line11Sld.replace(rule, rule + rule.replace("<se:Name>Trait</se:Name>", "<se:Name>Autre</se:Name><se:ElseFilter/>"));
+        const { sld: written, report } = converted(await convertToSld(sld, "sld", "troncon", "fr"));
+
+        expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Autre", key: "else_rule" }] });
+        expect(written).not.toContain("Autre");
+    });
+
+    it("retire et signale une catégorie QGIS à plusieurs valeurs", async () => {
+        const qml = otherValuesQml.replace(
+            '<category render="true" value="eau" label="Eau" type="string" symbol="1"/>',
+            '<category render="true" label="Eau" type="list" symbol="1"><val value="eau" type="QString"/><val value="mare" type="QString"/></category>'
+        );
+        const { report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
+
+        expect(report.losses).toEqual([
+            { rule: "Eau", key: "merged_category" },
+            { rule: "nature = ", key: "other_values" },
+        ]);
+    });
+
+    it("refuse sans le nommer un type de symbole QML inconnu", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const qml = lineQml.replace('<symbol type="line"', '<symbol type="foo"');
+
+        expect(await convertToSld(qml, "qml", "troncon", "fr")).toEqual({ refusal: { code: "failed" } });
+    });
+
+    it("signale une propriété que geostyler déclare non prise en charge sans explication", async () => {
+        const write = sldParser.writeStyle.bind(sldParser);
+        vi.spyOn(sldParser, "writeStyle").mockImplementation(async (style) => ({
+            ...(await write(style)),
+            unsupportedProperties: { Symbolizer: { LineSymbolizer: { blur: "none" } } },
+        }));
+
+        const { report } = converted(await convertToSld(lineQml, "qml", "troncon", "fr"));
+
+        expect(report.losses).toEqual([{ rule: "Trait", raw: "LineSymbolizer.blur : none" }]);
+    });
+
+    it("ne nomme pas une règle sans nom", async () => {
+        const sld = emptySymbolSld.replace("<Name>Éléments de continuité écologique et trame verte et bleue</Name>", "");
+        const { report } = converted(await convertToSld(sld, "sld", "prescription_surf", "fr"));
+
+        expect(report.losses).toEqual([{ key: "empty_symbol" }]);
+    });
+
+    it("refuse un QML à symbole de police en nommant le type", async () => {
+        expect(await convertToSld(fontMarkerQml, "qml", "information_pct", "fr")).toEqual({ refusal: { code: "qml_symbol", symbol: "FontMarker" } });
+    });
+
+    it("refuse un SLD illisible avec le texte français de l’analyseur", async () => {
+        const sld = line10Sld.replace(/<LineSymbolizer>[\s\S]*<\/LineSymbolizer>/, "<FooSymbolizer/>");
+
+        expect(await convertToSld(sld, "sld", "troncon", "fr")).toEqual({
+            refusal: { code: "sld_error", message: "Échec de lecture du type de symbole FooSymbolizer à partir de SldRule." },
+        });
+    });
+
+    it("donne l’erreur de lecture d’un SLD dans la langue demandée", async () => {
+        const sld = line10Sld.replace(/<LineSymbolizer>[\s\S]*<\/LineSymbolizer>/, "<FooSymbolizer/>");
+
+        expect(await convertToSld(sld, "sld", "troncon", "en")).toEqual({
+            refusal: { code: "sld_error", message: "Failed to parse SymbolizerKind FooSymbolizer from SldRule." },
+        });
+    });
+
+    it("refuse un fichier sans aucun symbole convertible", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        expect(await convertToSld(nestedRulesQml, "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "failed" } });
+    });
+
+    it("refuse un fichier qui n’est pas du XML", async () => {
+        expect(await convertToSld("pas du XML", "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "malformed" } });
+    });
+});
+
+describe("writeTableSld", () => {
+    it("écrit le style rendu par la conversion, nommé comme la table, colonnes en minuscules", async () => {
+        const { style } = converted(await convertToSld(line11Sld, "sld", "troncon", "fr"));
+        const rule = { ...style.rules[0], filter: ["==", "NATURE", "canal"] as ["==", string, string] };
+        const sld = await writeTableSld({ ...style, rules: [rule] }, "autre_table");
+        expect(validateSld(sld, "autre_table")).toEqual([]);
+        expect(sld).toContain("<ogc:PropertyName>nature</ogc:PropertyName>");
+    });
+
+    // l’Entrepôt refuse Displacement en 1.0.0 : le décalage d’un point est jeté
+    it("jette le décalage d’un point, garde celui d’une ligne et le motif d’une surface en SLD 1.0.0", async () => {
+        const { style } = converted(await convertToSld(symbolsSld, "sld", "symboles", "fr"));
+        const sld = await writeTableSld(style, "symboles");
+
+        expect(validateSld(sld, "symboles")).toEqual([]);
+        expect(sld).not.toContain("Displacement");
+        expect(sld).toContain("<PerpendicularOffset>5</PerpendicularOffset>");
+        expect(sld).toContain("<WellKnownName>shape://slash</WellKnownName>");
+    });
+});
