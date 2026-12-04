@@ -28,11 +28,14 @@ type RuleCardProps = {
     active: boolean;
     offset: number;
     onMove: (from: number, to: number) => void;
+    /** identifiant du bouton « Modifier », pour lui rendre le focus à la fermeture de la modale */
+    editButtonId: string;
+    onEdit: () => void;
     onDuplicate: () => void;
     onDelete: () => void;
 };
 
-export default function RuleCard({ rule, index, transitionName, active, offset, onMove, onDuplicate, onDelete }: RuleCardProps) {
+export default function RuleCard({ rule, index, transitionName, active, offset, onMove, editButtonId, onEdit, onDuplicate, onDelete }: RuleCardProps) {
     const { t } = useTranslation("ServiceForm");
     const { lang } = useLang();
     const { classes } = useStyles({ active });
@@ -74,6 +77,15 @@ export default function RuleCard({ rule, index, transitionName, active, offset, 
                 <p className={fr.cx("fr-text--sm", "fr-mb-0")}>{min || max ? t("styles.editor.scales", { min, max }) : t("styles.editor.all_scales")}</p>
             </div>
             <div className={classes.actions}>
+                <Button
+                    type="button"
+                    size="small"
+                    priority="tertiary no outline"
+                    iconId="fr-icon-edit-line"
+                    title={t("styles.editor.edit", { rule: name })}
+                    nativeButtonProps={{ id: editButtonId }}
+                    onClick={() => onEdit()}
+                />
                 <Button
                     type="button"
                     size="small"

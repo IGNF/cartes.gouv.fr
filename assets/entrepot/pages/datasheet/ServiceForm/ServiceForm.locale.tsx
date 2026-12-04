@@ -140,6 +140,15 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.editor.delete"; P: { rule: string }; R: string }
     | { K: "styles.editor.move"; P: { rule: string }; R: string }
     | { K: "styles.editor.moved"; P: { position: number; count: number }; R: string }
+    | { K: "styles.editor.edit"; P: { rule: string }; R: string }
+    | "styles.rule_modal.title"
+    | "styles.rule_modal.name"
+    | "styles.rule_modal.preview"
+    | "styles.rule_modal.symbols"
+    | "styles.rule_modal.filters"
+    | "styles.rule_modal.scale"
+    | "styles.rule_modal.cancel"
+    | "styles.rule_modal.apply"
     | "styles.editor.add"
     | "styles.editor.no_rule"
     | "styles.editor.save"
@@ -359,6 +368,15 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.editor.delete": ({ rule }) => `Supprimer la règle ${rule}`,
     "styles.editor.move": ({ rule }) => `Déplacer la règle ${rule} (flèches haut et bas au clavier)`,
     "styles.editor.moved": ({ position, count }) => `Règle déplacée en position ${position} sur ${count}`,
+    "styles.editor.edit": ({ rule }) => `Modifier la règle ${rule}`,
+    "styles.rule_modal.title": "Modifier la règle",
+    "styles.rule_modal.name": "Nom de la règle",
+    "styles.rule_modal.preview": "Prévisualisation",
+    "styles.rule_modal.symbols": "Symboles",
+    "styles.rule_modal.filters": "Filtres",
+    "styles.rule_modal.scale": "Échelle",
+    "styles.rule_modal.cancel": "Annuler",
+    "styles.rule_modal.apply": "Valider",
     "styles.editor.add": "Ajouter un style",
     "styles.editor.no_rule": "Ajoutez au moins une règle pour enregistrer le style.",
     "styles.editor.save": "Enregistrer",
@@ -579,6 +597,15 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.editor.delete": ({ rule }) => `Delete rule ${rule}`,
     "styles.editor.move": ({ rule }) => `Move rule ${rule} (up and down arrow keys)`,
     "styles.editor.moved": ({ position, count }) => `Rule moved to position ${position} of ${count}`,
+    "styles.editor.edit": ({ rule }) => `Edit rule ${rule}`,
+    "styles.rule_modal.title": "Edit the rule",
+    "styles.rule_modal.name": "Rule name",
+    "styles.rule_modal.preview": "Preview",
+    "styles.rule_modal.symbols": "Symbols",
+    "styles.rule_modal.filters": "Filters",
+    "styles.rule_modal.scale": "Scale",
+    "styles.rule_modal.cancel": "Cancel",
+    "styles.rule_modal.apply": "Apply",
     "styles.editor.add": "Add a style",
     "styles.editor.no_rule": "Add at least one rule to save the style.",
     "styles.editor.save": "Save",
