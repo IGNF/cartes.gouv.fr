@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type PropsWithChildren, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { serviceFormDefaultValues, type ServiceFormValues } from "../serviceFormSchema";
 import StylesSection from "./StylesSection";
@@ -21,6 +21,9 @@ vi.mock("geostyler", () => ({ Renderer: () => null, GeoStylerContext: ({ childre
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const table = { native_name: "troncon", selected: true, title: "", public_name: "", description: "", keywords: [], featureinfo_attributes: [] };
+
+// le premier chargement de l’éditeur (antd compris) dépasse l’attente de waitFor sur une machine chargée
+beforeAll(() => import("./StyleEditor"), 30000);
 
 let unmount: (() => void) | undefined;
 afterEach(() => unmount?.());
@@ -72,15 +75,12 @@ const renderSection = async () => {
         if (!element) throw new Error(`no ${selector} ${label}`);
         await act(async () => element.click());
     };
-    // l’éditeur est chargé à la demande (avec antd, lent au premier test) : React ne l’affiche qu’à la sortie d’un act
+    // l’éditeur est chargé à la demande : React ne l’affiche qu’à la sortie d’un act
     const editorOpened = () =>
-        vi.waitFor(
-            async () => {
-                await act(async () => {});
-                expect(container.querySelector("section")).not.toBeNull();
-            },
-            { timeout: 5000 }
-        );
+        vi.waitFor(async () => {
+            await act(async () => {});
+            expect(container.querySelector("section")).not.toBeNull();
+        });
     return {
         container,
         click,
