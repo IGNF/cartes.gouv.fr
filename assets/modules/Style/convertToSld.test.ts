@@ -19,6 +19,7 @@ import unreadableFilterQml from "./__fixtures__/unreadable-filter.qml?raw";
 import otherValuesQml from "./__fixtures__/other-values-category.qml?raw";
 import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
 import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
+import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -316,5 +317,15 @@ describe("writeTableSld", () => {
         const sld = await writeTableSld({ ...style, rules: [rule] }, "autre_table");
         expect(validateSld(sld, "autre_table")).toEqual([]);
         expect(sld).toContain("<ogc:PropertyName>nature</ogc:PropertyName>");
+    });
+
+    it("garde le décalage d’un point et d’une ligne et le motif d’une surface en SLD 1.0.0", async () => {
+        const { style } = converted(await convertToSld(symbolsSld, "sld", "symboles", "fr"));
+        const sld = await writeTableSld(style, "symboles");
+
+        expect(validateSld(sld, "symboles")).toEqual([]);
+        expect(sld).toMatch(/<Displacement>\s*<DisplacementX>4<\/DisplacementX>\s*<DisplacementY>-2<\/DisplacementY>/);
+        expect(sld).toContain("<PerpendicularOffset>5</PerpendicularOffset>");
+        expect(sld).toContain("<WellKnownName>shape://slash</WellKnownName>");
     });
 });
