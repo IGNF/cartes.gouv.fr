@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addRule, defaultRule, defaultSymbolizer, duplicateRule, moveRule, nextRuleName, removeRule, toRuleItems } from "./styleRules";
+import { addRule, defaultRule, defaultSymbolizer, duplicateRule, moveItem, nextRuleName, removeItem, toRuleItems } from "./styleRules";
 
 const names = (items: ReturnType<typeof toRuleItems>) => items.map((item) => item.rule.name);
 
@@ -46,12 +46,12 @@ describe("opérations sur les règles", () => {
     });
 
     it("supprime", () => {
-        expect(names(removeRule(items, 1))).toEqual(["A", "C"]);
+        expect(names(removeItem(items, 1))).toEqual(["A", "C"]);
     });
 
     it("déplace dans les deux sens sans toucher l’original", () => {
-        expect(names(moveRule(items, 0, 2))).toEqual(["B", "C", "A"]);
-        expect(names(moveRule(items, 2, 0))).toEqual(["C", "A", "B"]);
+        expect(names(moveItem(items, 0, 2))).toEqual(["B", "C", "A"]);
+        expect(names(moveItem(items, 2, 0))).toEqual(["C", "A", "B"]);
         expect(names(items)).toEqual(["A", "B", "C"]);
     });
 });

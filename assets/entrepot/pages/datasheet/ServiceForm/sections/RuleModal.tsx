@@ -13,6 +13,8 @@ type RuleModalProps = {
     open: boolean;
     /** copie de travail de la règle, appliquée seulement par « Valider » */
     rule?: Rule;
+    /** colonne géométrique de la table, par exemple « geometry(MultiPolygon) » */
+    geometry?: string;
     onChange: (rule: Rule) => void;
     onApply: () => void;
     onClose: () => void;
@@ -31,7 +33,7 @@ const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
 };
 
 /** modale « Modifier la règle » : nom, prévisualisation et symboles ; onglets « Filtres » et « Échelle » remplis par les tranches suivantes */
-export default function RuleModal({ open, rule, onChange, onApply, onClose }: RuleModalProps) {
+export default function RuleModal({ open, rule, geometry, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
     const nameId = useId();
@@ -90,6 +92,7 @@ export default function RuleModal({ open, rule, onChange, onApply, onClose }: Ru
                                             children: tabContent(
                                                 <SymbolsTab
                                                     symbolizers={rule.symbolizers}
+                                                    geometry={geometry}
                                                     onSymbolizersChange={(symbolizers) => onChange({ ...rule, symbolizers })}
                                                 />
                                             ),

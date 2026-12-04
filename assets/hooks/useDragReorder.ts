@@ -1,5 +1,5 @@
 import { useDrag } from "@mantine/hooks";
-import { useRef, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 export interface DragReorderState {
@@ -78,15 +78,28 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
     };
 }
 
-// Déplacement au clavier : glissement View Transitions sauf mouvement réduit, nouvelle position annoncée au lecteur d’écran
-export function useAnimatedMove(count: number, move: (from: number, to: number) => void, announce: (position: number, count: number) => string) {
+// Poignée au clavier : flèche haut ou bas, déplacement d’une place
+export function moveOnArrowKey(event: KeyboardEvent, index: number, onMove: (from: number, to: number) => void) {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    onMove(index, index + step);
+}
+
+// Déplacement au clavier : glissement View Transitions sauf mouvement réduit ou `transition: false`, nouvelle position annoncée au lecteur d’écran
+export function useAnimatedMove(
+    count: number,
+    move: (from: number, to: number) => void,
+    announce: (position: number, count: number) => string,
+    { transition = true }: { transition?: boolean } = {}
+) {
     const [announcement, setAnnouncement] = useState("");
     const movePending = useRef(false);
 
     const moveWithTransition = (from: number, to: number) => {
         if (to < 0 || to >= count || movePending.current) return;
         // Les navigateurs sans View Transitions et le mouvement réduit gardent un déplacement instantané
-        if ("startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (transition && "startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
             // Le déplacement part à l’image suivante : un appui avant lirait un indice périmé
             movePending.current = true;
             const release = () => (movePending.current = false);

@@ -198,6 +198,12 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.symbols.dash"; P: { n: number }; R: string }
     | { K: "styles.symbols.gap"; P: { n: number }; R: string }
     | { K: "styles.symbols.dash_remove"; P: { n: number }; R: string }
+    | "styles.symbols.add"
+    | "styles.symbols.order_hint"
+    | { K: "styles.symbols.title"; P: { n: number }; R: string }
+    | { K: "styles.symbols.move"; P: { n: number }; R: string }
+    | { K: "styles.symbols.delete"; P: { n: number }; R: string }
+    | { K: "styles.symbols.moved"; P: { position: number; count: number }; R: string }
     | "styles.editor.add"
     | "styles.editor.no_rule"
     | "styles.editor.save"
@@ -476,6 +482,12 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.symbols.dash": ({ n }) => `Tiret ${n} (px)`,
     "styles.symbols.gap": ({ n }) => `Espace ${n} (px)`,
     "styles.symbols.dash_remove": ({ n }) => `Retirer le tiret ${n}`,
+    "styles.symbols.add": "Ajouter un symbole",
+    "styles.symbols.order_hint": "Les symboles sont dessinés de haut en bas : le dernier recouvre les autres.",
+    "styles.symbols.title": ({ n }) => `Symbole ${n}`,
+    "styles.symbols.move": ({ n }) => `Déplacer le symbole ${n} (flèches haut et bas au clavier)`,
+    "styles.symbols.delete": ({ n }) => `Supprimer le symbole ${n}`,
+    "styles.symbols.moved": ({ position, count }) => `Symbole déplacé en position ${position} sur ${count}`,
     "styles.editor.add": "Ajouter un style",
     "styles.editor.no_rule": "Ajoutez au moins une règle pour enregistrer le style.",
     "styles.editor.save": "Enregistrer",
@@ -755,6 +767,12 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.symbols.dash": ({ n }) => `Dash ${n} (px)`,
     "styles.symbols.gap": ({ n }) => `Gap ${n} (px)`,
     "styles.symbols.dash_remove": ({ n }) => `Remove dash ${n}`,
+    "styles.symbols.add": "Add a symbol",
+    "styles.symbols.order_hint": "Symbols are drawn from top to bottom: the last one covers the others.",
+    "styles.symbols.title": ({ n }) => `Symbol ${n}`,
+    "styles.symbols.move": ({ n }) => `Move symbol ${n} (up and down arrow keys)`,
+    "styles.symbols.delete": ({ n }) => `Delete symbol ${n}`,
+    "styles.symbols.moved": ({ position, count }) => `Symbol moved to position ${position} of ${count}`,
     "styles.editor.add": "Add a style",
     "styles.editor.no_rule": "Add at least one rule to save the style.",
     "styles.editor.save": "Save",

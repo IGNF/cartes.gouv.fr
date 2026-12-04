@@ -37,9 +37,9 @@ export const nextRuleName = (items: RuleItem[], format: (n: number) => string): 
     return format(2 * items.length + 1);
 };
 
-export const removeRule = (items: RuleItem[], index: number): RuleItem[] => items.filter((_, i) => i !== index);
+export const removeItem = <T>(items: T[], index: number): T[] => items.filter((_, i) => i !== index);
 
-export const moveRule = (items: RuleItem[], from: number, to: number): RuleItem[] => {
+export const moveItem = <T>(items: T[], from: number, to: number): T[] => {
     const moved = [...items];
     moved.splice(to, 0, ...moved.splice(from, 1));
     return moved;

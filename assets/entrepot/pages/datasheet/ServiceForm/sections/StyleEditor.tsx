@@ -10,7 +10,7 @@ import { tss } from "tss-react";
 import { useAnimatedMove, useDragReorder } from "@/hooks/useDragReorder";
 import { useTranslation } from "@/i18n";
 import { writeTableSld } from "@/modules/Style/convertToSld";
-import { addRule, defaultRule, duplicateRule, moveRule, nextRuleName, removeRule, type RuleItem } from "@/modules/Style/styleRules";
+import { addRule, defaultRule, duplicateRule, moveItem, nextRuleName, removeItem, type RuleItem } from "@/modules/Style/styleRules";
 import RuleCard from "./RuleCard";
 import RuleModal from "./RuleModal";
 
@@ -36,7 +36,7 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
     const [view, setView] = useState<"table" | "code">("table");
     const [editing, setEditing] = useState<{ index: number; rule: Rule }>();
     const [ruleModalOpen, setRuleModalOpen] = useState(false);
-    const move = (from: number, to: number) => onItemsChange(moveRule(items, from, to));
+    const move = (from: number, to: number) => onItemsChange(moveItem(items, from, to));
     const { ref, dragIndex, getOffset } = useDragReorder(items.length, move);
     const { announcement, moveWithTransition } = useAnimatedMove(items.length, move, (position, count) => t("styles.editor.moved", { position, count }));
     // code écrit pour une version des règles ; null si l’écriture échoue
@@ -84,7 +84,7 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                                 key={item.id}
                                 rule={item.rule}
                                 index={index}
-                                transitionName={`style-rule-${item.id}`}
+                                transitionName={ruleModalOpen ? undefined : `style-rule-${item.id}`}
                                 active={dragIndex === index}
                                 offset={getOffset(index)}
                                 onMove={moveWithTransition}
@@ -97,7 +97,7 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                                         duplicateRule(items, index, t("styles.editor.copy_name", { name: item.rule.name || t("styles.editor.unnamed") }))
                                     )
                                 }
-                                onDelete={() => onItemsChange(removeRule(items, index))}
+                                onDelete={() => onItemsChange(removeItem(items, index))}
                             />
                         ))}
                     </div>
@@ -151,6 +151,7 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                 open={ruleModalOpen}
                 onClose={() => setRuleModalOpen(false)}
                 rule={editing?.rule}
+                geometry={geometry}
                 onChange={(rule) => editing && setEditing({ ...editing, rule })}
                 onApply={() => {
                     if (!editing || editing.rule === items[editing.index]?.rule) return;
