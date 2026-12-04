@@ -7,7 +7,7 @@ import ToggleSwitch from "@codegouvfr/react-dsfr/ToggleSwitch";
 import { useDragReorder } from "@/hooks/useDragReorder";
 
 import KeyValueItem, { KeyValues } from "./KeyValueItem";
-import { InputHTMLAttributes } from "react";
+import { InputHTMLAttributes, useState } from "react";
 import { SelectProps } from "@codegouvfr/react-dsfr/SelectNext";
 import { get } from "@/utils";
 import { getTranslation, useTranslation } from "@/i18n";
@@ -72,6 +72,13 @@ function KeyValueList(props: KeyValueListProps) {
     const keyValueError = get(errors, `${name}.message`) ?? get(errors, `${name}.root.message`);
     const hasError = Boolean(keyValueError);
     const { ref, dragIndex, getOffset } = useDragReorder(fields.length, move);
+    const [announcement, setAnnouncement] = useState("");
+
+    function handleKeyboardMove(from: number, to: number) {
+        if (to < 0 || to >= fields.length) return;
+        move(from, to);
+        setAnnouncement(t("moved_to_position", { position: to + 1, count: fields.length }));
+    }
 
     function handleAdd() {
         append({ key: "", value: "" });
@@ -107,7 +114,7 @@ function KeyValueList(props: KeyValueListProps) {
                             active={dragIndex === i}
                             offset={getOffset(i)}
                             name={name}
-                            onMove={(from, to) => to >= 0 && to < fields.length && move(from, to)}
+                            onMove={handleKeyboardMove}
                             onRemove={remove}
                             valueInputProps={valueInputProps}
                             valueOptions={valueOptions}
@@ -116,6 +123,9 @@ function KeyValueList(props: KeyValueListProps) {
                     );
                 })}
             </div>
+            <p className={fr.cx("fr-sr-only")} aria-live="polite">
+                {announcement}
+            </p>
             <div>
                 <Button className={fr.cx("fr-mr-1v")} iconId={"fr-icon-add-circle-line"} priority="tertiary" onClick={handleAdd} type="button">
                     Ajouter
