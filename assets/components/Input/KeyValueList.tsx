@@ -1,4 +1,6 @@
 import * as yup from "yup";
+import { InputHTMLAttributes, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 
 import { fr } from "@codegouvfr/react-dsfr";
@@ -7,7 +9,6 @@ import ToggleSwitch from "@codegouvfr/react-dsfr/ToggleSwitch";
 import { useDragReorder } from "@/hooks/useDragReorder";
 
 import KeyValueItem, { KeyValues } from "./KeyValueItem";
-import { InputHTMLAttributes, useState } from "react";
 import { SelectProps } from "@codegouvfr/react-dsfr/SelectNext";
 import { get } from "@/utils";
 import { getTranslation, useTranslation } from "@/i18n";
@@ -73,11 +74,22 @@ function KeyValueList(props: KeyValueListProps) {
     const hasError = Boolean(keyValueError);
     const { ref, dragIndex, getOffset } = useDragReorder(fields.length, move);
     const [announcement, setAnnouncement] = useState("");
+    const movePending = useRef(false);
 
     function handleKeyboardMove(from: number, to: number) {
-        if (to < 0 || to >= fields.length) return;
-        move(from, to);
-        setAnnouncement(t("moved_to_position", { position: to + 1, count: fields.length }));
+        if (to < 0 || to >= fields.length || movePending.current) return;
+        // Les navigateurs sans View Transitions et le mouvement réduit gardent un déplacement instantané
+        if ("startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            // Le déplacement part à l’image suivante : un appui avant lirait un indice périmé
+            movePending.current = true;
+            const release = () => (movePending.current = false);
+            document.startViewTransition(() => flushSync(() => move(from, to))).updateCallbackDone.then(release, release);
+        } else {
+            move(from, to);
+        }
+        // Vider puis remplir : un texte identique au précédent ne serait pas relu
+        setAnnouncement("");
+        requestAnimationFrame(() => setAnnouncement(t("moved_to_position", { position: to + 1, count: fields.length })));
     }
 
     function handleAdd() {
@@ -111,6 +123,7 @@ function KeyValueList(props: KeyValueListProps) {
                         <KeyValueItem
                             key={field.id}
                             index={i}
+                            transitionName={`key-value-${field.id}`}
                             active={dragIndex === i}
                             offset={getOffset(i)}
                             name={name}

@@ -16,6 +16,7 @@ export type KeyValues = KeyValue[];
 
 interface KeyValueListProps {
     index: number;
+    transitionName: string;
     active: boolean;
     offset: number;
     name: string;
@@ -27,7 +28,7 @@ interface KeyValueListProps {
 }
 
 function KeyValueItem(props: KeyValueListProps) {
-    const { index, active, offset, name, onMove, onRemove, valueInputProps, valueOptions = [], valueType = "textInput" } = props;
+    const { index, transitionName, active, offset, name, onMove, onRemove, valueInputProps, valueOptions = [], valueType = "textInput" } = props;
     const { classes, cx } = useStyles({ active });
     const {
         formState: { errors },
@@ -55,7 +56,8 @@ function KeyValueItem(props: KeyValueListProps) {
     }
 
     return (
-        <div className={cx(fr.cx("fr-pb-1w"), classes.row, classes.drag)} style={{ translate: `0 ${offset}px` }}>
+        // style en ligne : tss créerait une règle CSS par valeur de décalage
+        <div className={cx(fr.cx("fr-pb-1w"), classes.row, classes.drag)} style={{ translate: `0 ${offset}px`, viewTransitionName: transitionName }}>
             <div>
                 <Button
                     title="Ordonner"
