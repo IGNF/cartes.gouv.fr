@@ -208,8 +208,14 @@ function StyleRow({ index, tableName, geometry, confirmLoss, savedStyle }: Style
     const [saveFailed, setSaveFailed] = useState(false);
     // un choix plus récent ou un retrait rend caduque une conversion en cours
     const attempt = useRef(0);
-    // ligne retirée (table décochée, autre donnée source) : sa conversion ne doit plus écrire dans le formulaire
-    useEffect(() => () => void attempt.current++, []);
+    // ligne retirée (table décochée, autre donnée source, autre type) : sa conversion n’écrit plus dans le formulaire et son brouillon perdu ne bloque plus l’envoi
+    useEffect(
+        () => () => {
+            attempt.current++;
+            unregister(`tables.${index}.style_draft`);
+        },
+        [index, unregister]
+    );
     const download = useMutation({
         mutationFn: async ({ datastoreId, staticId }: { datastoreId: string; staticId: string }) => {
             const sld = await api.statics.download(datastoreId, staticId);

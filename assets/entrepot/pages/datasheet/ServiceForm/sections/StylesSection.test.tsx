@@ -230,6 +230,17 @@ describe("StylesSection", () => {
         expect(style()).toBeUndefined();
     });
 
+    it("ne laisse pas un brouillon modifié bloquer l’envoi après le retrait de la ligne", async () => {
+        const { click, editorOpened, form, hide } = await renderSection();
+        await click("styles.create");
+        await editorOpened();
+        expect(form()?.getValues("tables.0.style_draft")).toBe(true);
+
+        await hide();
+
+        expect(form()?.getValues("tables.0")).not.toHaveProperty("style_draft");
+    });
+
     it("réencode en UTF-8 un SLD 1.0.0 dont l’encodage est déclaré", async () => {
         const { container, select, style } = await renderSection();
         const text = line10Sld.replace('encoding="UTF-8"', 'encoding="ISO-8859-1"').replace("<Rule>", "<Rule><Title>Forêt</Title>");

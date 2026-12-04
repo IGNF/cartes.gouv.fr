@@ -6,18 +6,26 @@ export interface DragReorderState {
     from: number;
     to: number;
     dy: number;
-    height: number;
-    count: number;
+    /** hauteurs des lignes mesurées au début du geste : elles peuvent différer */
+    heights: number[];
 }
 
-export function getDragTarget(from: number, dy: number, height: number, count: number) {
-    return Math.min(Math.max(from + Math.round(dy / height), 0), count - 1);
+// La ligne saisie prend la place d’une voisine dès que son bord dépasse le milieu de celle-ci
+export function getDragTarget(from: number, dy: number, heights: number[]) {
+    const tops = heights.map((_, i) => heights.slice(0, i).reduce((sum, height) => sum + height, 0));
+    const middle = (i: number) => tops[i] + heights[i] / 2;
+    const top = tops[from] + dy;
+    const bottom = top + heights[from];
+    let to = from;
+    while (to + 1 < heights.length && bottom > middle(to + 1)) to++;
+    while (to - 1 >= 0 && top < middle(to - 1)) to--;
+    return to;
 }
 
-export function getDragOffset(index: number, { from, to, dy, height }: DragReorderState) {
+export function getDragOffset(index: number, { from, to, dy, heights }: DragReorderState) {
     if (index === from) return dy;
-    if (from < index && index <= to) return -height;
-    if (to <= index && index < from) return height;
+    if (from < index && index <= to) return -heights[from];
+    if (to <= index && index < from) return heights[from];
     return 0;
 }
 
@@ -43,7 +51,7 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
                     cancel();
                     return;
                 }
-                update({ from, to: from, dy: 0, height: rows[from].getBoundingClientRect().height, count });
+                update({ from, to: from, dy: 0, heights: rows.map((row) => row.getBoundingClientRect().height) });
                 return;
             }
 
@@ -53,12 +61,12 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
             if (last) {
                 update(null);
                 // Une ligne ajoutée ou supprimée pendant le geste rend les indices caducs
-                if (!canceled && current.from !== current.to && current.count === count) onReorder(current.from, current.to);
+                if (!canceled && current.from !== current.to && current.heights.length === count) onReorder(current.from, current.to);
                 return;
             }
 
             const dy = movement[1];
-            update({ ...current, dy, to: getDragTarget(current.from, dy, current.height, count) });
+            update({ ...current, dy, to: getDragTarget(current.from, dy, current.heights) });
         },
         { axis: "y" }
     );
