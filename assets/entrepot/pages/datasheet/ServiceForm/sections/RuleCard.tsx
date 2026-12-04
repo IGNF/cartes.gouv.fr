@@ -3,6 +3,7 @@ import Button from "@codegouvfr/react-dsfr/Button";
 import { Renderer } from "geostyler";
 import { CqlParser } from "geostyler-cql-parser";
 import { type Rule } from "geostyler-style";
+import { type KeyboardEvent } from "react";
 import { tss } from "tss-react";
 
 import { useLang, useTranslation } from "@/i18n";
@@ -21,14 +22,20 @@ const filterText = (filter: Rule["filter"]): string | undefined => {
 
 type RuleCardProps = {
     rule: Rule;
+    index: number;
+    transitionName: string;
+    /** carte saisie par la poignée */
+    active: boolean;
+    offset: number;
+    onMove: (from: number, to: number) => void;
     onDuplicate: () => void;
     onDelete: () => void;
 };
 
-export default function RuleCard({ rule, onDuplicate, onDelete }: RuleCardProps) {
+export default function RuleCard({ rule, index, transitionName, active, offset, onMove, onDuplicate, onDelete }: RuleCardProps) {
     const { t } = useTranslation("ServiceForm");
     const { lang } = useLang();
-    const { classes } = useStyles();
+    const { classes } = useStyles({ active });
     const name = rule.name || t("styles.editor.unnamed");
     const cql = filterText(rule.filter);
     // une échelle peut être une expression geostyler : seule une valeur fixe est affichée
@@ -37,7 +44,25 @@ export default function RuleCard({ rule, onDuplicate, onDelete }: RuleCardProps)
     const max = scale(rule.scaleDenominator?.max);
 
     return (
-        <div className={classes.card}>
+        // style en ligne : tss créerait une règle CSS par valeur de décalage
+        <div className={classes.card} style={{ translate: `0 ${offset}px`, viewTransitionName: transitionName }}>
+            <Button
+                type="button"
+                size="small"
+                priority="tertiary no outline"
+                iconId="ri-draggable"
+                title={t("styles.editor.move", { rule: name })}
+                className={classes.handle}
+                nativeButtonProps={{
+                    "data-drag-handle": true,
+                    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+                        const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+                        if (!step) return;
+                        event.preventDefault();
+                        onMove(index, index + step);
+                    },
+                }}
+            />
             <div className={classes.preview} aria-hidden>
                 <Renderer symbolizers={rule.symbolizers} />
             </div>
@@ -70,24 +95,35 @@ export default function RuleCard({ rule, onDuplicate, onDelete }: RuleCardProps)
     );
 }
 
-const useStyles = tss.withName({ RuleCard }).create({
-    card: {
-        display: "grid",
-        gridTemplateColumns: "auto minmax(0, 1fr) auto",
-        alignItems: "center",
-        gap: fr.spacing("2w"),
-        padding: fr.spacing("1w"),
-        marginBottom: fr.spacing("1w"),
-        backgroundColor: fr.colors.decisions.background.default.grey.default,
-        border: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
-        overflowWrap: "anywhere",
-    },
-    // fond blanc dans les deux thèmes : le symbole est dessiné comme sur la carte
-    preview: {
-        "& .gs-symbolizer-olrenderer": { width: "4rem", height: "4rem", backgroundColor: "#fff" },
-    },
-    actions: {
-        display: "flex",
-        gap: fr.spacing("1v"),
-    },
-});
+const useStyles = tss
+    .withName({ RuleCard })
+    .withParams<{ active: boolean }>()
+    .create(({ active }) => ({
+        card: {
+            display: "grid",
+            gridTemplateColumns: "auto auto minmax(0, 1fr) auto",
+            alignItems: "center",
+            gap: fr.spacing("2w"),
+            padding: fr.spacing("1w"),
+            // espacement en bordure transparente et cadre en ombre : le glisser mesure la hauteur sans les marges
+            borderBottom: `${fr.spacing("1w")} solid transparent`,
+            backgroundClip: "padding-box",
+            boxShadow: `inset 0 0 0 1px ${fr.colors.decisions.border.default.grey.default}`,
+            backgroundColor: fr.colors.decisions.background.default.grey.default,
+            overflowWrap: "anywhere",
+            position: "relative",
+            zIndex: active ? 1 : 0,
+            scale: active ? 1.01 : 1,
+        },
+        handle: {
+            touchAction: "none",
+        },
+        // fond blanc dans les deux thèmes : le symbole est dessiné comme sur la carte
+        preview: {
+            "& .gs-symbolizer-olrenderer": { width: "4rem", height: "4rem", backgroundColor: "#fff" },
+        },
+        actions: {
+            display: "flex",
+            gap: fr.spacing("1v"),
+        },
+    }));

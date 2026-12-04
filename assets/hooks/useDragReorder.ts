@@ -1,5 +1,6 @@
 import { useDrag } from "@mantine/hooks";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 export interface DragReorderState {
     from: number;
@@ -67,4 +68,28 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
         dragIndex: state?.from ?? -1,
         getOffset: (index: number) => (state ? getDragOffset(index, state) : 0),
     };
+}
+
+// Déplacement au clavier : glissement View Transitions sauf mouvement réduit, nouvelle position annoncée au lecteur d’écran
+export function useAnimatedMove(count: number, move: (from: number, to: number) => void, announce: (position: number, count: number) => string) {
+    const [announcement, setAnnouncement] = useState("");
+    const movePending = useRef(false);
+
+    const moveWithTransition = (from: number, to: number) => {
+        if (to < 0 || to >= count || movePending.current) return;
+        // Les navigateurs sans View Transitions et le mouvement réduit gardent un déplacement instantané
+        if ("startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            // Le déplacement part à l’image suivante : un appui avant lirait un indice périmé
+            movePending.current = true;
+            const release = () => (movePending.current = false);
+            document.startViewTransition(() => flushSync(() => move(from, to))).updateCallbackDone.then(release, release);
+        } else {
+            move(from, to);
+        }
+        // Vider puis remplir : un texte identique au précédent ne serait pas relu
+        setAnnouncement("");
+        requestAnimationFrame(() => setAnnouncement(announce(to + 1, count)));
+    };
+
+    return { announcement, moveWithTransition };
 }

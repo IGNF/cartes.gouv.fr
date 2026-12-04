@@ -6,9 +6,10 @@ import { SegmentedControl } from "@codegouvfr/react-dsfr/SegmentedControl";
 import { useEffect, useState } from "react";
 import { tss } from "tss-react";
 
+import { useAnimatedMove, useDragReorder } from "@/hooks/useDragReorder";
 import { useTranslation } from "@/i18n";
 import { writeTableSld } from "@/modules/Style/convertToSld";
-import { addRule, defaultRule, duplicateRule, removeRule, type RuleItem } from "@/modules/Style/styleRules";
+import { addRule, defaultRule, duplicateRule, moveRule, removeRule, type RuleItem } from "@/modules/Style/styleRules";
 import RuleCard from "./RuleCard";
 
 export type StyleEditorProps = {
@@ -27,6 +28,9 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
     const [view, setView] = useState<"table" | "code">("table");
+    const move = (from: number, to: number) => onItemsChange(moveRule(items, from, to));
+    const { ref, dragIndex, getOffset } = useDragReorder(items.length, move);
+    const { announcement, moveWithTransition } = useAnimatedMove(items.length, move, (position, count) => t("styles.editor.moved", { position, count }));
     // code écrit pour une version des règles ; null si l’écriture échoue
     const [written, setWritten] = useState<{ items: RuleItem[]; sld: string | null }>();
     const code = written?.items === items ? written.sld : undefined;
@@ -66,11 +70,16 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
             />
             {view === "table" ? (
                 <>
-                    <div>
+                    <div ref={ref}>
                         {items.map((item, index) => (
                             <RuleCard
                                 key={item.id}
                                 rule={item.rule}
+                                index={index}
+                                transitionName={`style-rule-${item.id}`}
+                                active={dragIndex === index}
+                                offset={getOffset(index)}
+                                onMove={moveWithTransition}
                                 onDuplicate={() =>
                                     onItemsChange(
                                         duplicateRule(items, index, t("styles.editor.copy_name", { name: item.rule.name || t("styles.editor.unnamed") }))
@@ -80,6 +89,9 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                             />
                         ))}
                     </div>
+                    <p className={fr.cx("fr-sr-only")} aria-live="polite">
+                        {announcement}
+                    </p>
                     <Button
                         type="button"
                         priority="tertiary"

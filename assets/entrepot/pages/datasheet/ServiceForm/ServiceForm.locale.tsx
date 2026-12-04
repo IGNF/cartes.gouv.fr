@@ -138,6 +138,8 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.editor.scales"; P: { min?: string; max?: string }; R: string }
     | { K: "styles.editor.duplicate"; P: { rule: string }; R: string }
     | { K: "styles.editor.delete"; P: { rule: string }; R: string }
+    | { K: "styles.editor.move"; P: { rule: string }; R: string }
+    | { K: "styles.editor.moved"; P: { position: number; count: number }; R: string }
     | "styles.editor.add"
     | "styles.editor.no_rule"
     | "styles.editor.save"
@@ -355,6 +357,8 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.editor.scales": ({ min, max }) => (min && max ? `Du 1:${min} au 1:${max}` : min ? `À partir du 1:${min}` : `Jusqu’au 1:${max}`),
     "styles.editor.duplicate": ({ rule }) => `Dupliquer la règle ${rule}`,
     "styles.editor.delete": ({ rule }) => `Supprimer la règle ${rule}`,
+    "styles.editor.move": ({ rule }) => `Déplacer la règle ${rule} (flèches haut et bas au clavier)`,
+    "styles.editor.moved": ({ position, count }) => `Règle déplacée en position ${position} sur ${count}`,
     "styles.editor.add": "Ajouter un style",
     "styles.editor.no_rule": "Ajoutez au moins une règle pour enregistrer le style.",
     "styles.editor.save": "Enregistrer",
@@ -573,6 +577,8 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.editor.scales": ({ min, max }) => (min && max ? `From 1:${min} to 1:${max}` : min ? `From 1:${min}` : `Up to 1:${max}`),
     "styles.editor.duplicate": ({ rule }) => `Duplicate rule ${rule}`,
     "styles.editor.delete": ({ rule }) => `Delete rule ${rule}`,
+    "styles.editor.move": ({ rule }) => `Move rule ${rule} (up and down arrow keys)`,
+    "styles.editor.moved": ({ position, count }) => `Rule moved to position ${position} of ${count}`,
     "styles.editor.add": "Add a style",
     "styles.editor.no_rule": "Add at least one rule to save the style.",
     "styles.editor.save": "Save",
