@@ -2,11 +2,9 @@ import { fr } from "@codegouvfr/react-dsfr";
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import Button from "@codegouvfr/react-dsfr/Button";
 import ButtonsGroup from "@codegouvfr/react-dsfr/ButtonsGroup";
-import { createModal } from "@codegouvfr/react-dsfr/Modal";
-import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
 import { SegmentedControl } from "@codegouvfr/react-dsfr/SegmentedControl";
 import { type Rule } from "geostyler-style";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { tss } from "tss-react";
 
 import { useAnimatedMove, useDragReorder } from "@/hooks/useDragReorder";
@@ -36,15 +34,8 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
     // le bouton qui a ouvert l’éditeur disparaît : le focus passe à l’éditeur
     useEffect(() => sectionRef.current?.focus(), []);
     const [view, setView] = useState<"table" | "code">("table");
-    // une modale par éditeur : plusieurs tables peuvent avoir le leur ouvert
-    const id = useId();
-    const ruleModal = useMemo(() => createModal({ id: `style-rule-modal-${id}`, isOpenedByDefault: false }), [id]);
-    const [editing, setEditing] = useState<{ index: number; id: string; rule: Rule }>();
-    const editButtonId = (itemId: string) => `${id}-rule-${itemId}-edit`;
-    // la modale est ouverte par code : DSFR ne connaît pas le bouton à qui rendre le focus
-    useIsModalOpen(ruleModal, {
-        onConceal: () => editing && requestAnimationFrame(() => document.getElementById(editButtonId(editing.id))?.focus()),
-    });
+    const [editing, setEditing] = useState<{ index: number; rule: Rule }>();
+    const [ruleModalOpen, setRuleModalOpen] = useState(false);
     const move = (from: number, to: number) => onItemsChange(moveRule(items, from, to));
     const { ref, dragIndex, getOffset } = useDragReorder(items.length, move);
     const { announcement, moveWithTransition } = useAnimatedMove(items.length, move, (position, count) => t("styles.editor.moved", { position, count }));
@@ -97,10 +88,9 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                                 active={dragIndex === index}
                                 offset={getOffset(index)}
                                 onMove={moveWithTransition}
-                                editButtonId={editButtonId(item.id)}
                                 onEdit={() => {
-                                    setEditing({ index, id: item.id, rule: item.rule });
-                                    ruleModal.open();
+                                    setEditing({ index, rule: item.rule });
+                                    setRuleModalOpen(true);
                                 }}
                                 onDuplicate={() =>
                                     onItemsChange(
@@ -158,7 +148,8 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                 ]}
             />
             <RuleModal
-                modal={ruleModal}
+                open={ruleModalOpen}
+                onClose={() => setRuleModalOpen(false)}
                 rule={editing?.rule}
                 onChange={(rule) => editing && setEditing({ ...editing, rule })}
                 onApply={() => {

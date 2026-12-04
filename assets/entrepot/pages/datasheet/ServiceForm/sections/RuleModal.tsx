@@ -1,63 +1,112 @@
 import { fr } from "@codegouvfr/react-dsfr";
-import Input from "@codegouvfr/react-dsfr/Input";
-import { type createModal } from "@codegouvfr/react-dsfr/Modal";
-import Tabs from "@codegouvfr/react-dsfr/Tabs";
-import { Renderer } from "geostyler";
+import { Button, ConfigProvider, Input, Modal, Tabs } from "antd";
+import { GeoStylerContext, locale, Renderer } from "geostyler";
 import { type Rule } from "geostyler-style";
-import { createPortal } from "react-dom";
+import { type KeyboardEvent, type ReactNode, useId } from "react";
 import { tss } from "tss-react";
 
+import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
 
 type RuleModalProps = {
-    modal: ReturnType<typeof createModal>;
+    open: boolean;
     /** copie de travail de la règle, appliquée seulement par « Valider » */
     rule?: Rule;
     onChange: (rule: Rule) => void;
     onApply: () => void;
+    onClose: () => void;
+};
+
+// Échap ferme d’abord la fenêtre antd ouverte (liste, couleur), puis la modale
+const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
+    if (event.key !== "Escape") return;
+    // une liste ouverte se ferme d’elle-même
+    if (event.currentTarget.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")) return;
+    // le bouton d’une fenêtre ouverte (couleur) porte ant-popover-open : un clic la referme
+    const trigger = event.currentTarget.querySelector<HTMLElement>(".ant-popover-open");
+    if (!trigger) return onClose();
+    trigger.click();
+    trigger.focus();
 };
 
 /** modale « Modifier la règle » : nom et prévisualisation ; onglets remplis par les tranches suivantes */
-export default function RuleModal({ modal, rule, onChange, onApply }: RuleModalProps) {
+export default function RuleModal({ open, rule, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
+    const nameId = useId();
 
-    return createPortal(
-        <modal.Component
-            title={t("styles.rule_modal.title")}
-            size="large"
-            buttons={[
-                { children: t("styles.rule_modal.cancel"), priority: "secondary", doClosesModal: true },
-                { children: t("styles.rule_modal.apply"), onClick: () => onApply(), doClosesModal: true },
-            ]}
+    const tabContent = (content: ReactNode) => <div className={classes.panel}>{content}</div>;
+
+    return (
+        <GeoStylerContext
+            value={{
+                locale: locale.fr_FR,
+                // symboles d’une table vecteur : ni icône, ni texte, ni image
+                composition: { Editor: { iconEditor: { visibility: false }, textEditor: { visibility: false }, rasterEditor: { visibility: false } } },
+            }}
         >
-            {rule && (
-                <div className={classes.layout}>
-                    <div>
-                        <Input
-                            label={t("styles.rule_modal.name")}
-                            nativeInputProps={{ value: rule.name, onChange: (event) => onChange({ ...rule, name: event.target.value }) }}
-                        />
-                        <p className={fr.cx("fr-label", "fr-mb-1w")}>{t("styles.rule_modal.preview")}</p>
-                        <div className={classes.preview} aria-hidden>
-                            <Renderer symbolizers={rule.symbolizers} />
-                        </div>
-                    </div>
-                    <Tabs
-                        tabs={[
-                            { label: t("styles.rule_modal.symbols"), content: null },
-                            { label: t("styles.rule_modal.filters"), content: null },
-                            { label: t("styles.rule_modal.scale"), content: null },
+            <DsfrAntdConfig>
+                {/* fenêtres antd dans l’onglet actif : hors de la zone qui défile, avant le pied de modale dans l’ordre de tabulation */}
+                <ConfigProvider getPopupContainer={(trigger) => trigger?.closest<HTMLElement>(".ant-tabs-tabpane") ?? document.body}>
+                    <Modal
+                        open={open}
+                        title={t("styles.rule_modal.title")}
+                        width={800}
+                        maskClosable={false}
+                        keyboard={false}
+                        // en capture : onKeyDown porte la boucle de tabulation d’antd
+                        wrapProps={{ onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => onEscape(event, onClose) }}
+                        rootClassName={classes.modal}
+                        destroyOnHidden
+                        onCancel={onClose}
+                        footer={[
+                            <Button key="cancel" onClick={onClose}>
+                                {t("styles.rule_modal.cancel")}
+                            </Button>,
+                            <Button
+                                key="apply"
+                                type="primary"
+                                onClick={() => {
+                                    onApply();
+                                    onClose();
+                                }}
+                            >
+                                {t("styles.rule_modal.apply")}
+                            </Button>,
                         ]}
-                    />
-                </div>
-            )}
-        </modal.Component>,
-        document.body
+                    >
+                        {rule && (
+                            <div className={classes.layout}>
+                                <div>
+                                    <label htmlFor={nameId} className={classes.label}>
+                                        {t("styles.rule_modal.name")}
+                                    </label>
+                                    <Input id={nameId} value={rule.name} onChange={(event) => onChange({ ...rule, name: event.target.value })} />
+                                    <p className={classes.label}>{t("styles.rule_modal.preview")}</p>
+                                    <div className={classes.preview} aria-hidden>
+                                        <Renderer symbolizers={rule.symbolizers} />
+                                    </div>
+                                </div>
+                                <Tabs
+                                    items={[
+                                        { key: "symbols", label: t("styles.rule_modal.symbols"), children: tabContent(null) },
+                                        { key: "filters", label: t("styles.rule_modal.filters"), children: tabContent(null) },
+                                        { key: "scale", label: t("styles.rule_modal.scale"), children: tabContent(null) },
+                                    ]}
+                                />
+                            </div>
+                        )}
+                    </Modal>
+                </ConfigProvider>
+            </DsfrAntdConfig>
+        </GeoStylerContext>
     );
 }
 
 const useStyles = tss.withName({ RuleModal }).create({
+    modal: {
+        "& .ant-tabs-tabpane": { position: "relative" },
+    },
     layout: {
         display: "grid",
         gridTemplateColumns: "minmax(0, 1fr) minmax(0, 2fr)",
@@ -65,6 +114,9 @@ const useStyles = tss.withName({ RuleModal }).create({
         alignItems: "start",
         [fr.breakpoints.down("md")]: { gridTemplateColumns: "minmax(0, 1fr)" },
     },
+    // même hauteur pour tous les onglets : la modale ne change pas de taille d’un onglet à l’autre
+    panel: { height: "55vh", overflowY: "auto", paddingRight: fr.spacing("1w") },
+    label: { display: "block", margin: `${fr.spacing("2w")} 0 ${fr.spacing("1w")}` },
     // fond blanc dans les deux thèmes : le symbole est dessiné comme sur la carte
     preview: {
         "& .gs-symbolizer-olrenderer": {
