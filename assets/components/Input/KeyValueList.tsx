@@ -1,14 +1,14 @@
 import * as yup from "yup";
+import { InputHTMLAttributes, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 
 import { fr } from "@codegouvfr/react-dsfr";
 import Button from "@codegouvfr/react-dsfr/Button";
 import ToggleSwitch from "@codegouvfr/react-dsfr/ToggleSwitch";
-import { useDrag } from "@/hooks/useDrag";
-import { DragProvider } from "@/contexts/drag";
+import { useDragReorder } from "@/hooks/useDragReorder";
 
 import KeyValueItem, { KeyValues } from "./KeyValueItem";
-import { InputHTMLAttributes } from "react";
 import { SelectProps } from "@codegouvfr/react-dsfr/SelectNext";
 import { get } from "@/utils";
 import { getTranslation, useTranslation } from "@/i18n";
@@ -72,7 +72,25 @@ function KeyValueList(props: KeyValueListProps) {
     });
     const keyValueError = get(errors, `${name}.message`) ?? get(errors, `${name}.root.message`);
     const hasError = Boolean(keyValueError);
-    const drag = useDrag(move);
+    const { ref, dragIndex, getOffset } = useDragReorder(fields.length, move);
+    const [announcement, setAnnouncement] = useState("");
+    const movePending = useRef(false);
+
+    function handleKeyboardMove(from: number, to: number) {
+        if (to < 0 || to >= fields.length || movePending.current) return;
+        // Les navigateurs sans View Transitions et le mouvement réduit gardent un déplacement instantané
+        if ("startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            // Le déplacement part à l’image suivante : un appui avant lirait un indice périmé
+            movePending.current = true;
+            const release = () => (movePending.current = false);
+            document.startViewTransition(() => flushSync(() => move(from, to))).updateCallbackDone.then(release, release);
+        } else {
+            move(from, to);
+        }
+        // Vider puis remplir : un texte identique au précédent ne serait pas relu
+        setAnnouncement("");
+        requestAnimationFrame(() => setAnnouncement(t("moved_to_position", { position: to + 1, count: fields.length })));
+    }
 
     function handleAdd() {
         append({ key: "", value: "" });
@@ -99,13 +117,17 @@ function KeyValueList(props: KeyValueListProps) {
                     )}
                 />
             </div>
-            <DragProvider value={drag}>
+            <div ref={ref}>
                 {fields.map((field, i) => {
                     return (
                         <KeyValueItem
                             key={field.id}
                             index={i}
+                            transitionName={`key-value-${field.id}`}
+                            active={dragIndex === i}
+                            offset={getOffset(i)}
                             name={name}
+                            onMove={handleKeyboardMove}
                             onRemove={remove}
                             valueInputProps={valueInputProps}
                             valueOptions={valueOptions}
@@ -113,7 +135,10 @@ function KeyValueList(props: KeyValueListProps) {
                         />
                     );
                 })}
-            </DragProvider>
+            </div>
+            <p className={fr.cx("fr-sr-only")} aria-live="polite">
+                {announcement}
+            </p>
             <div>
                 <Button className={fr.cx("fr-mr-1v")} iconId={"fr-icon-add-circle-line"} priority="tertiary" onClick={handleAdd} type="button">
                     Ajouter
