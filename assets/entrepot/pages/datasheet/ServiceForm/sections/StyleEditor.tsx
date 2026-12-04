@@ -1,0 +1,136 @@
+import { fr } from "@codegouvfr/react-dsfr";
+import Alert from "@codegouvfr/react-dsfr/Alert";
+import Button from "@codegouvfr/react-dsfr/Button";
+import ButtonsGroup from "@codegouvfr/react-dsfr/ButtonsGroup";
+import { SegmentedControl } from "@codegouvfr/react-dsfr/SegmentedControl";
+import { useEffect, useState } from "react";
+import { tss } from "tss-react";
+
+import { useTranslation } from "@/i18n";
+import { writeTableSld } from "@/modules/Style/convertToSld";
+import { addRule, defaultRule, duplicateRule, removeRule, type RuleItem } from "@/modules/Style/styleRules";
+import RuleCard from "./RuleCard";
+
+export type StyleEditorProps = {
+    tableName: string;
+    geometry?: string;
+    items: RuleItem[];
+    onItemsChange: (items: RuleItem[]) => void;
+    saving: boolean;
+    saveFailed: boolean;
+    onSave: () => void;
+    onCancel: () => void;
+};
+
+/** éditeur du style d’une table, sous sa ligne : le brouillon appartient à la ligne, rien n’est écrit dans le formulaire avant « Enregistrer » */
+export default function StyleEditor({ tableName, geometry, items, onItemsChange, saving, saveFailed, onSave, onCancel }: StyleEditorProps) {
+    const { t } = useTranslation("ServiceForm");
+    const { classes } = useStyles();
+    const [view, setView] = useState<"table" | "code">("table");
+    // code écrit pour une version des règles ; null si l’écriture échoue
+    const [written, setWritten] = useState<{ items: RuleItem[]; sld: string | null }>();
+    const code = written?.items === items ? written.sld : undefined;
+
+    useEffect(() => {
+        if (view !== "code") return;
+        let current = true;
+        writeTableSld({ name: tableName, rules: items.map((item) => item.rule) }, tableName).then(
+            (sld) => current && setWritten({ items, sld }),
+            (error) => {
+                console.warn("SLD write failed", error);
+                if (current) setWritten({ items, sld: null });
+            }
+        );
+        return () => void (current = false);
+    }, [view, items, tableName]);
+
+    return (
+        <section className={classes.editor} aria-label={t("styles.editor.title", { table: tableName })}>
+            <SegmentedControl
+                small
+                legend={t("styles.editor.view")}
+                hideLegend
+                className={fr.cx("fr-mb-2w")}
+                segments={[
+                    {
+                        label: t("styles.editor.table"),
+                        iconId: "ri-table-line",
+                        nativeInputProps: { checked: view === "table", onChange: () => setView("table") },
+                    },
+                    {
+                        label: t("styles.editor.code"),
+                        iconId: "ri-code-line",
+                        nativeInputProps: { checked: view === "code", onChange: () => setView("code") },
+                    },
+                ]}
+            />
+            {view === "table" ? (
+                <>
+                    <div>
+                        {items.map((item, index) => (
+                            <RuleCard
+                                key={item.id}
+                                rule={item.rule}
+                                onDuplicate={() =>
+                                    onItemsChange(
+                                        duplicateRule(items, index, t("styles.editor.copy_name", { name: item.rule.name || t("styles.editor.unnamed") }))
+                                    )
+                                }
+                                onDelete={() => onItemsChange(removeRule(items, index))}
+                            />
+                        ))}
+                    </div>
+                    <Button
+                        type="button"
+                        priority="tertiary"
+                        iconId="fr-icon-add-line"
+                        onClick={() => onItemsChange(addRule(items, defaultRule(t("styles.editor.rule_name", { n: items.length + 1 }), geometry)))}
+                    >
+                        {t("styles.editor.add")}
+                    </Button>
+                </>
+            ) : code === null ? (
+                <Alert severity="error" small description={t("styles.editor.code_failed")} />
+            ) : (
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- un bloc défilant doit pouvoir défiler au clavier
+                <pre className={classes.code} tabIndex={0} aria-busy={code === undefined}>
+                    <code>{code}</code>
+                </pre>
+            )}
+            {items.length === 0 && <p className={fr.cx("fr-info-text")}>{t("styles.editor.no_rule")}</p>}
+            {saveFailed && <Alert severity="error" small className={fr.cx("fr-mt-2w")} description={t("styles.editor.save_failed")} />}
+            <ButtonsGroup
+                inlineLayoutWhen="always"
+                alignment="right"
+                className={fr.cx("fr-mt-2w")}
+                buttons={[
+                    { children: t("styles.editor.cancel"), priority: "secondary", type: "button", onClick: () => onCancel() },
+                    {
+                        children: t("styles.editor.save"),
+                        type: "button",
+                        disabled: saving || items.length === 0,
+                        onClick: () => onSave(),
+                    },
+                ]}
+            />
+        </section>
+    );
+}
+
+const useStyles = tss.withName({ StyleEditor }).create({
+    editor: {
+        padding: fr.spacing("2w"),
+        backgroundColor: fr.colors.decisions.background.alt.grey.default,
+    },
+    code: {
+        maxHeight: "20rem",
+        overflow: "auto",
+        margin: 0,
+        padding: fr.spacing("1w"),
+        backgroundColor: fr.colors.decisions.background.default.grey.default,
+        border: `1px solid ${fr.colors.decisions.border.default.grey.default}`,
+        fontSize: "0.75rem",
+        lineHeight: "1.25rem",
+        "& code": { fontSize: "inherit", lineHeight: "inherit" },
+    },
+});

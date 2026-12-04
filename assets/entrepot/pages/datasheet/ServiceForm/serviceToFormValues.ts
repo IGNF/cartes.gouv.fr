@@ -60,6 +60,15 @@ export const featureInfoColumns = (vectorDb: VectorDb | undefined): Record<strin
         ])
     );
 
+/** type de la colonne géométrique de chaque table, par exemple « geometry(MultiPolygon) » */
+export const tableGeometries = (vectorDb: VectorDb | undefined): Record<string, string> =>
+    Object.fromEntries(
+        filterGeometricRelations(vectorDb?.type_infos?.relations ?? [], true).flatMap((relation) => {
+            const geometry = Object.values("attributes" in relation ? relation.attributes : {}).find((type) => type.startsWith("geometry("));
+            return geometry ? [[relation.name, geometry]] : [];
+        })
+    );
+
 /** une ligne par table géométrique de la base, aucune cochée */
 export const defaultTables = (vectorDb: VectorDb): ServiceTableFormValues[] => {
     const columns = featureInfoColumns(vectorDb);

@@ -112,6 +112,37 @@ const { i18n } = declareComponentKeys<
     | "styles.refusal.failed"
     | "styles.refusal.qml_failed"
     | "styles.refusal.previous_kept"
+    | "styles.create"
+    | { K: "styles.create_title"; P: { table: string }; R: string }
+    | "styles.edit"
+    | { K: "styles.edit_title"; P: { table: string }; R: string }
+    | "styles.current_name"
+    | "styles.edit_lossy"
+    | "styles.remove_confirm.title"
+    | "styles.remove_confirm.body"
+    | "styles.remove_confirm.yes"
+    | "styles.remove_confirm.no"
+    | { K: "styles.editor.title"; P: { table: string }; R: string }
+    | "styles.editor.loading"
+    | "styles.editor.view"
+    | "styles.editor.table"
+    | "styles.editor.code"
+    | "styles.editor.code_failed"
+    | { K: "styles.editor.rule_name"; P: { n: number }; R: string }
+    | { K: "styles.editor.copy_name"; P: { name: string }; R: string }
+    | "styles.editor.unnamed"
+    | "styles.editor.no_filter"
+    | { K: "styles.editor.filter"; P: { cql: string }; R: string }
+    | "styles.editor.filter_unreadable"
+    | "styles.editor.all_scales"
+    | { K: "styles.editor.scales"; P: { min?: string; max?: string }; R: string }
+    | { K: "styles.editor.duplicate"; P: { rule: string }; R: string }
+    | { K: "styles.editor.delete"; P: { rule: string }; R: string }
+    | "styles.editor.add"
+    | "styles.editor.no_rule"
+    | "styles.editor.save"
+    | "styles.editor.cancel"
+    | "styles.editor.save_failed"
     | "featureinfo.enabled"
     | "featureinfo.hint"
     | "featureinfo.no_table"
@@ -298,6 +329,37 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.refusal.failed": "La conversion de ce fichier a échoué.",
     "styles.refusal.qml_failed": "La conversion de ce fichier a échoué. Exportez le style en SLD depuis QGIS.",
     "styles.refusal.previous_kept": "Le style précédent est conservé.",
+    "styles.create": "Créer",
+    "styles.create_title": ({ table }) => `Créer un style pour la table ${table}`,
+    "styles.edit": "Modifier",
+    "styles.edit_title": ({ table }) => `Modifier le style de la table ${table}`,
+    "styles.current_name": "Style actuel",
+    "styles.edit_lossy": "Certains paramètres avancés du SLD peuvent être mal interprétés lors de l’édition.",
+    "styles.remove_confirm.title": "Retirer le style ?",
+    "styles.remove_confirm.body": "Les modifications non enregistrées seront perdues.",
+    "styles.remove_confirm.yes": "Retirer",
+    "styles.remove_confirm.no": "Annuler",
+    "styles.editor.title": ({ table }) => `Style de la table ${table}`,
+    "styles.editor.loading": "Chargement de l’éditeur…",
+    "styles.editor.view": "Affichage",
+    "styles.editor.table": "Tableau",
+    "styles.editor.code": "Code",
+    "styles.editor.code_failed": "Le code SLD n’a pas pu être généré.",
+    "styles.editor.rule_name": ({ n }) => `Règle ${n}`,
+    "styles.editor.copy_name": ({ name }) => `${name} (copie)`,
+    "styles.editor.unnamed": "Règle sans nom",
+    "styles.editor.no_filter": "Sans filtre",
+    "styles.editor.filter": ({ cql }) => `Filtre : ${cql}`,
+    "styles.editor.filter_unreadable": "Filtre non affichable",
+    "styles.editor.all_scales": "Toutes les échelles",
+    "styles.editor.scales": ({ min, max }) => (min && max ? `Du 1:${min} au 1:${max}` : min ? `À partir du 1:${min}` : `Jusqu’au 1:${max}`),
+    "styles.editor.duplicate": ({ rule }) => `Dupliquer la règle ${rule}`,
+    "styles.editor.delete": ({ rule }) => `Supprimer la règle ${rule}`,
+    "styles.editor.add": "Ajouter un style",
+    "styles.editor.no_rule": "Ajoutez au moins une règle pour enregistrer le style.",
+    "styles.editor.save": "Enregistrer",
+    "styles.editor.cancel": "Annuler",
+    "styles.editor.save_failed": "Le style n’a pas pu être écrit en SLD.",
     "featureinfo.enabled": "Activer les infobulles",
     "featureinfo.hint":
         "Sans infobulle paramétrée, la carte affiche tous les attributs de l’objet cliqué. Ce choix règle seulement l’affichage : tous les attributs restent accessibles dans le flux.",
@@ -485,6 +547,37 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.refusal.failed": "The conversion of this file failed.",
     "styles.refusal.qml_failed": "The conversion of this file failed. Export the style as SLD from QGIS.",
     "styles.refusal.previous_kept": "The previous style is kept.",
+    "styles.create": "Create",
+    "styles.create_title": ({ table }) => `Create a style for table ${table}`,
+    "styles.edit": "Edit",
+    "styles.edit_title": ({ table }) => `Edit the style of table ${table}`,
+    "styles.current_name": "Current style",
+    "styles.edit_lossy": "Some advanced SLD parameters may be misinterpreted during editing.",
+    "styles.remove_confirm.title": "Remove the style?",
+    "styles.remove_confirm.body": "Unsaved changes will be lost.",
+    "styles.remove_confirm.yes": "Remove",
+    "styles.remove_confirm.no": "Cancel",
+    "styles.editor.title": ({ table }) => `Style of table ${table}`,
+    "styles.editor.loading": "Loading the editor…",
+    "styles.editor.view": "View",
+    "styles.editor.table": "Table",
+    "styles.editor.code": "Code",
+    "styles.editor.code_failed": "The SLD code could not be generated.",
+    "styles.editor.rule_name": ({ n }) => `Rule ${n}`,
+    "styles.editor.copy_name": ({ name }) => `${name} (copy)`,
+    "styles.editor.unnamed": "Unnamed rule",
+    "styles.editor.no_filter": "No filter",
+    "styles.editor.filter": ({ cql }) => `Filter: ${cql}`,
+    "styles.editor.filter_unreadable": "Filter cannot be displayed",
+    "styles.editor.all_scales": "All scales",
+    "styles.editor.scales": ({ min, max }) => (min && max ? `From 1:${min} to 1:${max}` : min ? `From 1:${min}` : `Up to 1:${max}`),
+    "styles.editor.duplicate": ({ rule }) => `Duplicate rule ${rule}`,
+    "styles.editor.delete": ({ rule }) => `Delete rule ${rule}`,
+    "styles.editor.add": "Add a style",
+    "styles.editor.no_rule": "Add at least one rule to save the style.",
+    "styles.editor.save": "Save",
+    "styles.editor.cancel": "Cancel",
+    "styles.editor.save_failed": "The style could not be written as SLD.",
     "featureinfo.enabled": "Enable pop-ups",
     "featureinfo.hint":
         "Without pop-up settings, the map shows every attribute of the clicked feature. This only sets the display: every attribute stays available in the service.",
