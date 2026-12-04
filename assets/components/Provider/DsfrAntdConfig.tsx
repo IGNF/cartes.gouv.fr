@@ -5,7 +5,7 @@ import { useIsDark } from "@codegouvfr/react-dsfr/useIsDark";
 import { ConfigProvider, theme } from "antd";
 import frFR from "antd/locale/fr_FR";
 import { FC, PropsWithChildren } from "react";
-import { tss } from "tss-react";
+import { GlobalStyles, tss } from "tss-react";
 
 import { useLang, useTranslation } from "@/i18n";
 
@@ -24,10 +24,6 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
             // antd est en anglais par défaut
             locale={lang === "fr" ? frFR : undefined}
             variant="filled"
-            input={{ className: classes.field }}
-            inputNumber={{ className: classes.field }}
-            textArea={{ className: classes.field }}
-            select={{ className: classes.field }}
             tabs={{ className: classes.tabs }}
             modal={{
                 className: classes.modal,
@@ -141,18 +137,31 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                 },
             }}
         >
+            <GlobalStyles
+                styles={{
+                    // champs DSFR : coins hauts arrondis, bordure basse ; classes globales car antd ne transmet pas la classe du fournisseur à tous les champs
+                    [filledFieldSelectors]: {
+                        borderRadius: "4px 4px 0 0",
+                        boxShadow: `inset 0 -2px 0 0 ${decisions.border.plain.grey.default}`,
+                    },
+                }}
+            />
             {children}
         </ConfigProvider>
     );
 };
 
+// variante « filled » : posée par ce fournisseur seulement
+const filledFieldSelectors = [
+    ".ant-input-filled",
+    ".ant-input-affix-wrapper-filled",
+    ".ant-input-number-filled",
+    ".ant-input-number-group-wrapper-filled .ant-input-number-group-addon",
+    ".ant-input-group-wrapper-filled .ant-input-group-addon",
+    ".ant-select-filled .ant-select-selector",
+].join(", ");
+
 const useStyles = tss.withName({ DsfrAntdConfig }).create(() => ({
-    // champs DSFR : fond contrasté, coins hauts arrondis, bordure basse
-    field: {
-        borderRadius: "4px 4px 0 0",
-        boxShadow: `inset 0 -2px 0 0 ${fr.colors.decisions.border.plain.grey.default}`,
-        "&.ant-select .ant-select-selector": { borderRadius: "4px 4px 0 0" },
-    },
     // onglets DSFR encadrés : onglet actif sur fond de page avec trait bleu en haut
     tabs: {
         "& > .ant-tabs-nav::before": { borderBottomColor: fr.colors.decisions.border.default.grey.default },
