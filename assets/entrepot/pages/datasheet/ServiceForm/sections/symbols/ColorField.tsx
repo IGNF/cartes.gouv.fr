@@ -1,6 +1,7 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import { Button, ColorPicker, Form } from "antd";
 import { useId } from "react";
+import { tss } from "tss-react";
 
 import { useTranslation } from "@/i18n";
 import { DEFAULT_COLOR, fromColorValue, setProperty, toColorValue } from "@/modules/Style/symbols";
@@ -25,6 +26,7 @@ export default function ColorField<T extends object>({
     transparentWhenEmpty,
 }: ColorFieldProps<T>) {
     const { t } = useTranslation("ServiceForm");
+    const { classes } = useStyles();
     const id = useId();
     // une expression geostyler (valeur lue d’un attribut) est montrée comme une valeur absente
     const values = symbolizer as Record<string, unknown>;
@@ -49,18 +51,8 @@ export default function ColorField<T extends object>({
                 <Button
                     id={id}
                     aria-label={t("styles.symbols.color_value", { label, color, opacity: percent })}
-                    // style en ligne : la pastille prend la couleur choisie
-                    icon={
-                        <span
-                            style={{
-                                display: "inline-block",
-                                width: "1rem",
-                                height: "1rem",
-                                background: value,
-                                boxShadow: `inset 0 0 0 1px ${fr.colors.decisions.border.default.grey.default}`,
-                            }}
-                        />
-                    }
+                    // couleur en ligne : tss créerait une règle CSS par couleur essayée dans le sélecteur
+                    icon={<span className={classes.swatch} style={{ background: value }} />}
                 >
                     <span className={fr.cx("fr-text--sm", "fr-mb-0")}>
                         {color} · {percent} %
@@ -70,3 +62,12 @@ export default function ColorField<T extends object>({
         </Form.Item>
     );
 }
+
+const useStyles = tss.withName({ ColorField }).create({
+    swatch: {
+        display: "inline-block",
+        width: "1rem",
+        height: "1rem",
+        boxShadow: `inset 0 0 0 1px ${fr.colors.decisions.border.default.grey.default}`,
+    },
+});
