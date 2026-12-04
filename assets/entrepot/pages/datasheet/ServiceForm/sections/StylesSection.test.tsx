@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, useState } from "react";
+import { act, type PropsWithChildren, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { FormProvider, useForm, type UseFormReturn } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,8 +14,9 @@ import fontMarkerQml from "@/modules/Style/__fixtures__/plu-font-marker.qml?raw"
 
 vi.mock("@/i18n", () => ({ useTranslation: () => ({ t: (key: string) => key }), useLang: () => ({ lang: "fr" }) }));
 vi.mock("@/entrepot/api", () => ({ default: {} }));
+vi.mock("@codegouvfr/react-dsfr/useIsDark", () => ({ useIsDark: () => ({ isDark: false }) }));
 // OpenLayers ne dessine pas dans jsdom
-vi.mock("geostyler", () => ({ Renderer: () => null }));
+vi.mock("geostyler", () => ({ Renderer: () => null, GeoStylerContext: ({ children }: PropsWithChildren) => children, locale: {} }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,12 +72,15 @@ const renderSection = async () => {
         if (!element) throw new Error(`no ${selector} ${label}`);
         await act(async () => element.click());
     };
-    // l’éditeur est chargé à la demande : React ne l’affiche qu’à la sortie d’un act
+    // l’éditeur est chargé à la demande (avec antd, lent au premier test) : React ne l’affiche qu’à la sortie d’un act
     const editorOpened = () =>
-        vi.waitFor(async () => {
-            await act(async () => {});
-            expect(container.querySelector("section")).not.toBeNull();
-        });
+        vi.waitFor(
+            async () => {
+                await act(async () => {});
+                expect(container.querySelector("section")).not.toBeNull();
+            },
+            { timeout: 5000 }
+        );
     return {
         container,
         click,
@@ -168,6 +172,31 @@ describe("StylesSection", () => {
         expect(container.querySelector("section")).toBeNull();
         expect(container.textContent).toContain("troncon.sld");
         expect(form()?.getValues("tables.0")).not.toHaveProperty("style_draft");
+    });
+
+    it("ferme la modale de règle par Échap sans appliquer la modification", async () => {
+        const { click, editorOpened, style } = await renderSection();
+        await click("styles.create");
+        await editorOpened();
+
+        await click("styles.editor.edit");
+        const name = await vi.waitFor(() => {
+            const input = document.body.querySelector<HTMLInputElement>(".ant-modal input");
+            if (!input) throw new Error("no modal");
+            return input;
+        });
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(name, "renommée");
+            name.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(name.value).toBe("renommée");
+        await act(async () => name.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+        // jsdom ne termine pas l’animation : la fermeture est lancée quand elle commence
+        expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).not.toBeNull();
+
+        await click("styles.editor.save");
+        await act(async () => vi.waitFor(() => expect(style()).toBeDefined()));
+        expect(await style()!.text()).not.toContain("renommée");
     });
 
     it("laisse le champ vide avec l’erreur pour un QML refusé", async () => {
