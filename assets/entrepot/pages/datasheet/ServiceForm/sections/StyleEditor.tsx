@@ -6,13 +6,13 @@ import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
 import { SegmentedControl } from "@codegouvfr/react-dsfr/SegmentedControl";
 import { type Rule } from "geostyler-style";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { tss } from "tss-react";
 
 import { useAnimatedMove, useDragReorder } from "@/hooks/useDragReorder";
 import { useTranslation } from "@/i18n";
 import { writeTableSld } from "@/modules/Style/convertToSld";
-import { addRule, defaultRule, duplicateRule, moveRule, removeRule, type RuleItem } from "@/modules/Style/styleRules";
+import { addRule, defaultRule, duplicateRule, moveRule, nextRuleName, removeRule, type RuleItem } from "@/modules/Style/styleRules";
 import RuleCard from "./RuleCard";
 import RuleModal from "./RuleModal";
 
@@ -31,6 +31,9 @@ export type StyleEditorProps = {
 export default function StyleEditor({ tableName, geometry, items, onItemsChange, saving, saveFailed, onSave, onCancel }: StyleEditorProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
+    const sectionRef = useRef<HTMLElement>(null);
+    // le bouton qui a ouvert l’éditeur disparaît : le focus passe à l’éditeur
+    useEffect(() => sectionRef.current?.focus(), []);
     const [view, setView] = useState<"table" | "code">("table");
     // une modale par éditeur : plusieurs tables peuvent avoir le leur ouvert
     const id = useId();
@@ -62,7 +65,7 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
     }, [view, items, tableName]);
 
     return (
-        <section className={classes.editor} aria-label={t("styles.editor.title", { table: tableName })}>
+        <section ref={sectionRef} tabIndex={-1} className={classes.editor} aria-label={t("styles.editor.title", { table: tableName })}>
             <SegmentedControl
                 small
                 legend={t("styles.editor.view")}
@@ -114,7 +117,17 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                         type="button"
                         priority="tertiary"
                         iconId="fr-icon-add-line"
-                        onClick={() => onItemsChange(addRule(items, defaultRule(t("styles.editor.rule_name", { n: items.length + 1 }), geometry)))}
+                        onClick={() =>
+                            onItemsChange(
+                                addRule(
+                                    items,
+                                    defaultRule(
+                                        nextRuleName(items, (n) => t("styles.editor.rule_name", { n })),
+                                        geometry
+                                    )
+                                )
+                            )
+                        }
                     >
                         {t("styles.editor.add")}
                     </Button>

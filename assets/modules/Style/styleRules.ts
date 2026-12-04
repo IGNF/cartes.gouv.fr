@@ -29,6 +29,14 @@ export const duplicateRule = (items: RuleItem[], index: number, name: string): R
     ...items.slice(index + 1),
 ];
 
+/** premier nom « Règle N » libre à partir du nombre de règles + 1 : une suppression ne fait pas répéter un nom */
+export const nextRuleName = (items: RuleItem[], format: (n: number) => string): string => {
+    const names = new Set(items.map((item) => item.rule.name));
+    // au plus une collision par règle existante
+    for (let n = items.length + 1; n <= 2 * items.length; n++) if (!names.has(format(n))) return format(n);
+    return format(2 * items.length + 1);
+};
+
 export const removeRule = (items: RuleItem[], index: number): RuleItem[] => items.filter((_, i) => i !== index);
 
 export const moveRule = (items: RuleItem[], from: number, to: number): RuleItem[] => {

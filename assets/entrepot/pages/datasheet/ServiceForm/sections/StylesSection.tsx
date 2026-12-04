@@ -2,6 +2,7 @@ import { fr } from "@codegouvfr/react-dsfr";
 import Alert from "@codegouvfr/react-dsfr/Alert";
 import Button from "@codegouvfr/react-dsfr/Button";
 import { createModal } from "@codegouvfr/react-dsfr/Modal";
+import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
 import { useMutation } from "@tanstack/react-query";
 import { type Style } from "geostyler-style";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
@@ -101,11 +102,18 @@ export default function StylesSection({ datastoreId, geometries }: StylesSection
     const { control } = useFormContext<ServiceFormValues>();
     const tables = useWatch({ control, name: "tables" });
     const { classes } = useStyles();
-    const pendingRemoval = useRef<() => void>(undefined);
-    const confirmRemoval = (remove: () => void) => {
-        pendingRemoval.current = remove;
+    const pendingRemoval = useRef<{ remove: () => void; trigger: HTMLElement }>(undefined);
+    const confirmRemoval = (remove: () => void, trigger: HTMLElement) => {
+        pendingRemoval.current = { remove, trigger };
         removeConfirmModal.open();
     };
+    // la modale est ouverte par code : DSFR ne rend pas le focus au bouton ; après un retrait, il a disparu
+    useIsModalOpen(removeConfirmModal, {
+        onConceal: () => {
+            const trigger = pendingRemoval.current?.trigger;
+            requestAnimationFrame(() => trigger?.isConnected && trigger.focus());
+        },
+    });
 
     if (!tables.some((table) => table.selected)) {
         return <p className={fr.cx("fr-text--sm")}>{t("styles.no_table")}</p>;
@@ -136,7 +144,7 @@ export default function StylesSection({ datastoreId, geometries }: StylesSection
                     title={t("styles.remove_confirm.title")}
                     buttons={[
                         { children: t("styles.remove_confirm.no"), doClosesModal: true, priority: "secondary" },
-                        { children: t("styles.remove_confirm.yes"), onClick: () => pendingRemoval.current?.(), doClosesModal: true },
+                        { children: t("styles.remove_confirm.yes"), onClick: () => pendingRemoval.current?.remove(), doClosesModal: true },
                     ]}
                 >
                     {t("styles.remove_confirm.body")}
@@ -152,7 +160,7 @@ type StyleRowProps = {
     tableName: string;
     geometry?: string;
     /** demande confirmation avant de perdre un brouillon modifié */
-    confirmRemoval: (remove: () => void) => void;
+    confirmRemoval: (remove: () => void, trigger: HTMLElement) => void;
     /** style enregistré, gardé tant qu’aucun nouveau fichier n’est choisi */
     savedStyle?: { datastoreId: string; staticId: string };
 };
@@ -212,6 +220,9 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
         if (info?.kind === "converted") setDraft({ items: toRuleItems(info.style.rules), dirty: false, sourceName: info.sourceName });
     };
     const closeEditor = () => {
+        // un enregistrement en cours ne doit plus écrire dans le formulaire
+        attempt.current++;
+        setSaving(false);
         setDraft(undefined);
         setSaveFailed(false);
         // l’éditeur disparaît : le focus revient sur « Modifier »
@@ -282,7 +293,15 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
                 const info = field.value && styleFiles.get(field.value);
                 return (
                     <li className={classes.row}>
-                        <span id={`${id}-table`}>{tableName}</span>
+                        <span
+                            id={`${id}-table`}
+                            // « Parcourir… » est masqué pendant l’édition : une erreur du champ met le focus sur la ligne
+                            ref={draft ? field.ref : undefined}
+                            tabIndex={draft ? -1 : undefined}
+                            aria-describedby={draft && error ? `${id}-error` : undefined}
+                        >
+                            {tableName}
+                        </span>
                         <span id={`${id}-file`} className={fr.cx(field.value && "fr-text--bold")}>
                             {info?.sourceName ?? field.value?.name ?? (savedStyle ? t(draft ? "styles.current_name" : "styles.current") : t("styles.no_file"))}
                             {!field.value && savedStyle && (
@@ -346,7 +365,7 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
                                     priority="tertiary no outline"
                                     iconId="fr-icon-close-line"
                                     title={t("styles.remove", { table: tableName })}
-                                    onClick={() => {
+                                    onClick={(event) => {
                                         const remove = () => {
                                             attempt.current++;
                                             setConverting(false);
@@ -358,7 +377,7 @@ function StyleRow({ index, tableName, geometry, confirmRemoval, savedStyle }: St
                                             // le bouton cliqué disparaît : le focus revient sur « Parcourir… »
                                             requestAnimationFrame(() => browseRef.current?.focus());
                                         };
-                                        if (draft?.dirty) confirmRemoval(remove);
+                                        if (draft?.dirty) confirmRemoval(remove, event.currentTarget);
                                         else remove();
                                     }}
                                 />

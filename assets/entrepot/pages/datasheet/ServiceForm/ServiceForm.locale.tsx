@@ -135,6 +135,7 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.editor.filter"; P: { cql: string }; R: string }
     | "styles.editor.filter_unreadable"
     | "styles.editor.all_scales"
+    | "styles.editor.scales_unreadable"
     | { K: "styles.editor.scales"; P: { min?: string; max?: string }; R: string }
     | { K: "styles.editor.duplicate"; P: { rule: string }; R: string }
     | { K: "styles.editor.delete"; P: { rule: string }; R: string }
@@ -363,6 +364,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.editor.filter": ({ cql }) => `Filtre : ${cql}`,
     "styles.editor.filter_unreadable": "Filtre non affichable",
     "styles.editor.all_scales": "Toutes les échelles",
+    "styles.editor.scales_unreadable": "Échelle non affichable",
     "styles.editor.scales": ({ min, max }) => (min && max ? `Du 1:${min} au 1:${max}` : min ? `À partir du 1:${min}` : `Jusqu’au 1:${max}`),
     "styles.editor.duplicate": ({ rule }) => `Dupliquer la règle ${rule}`,
     "styles.editor.delete": ({ rule }) => `Supprimer la règle ${rule}`,
@@ -592,6 +594,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.editor.filter": ({ cql }) => `Filter: ${cql}`,
     "styles.editor.filter_unreadable": "Filter cannot be displayed",
     "styles.editor.all_scales": "All scales",
+    "styles.editor.scales_unreadable": "Scale cannot be displayed",
     "styles.editor.scales": ({ min, max }) => (min && max ? `From 1:${min} to 1:${max}` : min ? `From 1:${min}` : `Up to 1:${max}`),
     "styles.editor.duplicate": ({ rule }) => `Duplicate rule ${rule}`,
     "styles.editor.delete": ({ rule }) => `Delete rule ${rule}`,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addRule, defaultRule, defaultSymbolizer, duplicateRule, moveRule, removeRule, toRuleItems } from "./styleRules";
+import { addRule, defaultRule, defaultSymbolizer, duplicateRule, moveRule, nextRuleName, removeRule, toRuleItems } from "./styleRules";
 
 const names = (items: ReturnType<typeof toRuleItems>) => items.map((item) => item.rule.name);
 
@@ -37,6 +37,12 @@ describe("opérations sur les règles", () => {
         expect(names(duplicated)).toEqual(["A", "A (copie)", "B", "C"]);
         expect(duplicated[1].id).not.toBe(items[0].id);
         expect(duplicated[1].rule.symbolizers[0]).not.toBe(items[0].rule.symbolizers[0]);
+    });
+
+    it("nomme une nouvelle règle sans répéter un nom existant", () => {
+        const format = (n: number) => `Règle ${n}`;
+        expect(nextRuleName(toRuleItems([defaultRule("Règle 2")]), format)).toBe("Règle 3");
+        expect(nextRuleName(toRuleItems([defaultRule("A")]), format)).toBe("Règle 2");
     });
 
     it("supprime", () => {
