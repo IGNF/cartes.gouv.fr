@@ -116,6 +116,7 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                         headerBg: decisions.background.lifted.grey.default,
                         footerBg: decisions.background.lifted.grey.default,
                     },
+                    Table: { rowHoverBg: decisions.background.default.grey.hover },
                     Tabs: { horizontalItemPadding: "8px 16px", horizontalItemGutter: 4, titleFontSize: 16 },
                     Input: filledField,
                     InputNumber: filledField,
@@ -144,6 +145,8 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                         borderRadius: "4px 4px 0 0",
                         boxShadow: `inset 0 -2px 0 0 ${decisions.border.plain.grey.default}`,
                     },
+                    // shortcut: geostyler rend la poignée de glisser-déposer sans classe ant-table-cell, à retirer quand geostyler la corrige
+                    ".ant-table-tbody > tr.ant-table-row:hover > td:not(.ant-table-cell)": { backgroundColor: decisions.background.default.grey.hover },
                 }}
             />
             {children}
