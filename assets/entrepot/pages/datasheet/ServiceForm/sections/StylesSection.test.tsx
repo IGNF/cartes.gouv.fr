@@ -19,6 +19,16 @@ vi.mock("@codegouvfr/react-dsfr/useIsDark", () => ({ useIsDark: () => ({ isDark:
 vi.mock("geostyler", () => ({ Renderer: () => null, GeoStylerContext: ({ children }: PropsWithChildren) => children, locale: {} }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// colonnes antd selon la largeur d’écran (onglet « Symboles ») : jsdom n’a pas matchMedia
+window.matchMedia ??= (query: string) =>
+    ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+    }) as unknown as MediaQueryList;
 
 const table = { native_name: "troncon", selected: true, title: "", public_name: "", description: "", keywords: [], featureinfo_attributes: [] };
 

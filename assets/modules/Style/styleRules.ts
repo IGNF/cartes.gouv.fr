@@ -1,13 +1,13 @@
 import { type Rule, type Symbolizer } from "geostyler-style";
 
-const DEFAULT_COLOR = "#000091";
+import { defaultSymbolizerOfKind } from "./symbols";
 
 /** symbole par défaut selon le type de la colonne géométrique, par exemple « geometry(MultiPolygon) » ; point si illisible */
 export const defaultSymbolizer = (geometry?: string): Symbolizer => {
     const type = geometry?.match(/^geometry\(([^,)]*)/i)?.[1] ?? "";
-    if (/polygon|surface/i.test(type)) return { kind: "Fill", color: DEFAULT_COLOR };
-    if (/line|curve/i.test(type)) return { kind: "Line", color: DEFAULT_COLOR, width: 2 };
-    return { kind: "Mark", wellKnownName: "circle", color: DEFAULT_COLOR, radius: 5 };
+    if (/polygon|surface/i.test(type)) return defaultSymbolizerOfKind("Fill");
+    if (/line|curve/i.test(type)) return defaultSymbolizerOfKind("Line");
+    return defaultSymbolizerOfKind("Mark");
 };
 
 export const defaultRule = (name: string, geometry?: string): Rule => ({ name, symbolizers: [defaultSymbolizer(geometry)] });
