@@ -125,6 +125,7 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                     Tabs: { horizontalItemPadding: "8px 16px", horizontalItemGutter: 4, titleFontSize: 16 },
                     Input: filledField,
                     InputNumber: filledField,
+                    Mentions: filledField,
                     // le sélecteur retire l’épaisseur de bordure de paddingSM
                     Select: { ...filledField, paddingSM: 17 },
                     // Input: {
@@ -151,6 +152,8 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                         borderRadius: "4px 4px 0 0",
                         boxShadow: `inset 0 -2px 0 0 ${decisions.border.plain.grey.default}`,
                     },
+                    // zone de texte d’une ligne : 40 px avec sa bordure, comme les autres champs (antd y met 8 px)
+                    ".ant-mentions-filled > textarea": { paddingBlock: 7 },
                     // shortcut: geostyler rend la poignée de glisser-déposer sans classe ant-table-cell, à retirer quand geostyler la corrige
                     ".ant-table-tbody > tr.ant-table-row:hover > td:not(.ant-table-cell)": { backgroundColor: decisions.background.default.grey.hover },
                 }}
@@ -165,6 +168,7 @@ const filledFieldSelectors = [
     ".ant-input-filled",
     ".ant-input-affix-wrapper-filled",
     ".ant-input-number-filled",
+    ".ant-mentions-filled",
     ".ant-input-number-group-wrapper-filled .ant-input-number-group-addon",
     ".ant-input-group-wrapper-filled .ant-input-group-addon",
     ".ant-select-filled .ant-select-selector",

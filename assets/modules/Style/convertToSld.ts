@@ -144,11 +144,26 @@ const writeSld = async (style: Style) => {
 const lowercasePropertyNames = (sld: string) =>
     sld.replace(/(<(?:\w+:)?PropertyName>)([^<]*)(<\/(?:\w+:)?PropertyName>)/g, (_, open, name: string, close) => open + name.toLowerCase() + close);
 
+// GeoServer dessine les espaces entre les éléments d’un libellé : l’indentation de `format: true` en est retirée, hors CDATA
+const collapseLabelWhitespace = (sld: string) =>
+    sld.replace(
+        /(<(?:\w+:)?Label>)([\s\S]*?)(<\/(?:\w+:)?Label>)/g,
+        (_, open, content: string, close) =>
+            open +
+            content
+                .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
+                .map((part, i) => (i % 2 ? part : part.replace(/>\s+</g, "><").trim()))
+                .join("") +
+            close
+    );
+
+const cleanSld = (sld: string) => collapseLabelWhitespace(lowercasePropertyNames(sld));
+
 /** SLD 1.0.0 d’un style édité, nommé comme la table ; lève si geostyler ne l’écrit pas */
 export async function writeTableSld(style: Style, tableName: string): Promise<string> {
     const written = await writeSld({ ...style, name: tableName });
     if (written.errors?.length || !written.output) throw new AggregateError(written.errors ?? [], "SLD write failed");
-    return lowercasePropertyNames(written.output);
+    return cleanSld(written.output);
 }
 
 // shortcut: geostyler-sld-parser écrit InlineContent en SLD 1.0.0 (refusé par l’Entrepôt) et GeoServer refuse un lien data:, à retirer quand il le signale ; cherché aussi dans les motifs de fond et de trait
@@ -247,7 +262,7 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     const written = await writeSld({ name: tableName, rules });
     if (written.errors?.length || !written.output) return failed(written.errors);
 
-    const sld = lowercasePropertyNames(written.output);
+    const sld = cleanSld(written.output);
 
     const sourceRules = (format === "sld" ? doc.getElementsByTagNameNS("*", "Rule").length : renderer && countQmlRules(renderer)) ?? read.output.rules.length;
     return { sld, style: { name: tableName, rules }, report: { sourceRules, keptRules: rules.length, losses } };

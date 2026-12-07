@@ -157,6 +157,27 @@ const { i18n } = declareComponentKeys<
     | "styles.symbols.kind_Mark"
     | "styles.symbols.kind_Line"
     | "styles.symbols.kind_Fill"
+    | "styles.symbols.kind_Text"
+    | "styles.symbols.label"
+    | "styles.symbols.label_hint"
+    | "styles.symbols.label_expression"
+    | "styles.symbols.label_replace"
+    | "styles.symbols.insert_attribute"
+    | "styles.symbols.no_attribute"
+    | { K: "styles.symbols.attribute_option"; P: { name: string; kind: string }; R: string }
+    | "styles.symbols.attribute_text"
+    | "styles.symbols.attribute_number"
+    | "styles.symbols.attribute_date"
+    | "styles.symbols.attribute_boolean"
+    | "styles.symbols.attribute_other"
+    | { K: "styles.symbols.unknown_attributes"; P: { names: string[] }; R: string }
+    | "styles.symbols.font"
+    | { K: "styles.symbols.font_imported"; P: { font: string }; R: string }
+    | "styles.symbols.text_color"
+    | "styles.symbols.placement"
+    | "styles.symbols.placement_line"
+    | "styles.symbols.placement_point"
+    | "styles.symbols.offset_x"
     | "styles.symbols.not_editable"
     | "styles.symbols.shape"
     | "styles.symbols.shape_circle"
@@ -441,7 +462,29 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Ligne",
     "styles.symbols.kind_Fill": "Surface",
-    "styles.symbols.not_editable": "Symbole non modifiable pour l’instant",
+    "styles.symbols.kind_Text": "Texte",
+    "styles.symbols.not_editable": "Symbole non pris en charge, gardé tel quel",
+    "styles.symbols.label": "Texte",
+    "styles.symbols.label_hint": "Saisissez {{ pour insérer un attribut, par exemple {{nom}}.",
+    "styles.symbols.label_expression": "Texte calculé dans le fichier importé, non modifiable ici.",
+    "styles.symbols.label_replace": "Remplacer",
+    "styles.symbols.insert_attribute": "Insérer un attribut",
+    "styles.symbols.no_attribute": "Aucun attribut connu pour cette table.",
+    "styles.symbols.attribute_option": ({ name, kind }) => `${name} (${kind})`,
+    "styles.symbols.attribute_text": "texte",
+    "styles.symbols.attribute_number": "nombre",
+    "styles.symbols.attribute_date": "date",
+    "styles.symbols.attribute_boolean": "booléen",
+    "styles.symbols.attribute_other": "autre",
+    "styles.symbols.unknown_attributes": ({ names }) =>
+        names.length > 1 ? `Attributs absents de la table : ${names.join(", ")}` : `Attribut absent de la table : ${names[0]}`,
+    "styles.symbols.font": "Police",
+    "styles.symbols.font_imported": ({ font }) => `${font} (importée)`,
+    "styles.symbols.text_color": "Couleur du texte",
+    "styles.symbols.placement": "Placement",
+    "styles.symbols.placement_line": "Le long de la ligne",
+    "styles.symbols.placement_point": "Horizontal",
+    "styles.symbols.offset_x": "Décalage horizontal (px)",
     "styles.symbols.shape": "Forme",
     "styles.symbols.shape_circle": "Cercle",
     "styles.symbols.shape_square": "Carré",
@@ -726,7 +769,29 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Line",
     "styles.symbols.kind_Fill": "Polygon",
-    "styles.symbols.not_editable": "This symbol cannot be edited yet",
+    "styles.symbols.kind_Text": "Text",
+    "styles.symbols.not_editable": "Unsupported symbol, kept as is",
+    "styles.symbols.label": "Text",
+    "styles.symbols.label_hint": "Type {{ to insert an attribute, for example {{name}}.",
+    "styles.symbols.label_expression": "Text computed in the imported file, cannot be edited here.",
+    "styles.symbols.label_replace": "Replace",
+    "styles.symbols.insert_attribute": "Insert an attribute",
+    "styles.symbols.no_attribute": "No known attribute for this table.",
+    "styles.symbols.attribute_option": ({ name, kind }) => `${name} (${kind})`,
+    "styles.symbols.attribute_text": "text",
+    "styles.symbols.attribute_number": "number",
+    "styles.symbols.attribute_date": "date",
+    "styles.symbols.attribute_boolean": "boolean",
+    "styles.symbols.attribute_other": "other",
+    "styles.symbols.unknown_attributes": ({ names }) =>
+        names.length > 1 ? `Attributes missing from the table: ${names.join(", ")}` : `Attribute missing from the table: ${names[0]}`,
+    "styles.symbols.font": "Font",
+    "styles.symbols.font_imported": ({ font }) => `${font} (imported)`,
+    "styles.symbols.text_color": "Text color",
+    "styles.symbols.placement": "Placement",
+    "styles.symbols.placement_line": "Along the line",
+    "styles.symbols.placement_point": "Horizontal",
+    "styles.symbols.offset_x": "Horizontal offset (px)",
     "styles.symbols.shape": "Shape",
     "styles.symbols.shape_circle": "Circle",
     "styles.symbols.shape_square": "Square",

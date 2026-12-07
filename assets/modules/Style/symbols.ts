@@ -1,23 +1,54 @@
-import { type Expression, type FillSymbolizer, type LineSymbolizer, type MarkSymbolizer, type Symbolizer } from "geostyler-style";
+import { type Expression, type FillSymbolizer, type LineSymbolizer, type MarkSymbolizer, type Symbolizer, type TextSymbolizer } from "geostyler-style";
 
 export const DEFAULT_COLOR = "#000091";
 
 /** types de symbole modifiables dans l’onglet « Symboles » */
-export const SYMBOL_KINDS = ["Mark", "Line", "Fill"] as const;
+export const SYMBOL_KINDS = ["Mark", "Line", "Fill", "Text"] as const;
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
-export type EditableSymbolizer = MarkSymbolizer | LineSymbolizer | FillSymbolizer;
+export type EditableSymbolizer = MarkSymbolizer | LineSymbolizer | FillSymbolizer | TextSymbolizer;
+
+/** type d’un attribut de table, pour l’affichage */
+export type AttributeKind = "text" | "number" | "date" | "boolean" | "other";
+/** attributs d’une table proposés dans les libellés, par nom */
+export type TableAttributes = Readonly<Record<string, AttributeKind>>;
+
+/** type de symbole d’une géométrie de table */
+export type GeometryKind = "Mark" | "Line" | "Fill";
+
+/** table du style : type de géométrie et attributs, pour le symbole par défaut */
+export type SymbolContext = { geometryKind?: GeometryKind; attributes?: TableAttributes };
 
 export const isEditableSymbolizer = (symbolizer: Symbolizer): symbolizer is EditableSymbolizer => (SYMBOL_KINDS as readonly string[]).includes(symbolizer.kind);
 
 export const MARK_SHAPES = ["circle", "square", "triangle", "star", "cross", "x"] as const;
 export const LINE_CAPS = ["butt", "round", "square"] as const;
 
+/** polices installées sur l’Entrepôt (passe du 07/12/2026) ; GeoServer remplace une autre police par un serif */
+export const TEXT_FONTS = ["Arial", "DejaVu Sans", "DejaVu Serif"] as const;
+export const TEXT_PLACEMENTS = ["line", "point"] as const;
+
 /** motifs de remplissage, posés en Mark `shape://<motif>` dans `graphicFill` */
 export const PATTERNS = ["horline", "vertline", "slash", "backslash", "plus", "times", "dot"] as const;
 export type Pattern = (typeof PATTERNS)[number] | "none" | "custom";
 
-export const defaultSymbolizerOfKind = (kind: SymbolKind): EditableSymbolizer => {
+// premier attribut texte, sinon le premier ; les attributs sont triés par nom
+const defaultLabel = (attributes: TableAttributes = {}) => {
+    const names = Object.keys(attributes);
+    const name = names.find((key) => attributes[key] === "text") ?? names[0];
+    return name === undefined ? "" : `{{${name}}}`;
+};
+
+export const defaultSymbolizerOfKind = (kind: SymbolKind, { geometryKind, attributes }: SymbolContext = {}): EditableSymbolizer => {
     switch (kind) {
+        case "Text":
+            return {
+                kind,
+                label: defaultLabel(attributes),
+                font: [TEXT_FONTS[0]],
+                size: 12,
+                color: DEFAULT_COLOR,
+                ...(geometryKind === "Line" && { placement: "line" as const }),
+            };
         case "Fill":
             return { kind, color: DEFAULT_COLOR };
         case "Line":
@@ -28,11 +59,11 @@ export const defaultSymbolizerOfKind = (kind: SymbolKind): EditableSymbolizer =>
 };
 
 // opacité de la couleur principale : celle de la forme et du fond, celle de la ligne entière
-const MAIN_OPACITY = { Mark: "fillOpacity", Line: "opacity", Fill: "fillOpacity" } as const;
+const MAIN_OPACITY = { Mark: "fillOpacity", Line: "opacity", Fill: "fillOpacity", Text: "opacity" } as const;
 
 /** symbole par défaut du nouveau type, avec la couleur principale et son opacité */
-export const changeKind = (symbolizer: EditableSymbolizer, kind: SymbolKind): EditableSymbolizer => {
-    const next = defaultSymbolizerOfKind(kind);
+export const changeKind = (symbolizer: EditableSymbolizer, kind: SymbolKind, context?: SymbolContext): EditableSymbolizer => {
+    const next = defaultSymbolizerOfKind(kind, context);
     const opacity = (symbolizer as unknown as Record<string, unknown>)[MAIN_OPACITY[symbolizer.kind]];
     return {
         ...next,
@@ -105,4 +136,49 @@ export const setPattern = (fill: FillSymbolizer, pattern: Exclude<Pattern, "cust
             radius: current?.radius ?? 4,
         },
     };
+};
+
+// --- texte ---
+
+const TEMPLATE_ATTRIBUTE = /\{\{(.*?)\}\}/g;
+
+/** attributs d’un libellé `{{nom}}` absents de la table, sans tenir compte de la casse (l’écriture SLD passe les noms en minuscules) */
+export const unknownAttributes = (label: string, attributes: TableAttributes): string[] => {
+    const known = new Set(Object.keys(attributes).map((name) => name.toLowerCase()));
+    return [...new Set([...label.matchAll(TEMPLATE_ATTRIBUTE)].map((match) => match[1]))].filter((name) => !known.has(name.toLowerCase()));
+};
+
+/** libellé d’une seule ligne */
+export const singleLine = (label: string) => label.replace(/[\r\n]+/g, " ");
+
+/** copie pour l’aperçu : l’objet d’exemple de geostyler n’a pas les attributs de la table, `{{nom}}` est montré « nom » */
+export const previewSymbolizers = (symbolizers: Symbolizer[]): Symbolizer[] =>
+    symbolizers.map((symbolizer) =>
+        symbolizer.kind === "Text" && typeof symbolizer.label === "string"
+            ? { ...symbolizer, label: symbolizer.label.replace(TEMPLATE_ATTRIBUTE, "$1") }
+            : symbolizer
+    );
+
+/** placement affiché : sans `LabelPlacement`, GeoServer place le libellé comme un point */
+export const textPlacement = (symbolizer: TextSymbolizer): (typeof TEXT_PLACEMENTS)[number] => (symbolizer.placement === "line" ? "line" : "point");
+
+/** décalage affiché en pixels, vertical positif vers le haut (geostyler compte y vers le bas) */
+export const textOffset = (symbolizer: TextSymbolizer, axis: "x" | "y"): number | undefined => {
+    const value = numberValue(symbolizer.offset?.[axis === "x" ? 0 : 1]);
+    return value === undefined ? undefined : axis === "x" ? value : 0 - value || 0;
+};
+
+/** décalage posé ; « point » posé si aucun placement, sinon le parseur n’écrit pas un décalage seul */
+export const setTextOffset = (symbolizer: TextSymbolizer, axis: "x" | "y", value: number | undefined): TextSymbolizer => {
+    const x = axis === "x" ? value : textOffset(symbolizer, "x");
+    const y = axis === "y" ? value : textOffset(symbolizer, "y");
+    // aucun décalage : retiré, un champ vidé ne laisse pas un 0 dans l’autre
+    if (!x && !y) return setProperty(symbolizer, "offset", undefined);
+    return { ...symbolizer, offset: [x ?? 0, 0 - (y ?? 0) || 0], placement: symbolizer.placement ?? "point" };
+};
+
+/** épaisseur de bordure ; posée sans couleur, la bordure devient blanche : un `Halo` sans `Fill` est dessiné en blanc opaque */
+export const setHaloWidth = (symbolizer: TextSymbolizer, width: number | undefined): TextSymbolizer => {
+    const next = setProperty(symbolizer, "haloWidth", width);
+    return width !== undefined && next.haloColor === undefined ? { ...next, haloColor: "#ffffff" } : next;
 };

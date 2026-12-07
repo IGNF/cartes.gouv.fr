@@ -22,6 +22,7 @@ import {
 } from "@/modules/Style/convertToSld";
 import { decodeXml } from "@/modules/Style/decodeXml";
 import { defaultRule, type RuleItem, toRuleItems } from "@/modules/Style/styleRules";
+import { type TableAttributes } from "@/modules/Style/symbols";
 import { saveBlob } from "@/utils/browser";
 import { type ServiceFormValues } from "../serviceFormSchema";
 import { sldVersion } from "../validateSld";
@@ -106,10 +107,12 @@ type StylesSectionProps = {
     datastoreId?: string;
     /** type de la colonne géométrique par table, pour le symbole d’un nouveau style */
     geometries?: Readonly<Record<string, string>>;
+    /** attributs proposés dans les libellés, par table */
+    attributes?: Readonly<Record<string, TableAttributes>>;
 };
 
 /** un fichier de style par table cochée (WMS vecteur) : SLD 1.0.0 envoyé tel quel, SLD 1.1.0 et QML convertis en SLD 1.0.0 */
-export default function StylesSection({ datastoreId, geometries }: StylesSectionProps) {
+export default function StylesSection({ datastoreId, geometries, attributes }: StylesSectionProps) {
     const { t } = useTranslation("ServiceForm");
     const { control } = useFormContext<ServiceFormValues>();
     const tables = useWatch({ control, name: "tables" });
@@ -147,6 +150,7 @@ export default function StylesSection({ datastoreId, geometries }: StylesSection
                             index={index}
                             tableName={table.native_name}
                             geometry={geometries?.[table.native_name]}
+                            attributes={attributes?.[table.native_name]}
                             confirmLoss={confirmLoss}
                             savedStyle={datastoreId && table.saved_style_id ? { datastoreId, staticId: table.saved_style_id } : undefined}
                         />
@@ -173,6 +177,7 @@ type StyleRowProps = {
     index: number;
     tableName: string;
     geometry?: string;
+    attributes?: TableAttributes;
     /** demande confirmation avant de perdre un brouillon modifié */
     confirmLoss: (kind: LossKind, discard: () => void, trigger: HTMLElement) => void;
     /** style enregistré, gardé tant qu’aucun nouveau fichier n’est choisi */
@@ -182,7 +187,7 @@ type StyleRowProps = {
 /** style ouvert dans l’éditeur ; le rapport accompagne un SLD 1.0.0 relu pour l’édition */
 type Draft = { items: RuleItem[]; dirty: boolean; sourceName: string; report?: RowReport };
 
-function StyleRow({ index, tableName, geometry, confirmLoss, savedStyle }: StyleRowProps) {
+function StyleRow({ index, tableName, geometry, attributes, confirmLoss, savedStyle }: StyleRowProps) {
     const { t } = useTranslation("ServiceForm");
     const { control, formState, getValues, setValue, trigger, unregister } = useFormContext<ServiceFormValues>();
     const { classes } = useStyles();
@@ -469,6 +474,7 @@ function StyleRow({ index, tableName, geometry, confirmLoss, savedStyle }: Style
                                 <StyleEditor
                                     tableName={tableName}
                                     geometry={geometry}
+                                    attributes={attributes}
                                     items={draft.items}
                                     onItemsChange={(items) => updateDraft({ ...draft, items, dirty: true })}
                                     saving={saving}

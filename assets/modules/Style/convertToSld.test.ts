@@ -20,6 +20,7 @@ import otherValuesQml from "./__fixtures__/other-values-category.qml?raw";
 import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
 import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
 import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
+import textSld from "./__fixtures__/text-1.0.0.sld?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -328,5 +329,29 @@ describe("writeTableSld", () => {
         expect(sld).not.toContain("Displacement");
         expect(sld).toContain("<PerpendicularOffset>5</PerpendicularOffset>");
         expect(sld).toContain("<WellKnownName>shape://slash</WellKnownName>");
+    });
+
+    it("écrit un libellé sans les espaces de mise en forme entre ses éléments et relit les textes sans perte", async () => {
+        const { style } = converted(await convertToSld(textSld, "sld", "textes", "fr"));
+        const sld = await writeTableSld(style, "textes");
+
+        expect(validateSld(sld, "textes")).toEqual([]);
+        expect(sld).toContain(
+            "<Label><ogc:PropertyName>nom</ogc:PropertyName><ogc:Literal><![CDATA[ (]]></ogc:Literal><ogc:PropertyName>population</ogc:PropertyName><ogc:Literal><![CDATA[ hab.)]]></ogc:Literal></Label>"
+        );
+        const reread = await sldParser.readStyle(sld);
+        expect(reread.output?.rules.map((rule) => rule.symbolizers)).toEqual(style.rules.map((rule) => rule.symbolizers));
+        expect(style.rules[0].symbolizers[0]).toMatchObject({
+            label: "{{nom}} ({{population}} hab.)",
+            font: ["DejaVu Sans"],
+            size: 14,
+            offset: [5, -10],
+            rotate: 30,
+            haloWidth: 2,
+            haloColor: "#ffffff",
+            haloOpacity: 0.5,
+            placement: "point",
+        });
+        expect(style.rules[1].symbolizers[0]).toMatchObject({ label: "{{nom}}", placement: "line" });
     });
 });

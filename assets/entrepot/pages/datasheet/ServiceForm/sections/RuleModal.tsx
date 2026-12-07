@@ -8,6 +8,7 @@ import { tss } from "tss-react";
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
 import { symbolKindOf } from "@/modules/Style/styleRules";
+import { previewSymbolizers, type TableAttributes } from "@/modules/Style/symbols";
 import SymbolsTab from "./symbols/SymbolsTab";
 
 type RuleModalProps = {
@@ -16,16 +17,20 @@ type RuleModalProps = {
     rule?: Rule;
     /** colonne géométrique de la table, par exemple « geometry(MultiPolygon) » */
     geometry?: string;
+    /** attributs de la table, proposés dans les libellés */
+    attributes?: TableAttributes;
     onChange: (rule: Rule) => void;
     onApply: () => void;
     onClose: () => void;
 };
 
+const OPEN_LISTS = [".ant-select-dropdown", ".ant-mentions-dropdown", ".ant-dropdown"].map((list) => `${list}:not(${list}-hidden)`).join(", ");
+
 // Échap ferme d’abord la fenêtre antd ouverte (liste, couleur), puis la modale
 const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
     if (event.key !== "Escape") return;
-    // une liste ouverte se ferme d’elle-même
-    if (event.currentTarget.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")) return;
+    // une liste ouverte (choix, attributs d’un libellé) se ferme d’elle-même
+    if (event.currentTarget.querySelector(OPEN_LISTS)) return;
     // le bouton d’une fenêtre ouverte (couleur) porte ant-popover-open : un clic la referme
     const trigger = event.currentTarget.querySelector<HTMLElement>(".ant-popover-open");
     if (!trigger) return onClose();
@@ -34,7 +39,7 @@ const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
 };
 
 /** modale « Modifier la règle » : nom, prévisualisation et symboles ; onglets « Filtres » et « Échelle » remplis par les tranches suivantes */
-export default function RuleModal({ open, rule, geometry, onChange, onApply, onClose }: RuleModalProps) {
+export default function RuleModal({ open, rule, geometry, attributes, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
     const nameId = useId();
@@ -83,7 +88,7 @@ export default function RuleModal({ open, rule, geometry, onChange, onApply, onC
                                     <p className={classes.label}>{t("styles.rule_modal.preview")}</p>
                                     <div className={classes.preview} aria-hidden>
                                         {/* objet d’exemple de la géométrie de la table ; inconnue : geostyler suit le premier symbole */}
-                                        <Renderer symbolizers={rule.symbolizers} symbolizerKind={symbolKindOf(geometry)} />
+                                        <Renderer symbolizers={previewSymbolizers(rule.symbolizers)} symbolizerKind={symbolKindOf(geometry)} />
                                     </div>
                                 </div>
                                 <Tabs
@@ -95,6 +100,7 @@ export default function RuleModal({ open, rule, geometry, onChange, onApply, onC
                                                 <SymbolsTab
                                                     symbolizers={rule.symbolizers}
                                                     geometry={geometry}
+                                                    attributes={attributes}
                                                     onSymbolizersChange={(symbolizers) => onChange({ ...rule, symbolizers })}
                                                 />
                                             ),

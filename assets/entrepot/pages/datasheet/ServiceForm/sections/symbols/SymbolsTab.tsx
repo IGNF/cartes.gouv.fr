@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAnimatedMove, useDragReorder } from "@/hooks/useDragReorder";
 import { useTranslation } from "@/i18n";
-import { defaultSymbolizer, moveItem, removeItem } from "@/modules/Style/styleRules";
+import { defaultSymbolizer, moveItem, removeItem, symbolKindOf } from "@/modules/Style/styleRules";
+import { type TableAttributes } from "@/modules/Style/symbols";
 import SymbolBlock from "./SymbolBlock";
 
 type SymbolsTabProps = {
@@ -13,10 +14,12 @@ type SymbolsTabProps = {
     onSymbolizersChange: (symbolizers: Symbolizer[]) => void;
     /** colonne géométrique de la table : type du symbole ajouté */
     geometry?: string;
+    /** attributs de la table, proposés dans les libellés */
+    attributes?: TableAttributes;
 };
 
 /** onglet « Symboles » : un bloc par symbole, dans l’ordre de la règle ; le dernier est dessiné par-dessus les autres */
-export default function SymbolsTab({ symbolizers, onSymbolizersChange, geometry }: SymbolsTabProps) {
+export default function SymbolsTab({ symbolizers, onSymbolizersChange, geometry, attributes }: SymbolsTabProps) {
     const { t } = useTranslation("ServiceForm");
     // un symbole n’a pas d’identifiant : clés tenues à côté, dans le même ordre ; la modale est recréée à chaque ouverture
     const [ids, setIds] = useState<string[]>(() => symbolizers.map(() => crypto.randomUUID()));
@@ -66,6 +69,7 @@ export default function SymbolsTab({ symbolizers, onSymbolizersChange, geometry 
                         id={ids[index]}
                         symbolizer={symbolizer}
                         index={index}
+                        context={{ geometryKind: symbolKindOf(geometry), attributes }}
                         active={dragIndex === index}
                         offset={getOffset(index)}
                         deletable={symbolizers.length > 1}

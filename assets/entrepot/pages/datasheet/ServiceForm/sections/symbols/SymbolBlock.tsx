@@ -5,16 +5,19 @@ import { tss } from "tss-react";
 
 import { moveOnArrowKey } from "@/hooks/useDragReorder";
 import { useTranslation } from "@/i18n";
-import { changeKind, isEditableSymbolizer, SYMBOL_KINDS } from "@/modules/Style/symbols";
+import { changeKind, isEditableSymbolizer, SYMBOL_KINDS, type SymbolContext } from "@/modules/Style/symbols";
 import FillFields from "./FillFields";
 import { SelectField } from "./FormFields";
 import LineFields from "./LineFields";
 import MarkFields from "./MarkFields";
+import TextFields from "./TextFields";
 
 type SymbolBlockProps = {
     id: string;
     symbolizer: Symbolizer;
     index: number;
+    /** table du style : symbole par défaut d’un changement de type, attributs des libellés */
+    context: SymbolContext;
     /** bloc saisi par la poignée */
     active: boolean;
     offset: number;
@@ -25,8 +28,8 @@ type SymbolBlockProps = {
     onDelete: () => void;
 };
 
-/** un texte ou une icône est gardé tel quel : déplaçable et supprimable, pas modifiable */
-export default function SymbolBlock({ id, symbolizer, index, active, offset, deletable, onSymbolizerChange, onMove, onDelete }: SymbolBlockProps) {
+/** un symbole non pris en charge (icône, raster) est gardé tel quel : déplaçable et supprimable, pas modifiable */
+export default function SymbolBlock({ id, symbolizer, index, context, active, offset, deletable, onSymbolizerChange, onMove, onDelete }: SymbolBlockProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles({ active });
     const n = index + 1;
@@ -62,11 +65,19 @@ export default function SymbolBlock({ id, symbolizer, index, active, offset, del
                         label={t("styles.symbols.type")}
                         value={symbolizer.kind}
                         options={SYMBOL_KINDS.map((kind) => ({ value: kind, label: t(`styles.symbols.kind_${kind}`) }))}
-                        onChange={(kind) => kind !== symbolizer.kind && onSymbolizerChange(changeKind(symbolizer, kind))}
+                        onChange={(kind) => kind !== symbolizer.kind && onSymbolizerChange(changeKind(symbolizer, kind, context))}
                     />
                     {symbolizer.kind === "Mark" && <MarkFields symbolizer={symbolizer} onSymbolizerChange={onSymbolizerChange} />}
                     {symbolizer.kind === "Line" && <LineFields symbolizer={symbolizer} onSymbolizerChange={onSymbolizerChange} />}
                     {symbolizer.kind === "Fill" && <FillFields symbolizer={symbolizer} onSymbolizerChange={onSymbolizerChange} />}
+                    {symbolizer.kind === "Text" && (
+                        <TextFields
+                            symbolizer={symbolizer}
+                            geometryKind={context.geometryKind}
+                            attributes={context.attributes}
+                            onSymbolizerChange={onSymbolizerChange}
+                        />
+                    )}
                 </>
             ) : (
                 <p className={fr.cx("fr-mb-0")}>{t("styles.symbols.not_editable")}</p>
