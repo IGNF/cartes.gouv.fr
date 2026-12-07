@@ -210,6 +210,16 @@ describe("SymbolsTab", () => {
             expect(container.textContent).toContain(translated("styles.symbols.unknown_attributes", { names: ["nmo"] }));
         });
 
+        it("signale un attribut quand la table n’en a aucun d’utilisable, pas quand elle n’est pas lue", async () => {
+            const missing = translated("styles.symbols.unknown_attributes", { names: ["gid"] });
+            const { container } = await renderTab([{ kind: "Text", label: "{{gid}}" }], { attributes: {} });
+            expect(container.textContent).toContain(missing);
+            unmount?.();
+
+            const unread = await renderTab([{ kind: "Text", label: "{{gid}}" }]);
+            expect(unread.container.textContent).not.toContain(missing);
+        });
+
         it("garde un libellé calculé importé jusqu’à « Remplacer »", async () => {
             const label = { name: "strToUpperCase", args: [{ name: "property", args: ["nom"] }] } as unknown as string;
             const { container, symbolizers } = await renderTab([{ kind: "Text", label }], { attributes });

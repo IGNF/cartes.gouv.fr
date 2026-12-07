@@ -220,7 +220,7 @@ export type SymbolError =
     | { index: number; field: "label"; code: "required" }
     | { index: number; field: "label"; code: "unknown_attributes"; names: string[] };
 
-/** erreurs qui empêchent d’appliquer la règle ; les attributs inconnus seulement si la liste de la table est connue */
+/** erreurs qui empêchent d’appliquer la règle ; attributs inconnus contrôlés dès que la table est lue, même sans attribut utilisable */
 export const symbolErrors = (symbolizers: Symbolizer[], attributes?: TableAttributes): SymbolError[] =>
     symbolizers.flatMap((symbolizer, index): SymbolError[] => {
         if (symbolizer.kind === "Icon" && typeof symbolizer.image === "string") {
@@ -230,7 +230,7 @@ export const symbolErrors = (symbolizers: Symbolizer[], attributes?: TableAttrib
         // libellé calculé importé : gardé tel quel
         if (symbolizer.kind === "Text" && typeof symbolizer.label !== "object") {
             if (!symbolizer.label?.trim()) return [{ index, field: "label", code: "required" }];
-            const names = attributes && Object.keys(attributes).length ? unknownAttributes(symbolizer.label, attributes) : [];
+            const names = attributes ? unknownAttributes(symbolizer.label, attributes) : [];
             return names.length ? [{ index, field: "label", code: "unknown_attributes", names }] : [];
         }
         return [];

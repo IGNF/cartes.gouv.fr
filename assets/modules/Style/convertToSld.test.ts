@@ -362,4 +362,14 @@ describe("writeTableSld", () => {
         });
         expect(sld).toContain("<Format>image/svg+xml</Format>");
     });
+
+    // le parseur rogne les littéraux à la lecture : le cas vient d’un style en mémoire (conversion QML par exemple)
+    it("garde l’espace d’un littéral sans CDATA dans un libellé calculé", async () => {
+        const label = { name: "strConcat", args: [{ name: "property", args: ["nom"] }, " ", { name: "property", args: ["prenom"] }] } as unknown as string;
+        const sld = await writeTableSld({ name: "t", rules: [{ name: "r", symbolizers: [{ kind: "Text", label }] }] }, "communes");
+
+        expect(sld).toContain(
+            '<Label><ogc:Function name="strConcat"><ogc:PropertyName>nom</ogc:PropertyName><ogc:Literal> </ogc:Literal><ogc:PropertyName>prenom</ogc:PropertyName></ogc:Function></Label>'
+        );
+    });
 });

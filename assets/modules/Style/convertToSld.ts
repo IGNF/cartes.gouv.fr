@@ -144,15 +144,24 @@ const writeSld = async (style: Style) => {
 const lowercasePropertyNames = (sld: string) =>
     sld.replace(/(<(?:\w+:)?PropertyName>)([^<]*)(<\/(?:\w+:)?PropertyName>)/g, (_, open, name: string, close) => open + name.toLowerCase() + close);
 
-// GeoServer dessine les espaces entre les éléments d’un libellé : l’indentation de `format: true` en est retirée, hors CDATA
+// un littéral garde son texte ; avec CDATA, seulement ses sections CDATA (l’indentation de `format: true` suit `]]>`)
+const cleanLiteral = (literal: string) => {
+    const cdata = literal.match(/<!\[CDATA\[[\s\S]*?\]\]>/g);
+    if (!cdata) return literal;
+    const open = literal.slice(0, literal.indexOf(">") + 1);
+    const close = literal.slice(literal.lastIndexOf("</"));
+    return open + cdata.join("") + close;
+};
+
+// GeoServer dessine les espaces entre les éléments d’un libellé : l’indentation de `format: true` en est retirée, hors littéraux
 const collapseLabelWhitespace = (sld: string) =>
     sld.replace(
         /(<(?:\w+:)?Label>)([\s\S]*?)(<\/(?:\w+:)?Label>)/g,
         (_, open, content: string, close) =>
             open +
             content
-                .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
-                .map((part, i) => (i % 2 ? part : part.replace(/>\s+</g, "><").trim()))
+                .split(/(<(?:\w+:)?Literal>[\s\S]*?<\/(?:\w+:)?Literal>)/)
+                .map((part, i) => (i % 2 ? cleanLiteral(part) : part.replace(/>\s+</g, "><").trim()))
                 .join("") +
             close
     );

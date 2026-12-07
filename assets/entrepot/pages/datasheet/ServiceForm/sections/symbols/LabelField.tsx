@@ -15,10 +15,8 @@ type LabelFieldProps = {
     onChange: (label: string) => void;
 };
 
-const NO_ATTRIBUTES: TableAttributes = {};
-
 /** libellé d’un texte : saisie libre, `{{attribut}}` proposé à la frappe de `{{` ou inséré par la liste (chemin accessible, la liste de `Mentions` n’est pas annoncée) */
-export default function LabelField({ label, attributes = NO_ATTRIBUTES, errors, onChange }: LabelFieldProps) {
+export default function LabelField({ label, attributes, errors, onChange }: LabelFieldProps) {
     const { t } = useTranslation("ServiceForm");
     const id = useId();
     const errorId = useId();
@@ -27,8 +25,8 @@ export default function LabelField({ label, attributes = NO_ATTRIBUTES, errors, 
     const [menuWidth, setMenuWidth] = useState<number>();
     const wrapperRef = useRef<HTMLDivElement>(null);
     const mentionsRef = useRef<ComponentRef<typeof Mentions>>(null);
-    const names = Object.keys(attributes);
-    const optionLabel = (name: string) => t("styles.symbols.attribute_option", { name, kind: t(`styles.symbols.attribute_${attributes[name]}`) });
+    const names = Object.keys(attributes ?? {});
+    const optionLabel = (name: string) => t("styles.symbols.attribute_option", { name, kind: t(`styles.symbols.attribute_${attributes?.[name] ?? "other"}`) });
 
     // fenêtre dans l’onglet de la modale : `Mentions` ne lit pas le `getPopupContainer` du fournisseur
     const popupContainer = () => wrapperRef.current?.closest<HTMLElement>(".ant-tabs-tabpane") ?? document.body;
@@ -50,7 +48,8 @@ export default function LabelField({ label, attributes = NO_ATTRIBUTES, errors, 
     }
 
     const text = label ?? "";
-    const unknown = names.length ? unknownAttributes(text, attributes) : [];
+    // table pas encore lue : rien à comparer ; table lue sans attribut utilisable : tout `{{…}}` est inconnu
+    const unknown = attributes ? unknownAttributes(text, attributes) : [];
     // attribut inconnu montré à la saisie ; texte vide seulement après « Appliquer »
     const error = unknown.length
         ? t("styles.symbols.unknown_attributes", { names: unknown })

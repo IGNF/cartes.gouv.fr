@@ -236,7 +236,7 @@ describe("erreurs bloquantes", () => {
         ]);
     });
 
-    it("laisse passer un libellé calculé, une icône en sprite, et les attributs si la table est inconnue", () => {
+    it("laisse passer un libellé calculé, une icône en sprite, et les attributs si la table n’est pas lue", () => {
         const label = { name: "strToUpperCase", args: ["a"] } as unknown as string;
         const sprite: Sprite = { source: "https://example.org/sprite.png", position: [0, 0], size: [16, 16] };
         expect(
@@ -246,6 +246,7 @@ describe("erreurs bloquantes", () => {
                 { kind: "Text", label: "{{nmo}}" },
             ])
         ).toEqual([]);
-        expect(symbolErrors([{ kind: "Text", label: "{{nmo}}" }], {})).toEqual([]);
+        // table lue sans attribut utilisable (géométrie et clé primaire seulement) : tout attribut est refusé
+        expect(symbolErrors([{ kind: "Text", label: "{{gid}}" }], {})).toEqual([{ index: 0, field: "label", code: "unknown_attributes", names: ["gid"] }]);
     });
 });
