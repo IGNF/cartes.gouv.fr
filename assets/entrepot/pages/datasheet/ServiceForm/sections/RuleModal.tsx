@@ -7,8 +7,9 @@ import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
-import { symbolKindOf } from "@/modules/Style/styleRules";
-import { previewSymbolizers, symbolErrors, type TableAttributes } from "@/modules/Style/symbols";
+import { scaleErrors, symbolKindOf } from "@/modules/Style/styleRules";
+import { previewSymbolizers, setProperty, symbolErrors, type TableAttributes } from "@/modules/Style/symbols";
+import ScaleTab from "./ScaleTab";
 import SymbolsTab from "./symbols/SymbolsTab";
 
 type RuleModalProps = {
@@ -38,7 +39,7 @@ const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
     trigger.focus();
 };
 
-/** modale « Modifier la règle » : nom, prévisualisation et symboles ; onglets « Filtres » et « Échelle » remplis par les tranches suivantes */
+/** modale « Modifier la règle » : nom, prévisualisation, symboles et échelle ; onglet « Filtres » rempli par la tranche suivante */
 export default function RuleModal({ open, rule, geometry, attributes, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
@@ -47,11 +48,16 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
     // erreurs montrées après un premier « Appliquer » refusé
     const [submitted, setSubmitted] = useState(false);
     const [focusRequest, setFocusRequest] = useState(0);
-    const errors = rule && submitted ? symbolErrors(rule.symbolizers, attributes) : undefined;
+    // erreurs par onglet, dans l’ordre des onglets
+    const tabErrors = rule && { symbols: symbolErrors(rule.symbolizers, attributes), scale: scaleErrors(rule.scaleDenominator) };
+    const shownErrors = submitted ? tabErrors : undefined;
 
-    // premier champ en erreur, une fois l’onglet « Symboles » affiché
+    // premier champ en erreur de l’onglet affiché ; un champ quitté en erreur peut rester dans un autre onglet
     useEffect(() => {
-        if (focusRequest) document.querySelector<HTMLElement>('.ant-modal [aria-invalid="true"]')?.focus();
+        if (!focusRequest) return;
+        // le panneau d’un onglet qu’on vient d’afficher reste masqué jusqu’au rendu suivant
+        const timer = setTimeout(() => document.querySelector<HTMLElement>('.ant-modal .ant-tabs-tabpane-active [aria-invalid="true"]')?.focus());
+        return () => clearTimeout(timer);
     }, [focusRequest]);
 
     const close = () => {
@@ -61,9 +67,10 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
     };
 
     const apply = () => {
-        if (rule && symbolErrors(rule.symbolizers, attributes).length) {
+        const tabInError = tabErrors && Object.entries(tabErrors).find(([, errors]) => errors.length > 0)?.[0];
+        if (tabInError) {
             setSubmitted(true);
-            setActiveTab("symbols");
+            setActiveTab(tabInError);
             setFocusRequest((n) => n + 1);
             return;
         }
@@ -123,13 +130,23 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
                                                     symbolizers={rule.symbolizers}
                                                     geometry={geometry}
                                                     attributes={attributes}
-                                                    errors={errors}
+                                                    errors={shownErrors?.symbols}
                                                     onSymbolizersChange={(symbolizers) => onChange({ ...rule, symbolizers })}
                                                 />
                                             ),
                                         },
                                         { key: "filters", label: t("styles.rule_modal.filters"), children: tabContent(null) },
-                                        { key: "scale", label: t("styles.rule_modal.scale"), children: tabContent(null) },
+                                        {
+                                            key: "scale",
+                                            label: t("styles.rule_modal.scale"),
+                                            children: tabContent(
+                                                <ScaleTab
+                                                    scale={rule.scaleDenominator}
+                                                    errors={shownErrors?.scale}
+                                                    onScaleChange={(scale) => onChange(setProperty(rule, "scaleDenominator", scale))}
+                                                />
+                                            ),
+                                        },
                                     ]}
                                 />
                             </div>

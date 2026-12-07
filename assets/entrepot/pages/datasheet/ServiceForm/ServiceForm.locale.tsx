@@ -153,6 +153,13 @@ const { i18n } = declareComponentKeys<
     | "styles.rule_modal.scale"
     | "styles.rule_modal.cancel"
     | "styles.rule_modal.apply"
+    | "styles.scale.intro"
+    | "styles.scale.min"
+    | "styles.scale.min_hint"
+    | "styles.scale.max"
+    | "styles.scale.max_hint"
+    | { K: "styles.scale.zoom"; P: { level: number }; R: string }
+    | "styles.scale.order"
     | "styles.symbols.type"
     | "styles.symbols.kind_Mark"
     | "styles.symbols.kind_Line"
@@ -465,6 +472,13 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.rule_modal.scale": "Échelle",
     "styles.rule_modal.cancel": "Annuler",
     "styles.rule_modal.apply": "Valider",
+    "styles.scale.intro": "Laissez un champ vide pour ne pas limiter l’échelle. Sans aucune limite, la règle s’applique à toutes les échelles.",
+    "styles.scale.min": "Échelle min.",
+    "styles.scale.min_hint": "Limite en zoomant, par exemple 1 : 1 000",
+    "styles.scale.max": "Échelle max.",
+    "styles.scale.max_hint": "Limite en dézoomant, par exemple 1 : 100 000",
+    "styles.scale.zoom": ({ level }) => `≈ niveau de zoom ${level}`,
+    "styles.scale.order": "L’échelle max. doit être supérieure à l’échelle min.",
     "styles.symbols.type": "Type",
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Ligne",
@@ -779,6 +793,13 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.rule_modal.scale": "Scale",
     "styles.rule_modal.cancel": "Cancel",
     "styles.rule_modal.apply": "Apply",
+    "styles.scale.intro": "Leave a field empty to keep the scale unlimited. Without any limit, the rule applies at all scales.",
+    "styles.scale.min": "Min. scale",
+    "styles.scale.min_hint": "Limit when zooming in, for example 1:1,000",
+    "styles.scale.max": "Max. scale",
+    "styles.scale.max_hint": "Limit when zooming out, for example 1:100,000",
+    "styles.scale.zoom": ({ level }) => `≈ zoom level ${level}`,
+    "styles.scale.order": "The max. scale must be greater than the min. scale.",
     "styles.symbols.type": "Type",
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Line",

@@ -240,6 +240,93 @@ describe("StylesSection", () => {
         const modalButton = (label: string) =>
             Array.from(document.body.querySelectorAll<HTMLButtonElement>(".ant-modal button")).find((item) => item.textContent?.trim() === label)!;
 
+        const showTab = async (label: string) => {
+            const tab = Array.from(document.body.querySelectorAll<HTMLElement>(".ant-modal .ant-tabs-tab-btn")).find((item) => item.textContent === label)!;
+            await act(async () => tab.click());
+        };
+        const activeTab = () => document.body.querySelector(".ant-modal .ant-tabs-tab-active")?.textContent;
+        const scaleInput = (label: string) => {
+            const found = Array.from(document.body.querySelectorAll("label")).find((item) => item.textContent?.startsWith(label));
+            return document.getElementById(found!.htmlFor) as HTMLInputElement;
+        };
+        const typeScale = async (label: string, value: string) => {
+            const input = scaleInput(label);
+            await act(async () => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+        };
+
+        it("applique les deux bornes d’échelle à la carte et au SLD", async () => {
+            const { container, click, style } = await openRule();
+            await showTab("styles.rule_modal.scale");
+            await typeScale("styles.scale.min", "25 000");
+            await typeScale("styles.scale.max", "100000");
+            expect(document.body.querySelector(".ant-modal")?.textContent).toContain("styles.scale.zoom");
+
+            await act(async () => modalButton("styles.rule_modal.apply").click());
+
+            expect(container.textContent).toContain("styles.editor.scales");
+            await click("styles.editor.save");
+            await act(async () => vi.waitFor(() => expect(style()).toBeDefined()));
+            const sld = await style()!.text();
+            expect(sld).toContain("<MinScaleDenominator>25000</MinScaleDenominator>");
+            expect(sld).toContain("<MaxScaleDenominator>100000</MaxScaleDenominator>");
+        });
+
+        it("retire la borne d’un champ vidé", async () => {
+            const { container } = await openRule();
+            await showTab("styles.rule_modal.scale");
+            await typeScale("styles.scale.min", "25000");
+            await typeScale("styles.scale.min", "");
+
+            await act(async () => modalButton("styles.rule_modal.apply").click());
+
+            expect(container.textContent).toContain("styles.editor.all_scales");
+        });
+
+        it("garde la modale ouverte sur l’onglet « Échelle » avec min ≥ max et met le focus sur « Échelle max. »", async () => {
+            await openRule();
+            await showTab("styles.rule_modal.symbols");
+            await showTab("styles.rule_modal.scale");
+            await typeScale("styles.scale.min", "50000");
+            await typeScale("styles.scale.max", "50000");
+            await showTab("styles.rule_modal.symbols");
+
+            await act(async () => modalButton("styles.rule_modal.apply").click());
+
+            expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).toBeNull();
+            expect(activeTab()).toBe("styles.rule_modal.scale");
+            expect(document.body.querySelector(".ant-modal")?.textContent).toContain("styles.scale.order");
+            const max = scaleInput("styles.scale.max");
+            expect(max.getAttribute("aria-invalid")).toBe("true");
+            await vi.waitFor(() => expect(document.activeElement).toBe(max));
+        });
+
+        it("montre l’onglet « Symboles » d’abord quand les symboles et l’échelle sont en erreur", async () => {
+            await openRule();
+            await chooseKind("styles.symbols.kind_Icon");
+            await showTab("styles.rule_modal.scale");
+            await typeScale("styles.scale.min", "50000");
+            await typeScale("styles.scale.max", "25000");
+
+            await act(async () => modalButton("styles.rule_modal.apply").click());
+
+            expect(activeTab()).toBe("styles.rule_modal.symbols");
+            const source = document.body.querySelector<HTMLInputElement>('.ant-modal input[type="url"]');
+            await vi.waitFor(() => expect(document.activeElement).toBe(source));
+        });
+
+        it("défait les échelles sur « Annuler »", async () => {
+            const { container } = await openRule();
+            await showTab("styles.rule_modal.scale");
+            await typeScale("styles.scale.max", "25000");
+
+            await act(async () => modalButton("styles.rule_modal.cancel").click());
+
+            expect(container.textContent).toContain("styles.editor.all_scales");
+        });
+
         it("garde la modale ouverte sur « Appliquer » avec une icône sans source et met le focus sur le champ", async () => {
             await openRule();
             await chooseKind("styles.symbols.kind_Icon");

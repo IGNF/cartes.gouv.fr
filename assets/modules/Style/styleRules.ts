@@ -1,4 +1,4 @@
-import { type Rule, type Symbolizer } from "geostyler-style";
+import { type Rule, type ScaleDenominator, type Symbolizer } from "geostyler-style";
 
 import { defaultSymbolizerOfKind, type GeometryKind } from "./symbols";
 
@@ -13,6 +13,15 @@ export const symbolKindOf = (geometry?: string): GeometryKind | undefined => {
 
 /** symbole par défaut selon la géométrie de la table ; point si elle est inconnue */
 export const defaultSymbolizer = (geometry?: string): Symbolizer => defaultSymbolizerOfKind(symbolKindOf(geometry) ?? "Mark");
+
+/** niveau de zoom le plus proche d’une échelle sur la grille Web Mercator de tuiles de 256 px (vérifié sur GeoServer, 17g étape 0) */
+export const zoomLevelOf = (denominator: number): number => Math.min(21, Math.max(0, Math.round(Math.log2(559_082_264.03 / denominator))));
+
+export type ScaleError = { field: "max"; code: "order" };
+
+/** min inclus, max exclu : deux bornes égales ou inversées ne dessinent rien */
+export const scaleErrors = (scale?: ScaleDenominator): ScaleError[] =>
+    typeof scale?.min === "number" && typeof scale.max === "number" && scale.min >= scale.max ? [{ field: "max", code: "order" }] : [];
 
 export const defaultRule = (name: string, geometry?: string): Rule => ({ name, symbolizers: [defaultSymbolizer(geometry)] });
 
