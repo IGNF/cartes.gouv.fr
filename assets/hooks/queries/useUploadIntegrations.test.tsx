@@ -18,17 +18,23 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const upload = (id: string, tags: Record<string, string> = {}) => ({ _id: id, type: "VECTOR", tags: { datasheet_name: "fiche", ...tags } });
+const upload = (id: string, tags: Record<string, string> = {}, creation?: string) => ({
+    _id: id,
+    type: "VECTOR",
+    creation,
+    tags: { datasheet_name: "fiche", ...tags },
+});
 
 const datasheet = {
     name: "fiche",
     upload_list: [
         upload("waiting"),
         upload("failed"),
-        upload("generated", { vectordb_id: "sd-generated" }),
+        // liste de l’API : la plus récente d’abord
+        upload("generated", { vectordb_id: "sd-generated" }, "2026-02-01T10:00:00Z"),
         upload("generating", { vectordb_id: "sd-generating" }),
         // donnée stockée supprimée : absente de la liste
-        upload("deleted", { vectordb_id: "sd-deleted" }),
+        upload("deleted", { vectordb_id: "sd-deleted" }, "2026-01-01T10:00:00Z"),
         upload("other-sheet", { datasheet_name: "autre" }),
     ],
     vector_db_list: [
@@ -90,15 +96,34 @@ describe("useUploadIntegrations", () => {
         ).toEqual(["failed", "waiting"]);
     });
 
-    it("nettoie une seule fois les livraisons dont la donnée stockée est générée ou absente de la liste", async () => {
+    it("nettoie une seule fois, de la plus ancienne à la plus récente, les livraisons dont la donnée stockée est générée ou absente de la liste", async () => {
         const rerender = await render(true);
         await rerender();
 
         expect(vi.mocked(api.upload.advanceIntegration).mock.calls).toEqual([
-            ["ds", "generated"],
             ["ds", "deleted"],
+            ["ds", "generated"],
         ]);
         expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("avance les livraisons une à une, même quand l’une échoue", async () => {
+        let rejectFirst: (reason: unknown) => void = () => undefined;
+        vi.mocked(api.upload.advanceIntegration).mockImplementationOnce(
+            () =>
+                new Promise((_resolve, reject) => {
+                    rejectFirst = reject;
+                })
+        );
+
+        await render(true);
+        expect(vi.mocked(api.upload.advanceIntegration).mock.calls).toEqual([["ds", "deleted"]]);
+
+        await act(async () => rejectFirst(new Error("échec")));
+        expect(vi.mocked(api.upload.advanceIntegration).mock.calls).toEqual([
+            ["ds", "deleted"],
+            ["ds", "generated"],
+        ]);
     });
 
     it("revient à la liste des fiches quand le nettoyage a vidé la fiche", async () => {

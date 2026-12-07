@@ -13,7 +13,6 @@ use App\Services\CswMetadataXmlReader;
 use App\Services\CswMetadataXmlWriter;
 use App\Tests\Support\CswMetadataFixtures;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -85,12 +84,11 @@ final class CswMetadataXmlWriterTest extends KernelTestCase
         self::assertEquals($legacy, $reader->read($this->writer()->toXml($legacy)));
     }
 
-    // horloge figée : la date des fichiers de référence est celle de CswMetadataFixtures::NOW
     private function writer(): CswMetadataXmlWriter
     {
         $container = self::getContainer();
 
-        return new CswMetadataXmlWriter($container->get('twig'), $container->get('serializer'), $container->get('parameter_bag'), new Filesystem(), new MockClock(CswMetadataFixtures::NOW));
+        return new CswMetadataXmlWriter($container->get('twig'), $container->get('serializer'), $container->get('parameter_bag'), new Filesystem());
     }
 
     private function assertXmlEquals(string $expected, string $actual): void

@@ -12,11 +12,14 @@ use App\Constants\EntrepotApi\UploadTags;
 use App\Constants\JobStatuses;
 use App\Exception\ApiException;
 use App\Exception\AppException;
+use App\Exception\InvalidCswMetadataException;
 use App\Security\User;
+use App\Services\EntrepotApi\CartesMetadataApiService;
 use App\Services\EntrepotApi\ProcessingApiService;
 use App\Services\EntrepotApi\StoredDataApiService;
 use App\Services\EntrepotApi\UploadApiService;
 use App\Services\SandboxService;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -43,6 +46,8 @@ class UploadIntegrationWorkflow
         private readonly UploadApiService $uploadApiService,
         private readonly ProcessingApiService $processingApiService,
         private readonly StoredDataApiService $storedDataApiService,
+        private readonly CartesMetadataApiService $cartesMetadataApiService,
+        private readonly LoggerInterface $logger,
         private readonly Security $security,
         private readonly UrlGeneratorInterface $urlGenerator,
         #[AutowireServiceClosure('lock.factory')]
@@ -146,6 +151,11 @@ class UploadIntegrationWorkflow
                     break;
 
                 case self::ACTION_DELETE_UPLOAD:
+                    // livraison gardée, l’onglet Données retentera à la prochaine ouverture de la fiche ; l’intégration, elle, est finie
+                    if (JobStatuses::SUCCESSFUL === $state['status'] && !$this->addDataDate($datastoreId, $upload)) {
+                        return ['next_action' => null] + $state;
+                    }
+
                     try {
                         $this->uploadApiService->remove($datastoreId, $uploadId, $upload)->await();
                     } catch (ApiException) {
@@ -162,6 +172,35 @@ class UploadIntegrationWorkflow
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Date de la donnée générée dans la fiche de métadonnées, avant que la suppression de la livraison n'empêche de la reprendre.
+     *
+     * @param array<mixed> $upload
+     *
+     * @return bool false si l'écriture a échoué et peut réussir plus tard
+     */
+    private function addDataDate(string $datastoreId, array $upload): bool
+    {
+        $datasheetName = $upload['tags'][CommonTags::DATASHEET_NAME] ?? null;
+        $date = $upload['tags'][CommonTags::PRODUCTION_DATE] ?? null;
+        if (null === $datasheetName || null === $date) {
+            return true;
+        }
+
+        try {
+            $this->cartesMetadataApiService->addDataDate($datastoreId, $datasheetName, $date);
+        } catch (InvalidCswMetadataException $e) {
+            // fiche de métadonnées illisible : retenter n’y changerait rien
+            $this->logger->warning('Fiche de métadonnées de {datasheetName} illisible : date de la donnée non écrite', ['datasheetName' => $datasheetName, 'exception' => $e]);
+        } catch (ApiException $e) {
+            $this->logger->warning('Date de la donnée non écrite dans la fiche de métadonnées de {datasheetName}', ['datasheetName' => $datasheetName, 'exception' => $e]);
+
+            return false;
+        }
+
+        return true;
     }
 
     /**

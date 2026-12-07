@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Dto\Metadata\CswMetadata;
+use App\Services\CswMetadataXmlReader;
+use App\Services\CswMetadataXmlWriter;
 use App\Tests\Double\BrokenLockStore;
 use App\Tests\Double\EntrepotMockResponseFactory;
+use App\Tests\Support\CswMetadataFixtures;
 use App\Tests\Support\KeycloakLoginTrait;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -272,6 +276,100 @@ final class UploadIntegrationRoutesTest extends WebTestCase
         self::assertCount(1, EntrepotMockResponseFactory::stored('uploads'));
     }
 
+    public function testGeneratedDataAddsItsDateToTheMetadataBeforeTheUploadIsDeleted(): void
+    {
+        $client = self::createClient();
+        $this->logIn($client);
+        $this->seedGeneratedUpload('2026-03-15');
+        $this->seedMetadata();
+
+        $client->xmlHttpRequest('POST', self::URL);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['2025-01-10', '2026-03-15'], $this->writtenMetadata()->date_revisions);
+        self::assertSame([], EntrepotMockResponseFactory::stored('uploads'));
+    }
+
+    // l’intégration se termine pour la modale ; la livraison reste et le passage suivant écrit la date
+    public function testFailedMetadataWriteKeepsTheUploadForTheNextPass(): void
+    {
+        $client = self::createClient();
+        $this->logIn($client);
+        $this->seedGeneratedUpload('2026-03-15');
+        $this->seedMetadata();
+        EntrepotMockResponseFactory::failNext('PUT metadata/metadata-1');
+
+        $client->xmlHttpRequest('POST', self::URL);
+
+        self::assertResponseIsSuccessful();
+        $state = $this->jsonResponse($client);
+        self::assertSame('successful', $state['status']);
+        self::assertNull($state['next_action']);
+        self::assertCount(1, EntrepotMockResponseFactory::stored('uploads'));
+
+        $client->xmlHttpRequest('POST', self::URL);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['2025-01-10', '2026-03-15'], $this->writtenMetadata()->date_revisions);
+        self::assertSame([], EntrepotMockResponseFactory::stored('uploads'));
+    }
+
+    // retenter ne rendrait pas la fiche lisible : la livraison est supprimée sans date
+    public function testUnreadableMetadataDoesNotBlockTheUploadDeletion(): void
+    {
+        $client = self::createClient();
+        $this->logIn($client);
+        $this->seedGeneratedUpload('2026-03-15');
+        EntrepotMockResponseFactory::seed(
+            'metadata',
+            ['_id' => 'metadata-1', 'file_identifier' => 'ign.fiche', 'tags' => ['datasheet_name' => 'Fiche'], 'endpoints' => []],
+            CswMetadataFixtures::xml('md-legacy-no-language'),
+        );
+
+        $client->xmlHttpRequest('POST', self::URL);
+
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->jsonResponse($client)['next_action']);
+        self::assertNotContains('PUT', array_column(EntrepotMockResponseFactory::writeRequests(), 'method'));
+        self::assertSame([], EntrepotMockResponseFactory::stored('uploads'));
+    }
+
+    public function testDeletedStoredDataAddsNoDate(): void
+    {
+        $client = self::createClient();
+        $this->logIn($client);
+        $this->seedLaunchedUpload('FAILURE', 'DELETED', '2026-03-15');
+        $this->seedMetadata();
+
+        $client->xmlHttpRequest('POST', self::URL);
+
+        self::assertResponseIsSuccessful();
+        self::assertNotContains('PUT', array_column(EntrepotMockResponseFactory::writeRequests(), 'method'));
+        self::assertSame([], EntrepotMockResponseFactory::stored('uploads'));
+    }
+
+    private function seedMetadata(): void
+    {
+        $metadata = new CswMetadata();
+        $metadata->file_identifier = 'ign.fiche';
+        $metadata->name = 'Fiche';
+        $metadata->date_publication = '2024-05-01';
+        $metadata->date_revisions = ['2025-01-10'];
+        EntrepotMockResponseFactory::seed(
+            'metadata',
+            ['_id' => 'metadata-1', 'file_identifier' => 'ign.fiche', 'tags' => ['datasheet_name' => 'Fiche'], 'endpoints' => []],
+            self::getContainer()->get(CswMetadataXmlWriter::class)->toXml($metadata),
+        );
+    }
+
+    private function writtenMetadata(): CswMetadata
+    {
+        $xml = EntrepotMockResponseFactory::writtenMetadataFile('metadata-1');
+        self::assertNotNull($xml);
+
+        return self::getContainer()->get(CswMetadataXmlReader::class)->read($xml);
+    }
+
     private function uploadedFilePath(): string
     {
         return self::getContainer()->getParameter('upload_path').'/'.self::UPLOADED_FILE;
@@ -292,14 +390,15 @@ final class UploadIntegrationRoutesTest extends WebTestCase
         EntrepotMockResponseFactory::seed('uploads', ['tags' => $tags] + $upload + ['_id' => self::UPLOAD_ID, 'name' => 'ma_donnee']);
     }
 
-    private function seedGeneratedUpload(): void
+    private function seedGeneratedUpload(?string $date = null): void
     {
-        $this->seedLaunchedUpload('SUCCESS', 'GENERATED');
+        $this->seedLaunchedUpload('SUCCESS', 'GENERATED', $date);
     }
 
-    private function seedLaunchedUpload(string $executionStatus, string $storedDataStatus): void
+    private function seedLaunchedUpload(string $executionStatus, string $storedDataStatus, ?string $date = null): void
     {
-        $this->seedUpload(['status' => 'CLOSED', 'checks' => ['passed' => [['_id' => 'c']]], 'tags' => ['vectordb_id' => 'stored-data-a', 'proc_int_id' => 'execution-a'], 'tree' => self::FILE_TREE, 'extra' => ['other' => 'kept']]);
+        $tags = ['vectordb_id' => 'stored-data-a', 'proc_int_id' => 'execution-a'] + (null === $date ? [] : ['date' => $date]);
+        $this->seedUpload(['status' => 'CLOSED', 'checks' => ['passed' => [['_id' => 'c']]], 'tags' => $tags, 'tree' => self::FILE_TREE, 'extra' => ['other' => 'kept']]);
         EntrepotMockResponseFactory::seed('processings/executions', ['_id' => 'execution-a', 'status' => $executionStatus]);
         EntrepotMockResponseFactory::seed('stored_data', ['_id' => 'stored-data-a', 'status' => $storedDataStatus, 'tags' => []]);
     }

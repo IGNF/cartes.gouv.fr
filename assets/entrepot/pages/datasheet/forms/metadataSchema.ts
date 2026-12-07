@@ -1,4 +1,3 @@
-import { endOfToday, format, isValid, parseISO } from "date-fns";
 import { type TranslationFunction } from "i18nifty/typeUtils/TranslationFunction";
 import { z } from "zod";
 
@@ -203,10 +202,6 @@ export const buildMetadataSchema = ({
                 });
             }),
 
-        // section dates
-        date_creation: z.date(t("validation.dateCreation")).refine((date) => date <= endOfToday(), t("validation.date.future")),
-        date_publication: z.date(t("validation.datePublication")).refine((date) => date <= endOfToday(), t("validation.date.future")),
-        date_revision: z.date(t("validation.dateRevision")).refine((date) => date <= endOfToday(), t("validation.date.future")),
         update_frequency: z.enum(UPDATE_FREQUENCIES, t("validation.updateFrequency")),
 
         // section emprise spatiale
@@ -258,9 +253,6 @@ export const getDefaultMetadataValues = (): Partial<MetadataFormValues> => ({
     resource_genealogy: "",
     hierarchy_level: MetadataHierarchyLevel.Dataset,
     charset: "utf8",
-    date_creation: new Date(),
-    date_publication: new Date(),
-    date_revision: new Date(),
     language: { code: "fre", language: "français" },
 });
 
@@ -356,15 +348,11 @@ function withPointOfContactCopies(producers: MetadataValues["producers"]): Metad
  * fichier `thumbnail` pour remplacer la vignette, champ `delete_thumbnail` pour la supprimer.
  */
 export function buildMetadataFormData(values: MetadataValues): FormData {
-    const { thumbnail, date_creation, date_publication, date_revision, producers, resource_constraints, ...rest } = values;
+    const { thumbnail, producers, resource_constraints, ...rest } = values;
 
     const data = {
         ...rest,
         producers: withPointOfContactCopies(producers),
-        // date locale (B4) : toISOString décalerait d’un jour avant 2 h du matin en heure d’été
-        date_creation: format(date_creation, "yyyy-MM-dd"),
-        date_publication: format(date_publication, "yyyy-MM-dd"),
-        date_revision: format(date_revision, "yyyy-MM-dd"),
         resource_constraints: resource_constraints.map((condition) => ({
             type: condition.type,
             constraints: condition.constraints.map(({ locked: _locked, ...sub }) => ("url" in sub && sub.url === "" ? { ...sub, url: undefined } : sub)),
@@ -380,12 +368,6 @@ export function buildMetadataFormData(values: MetadataValues): FormData {
     }
 
     return formData;
-}
-
-// date absente ou illisible de la fiche : préremplie à aujourd’hui comme en création
-function parseDateOrToday(value: string | undefined): Date {
-    const date = value ? parseISO(value) : undefined;
-    return date && isValid(date) ? date : new Date();
 }
 
 /** Valeurs initiales du formulaire en modification, depuis la fiche de métadonnées lue par le serveur */
@@ -417,9 +399,6 @@ export function mapMetadataToFormValues(csw: CswMetadata | undefined, datasheetN
         // fiche sans point de contact (fichier ancien) : carte vide en tête, à compléter
         producers:
             producers[0]?.role === "pointOfContact" ? producers : [{ organization_name: "", organization_email: "", role: "pointOfContact" }, ...producers],
-        date_creation: parseDateOrToday(csw.date_creation),
-        date_publication: parseDateOrToday(csw.date_publication),
-        date_revision: parseDateOrToday(csw.date_revision),
         update_frequency: (UPDATE_FREQUENCIES as readonly string[]).includes(csw.update_frequency ?? "")
             ? (csw.update_frequency as UpdateFrequency)
             : undefined,

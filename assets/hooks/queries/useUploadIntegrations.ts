@@ -52,24 +52,35 @@ export default function useUploadIntegrations(datastoreId: string, datasheet: Da
         const listedIds = new Set(vectorDbs.map((storedData) => storedData._id));
         const datasheetKey = RQKeys.datastore_datasheet(datastoreId, datasheetName);
 
-        uploads
+        const pending = uploads
             .filter(
                 ({ _id, tags: { vectordb_id } }) =>
                     vectordb_id !== undefined && (generatedIds.has(vectordb_id) || !listedIds.has(vectordb_id)) && !cleanedIds.current.has(_id)
             )
-            .forEach((upload) => {
-                cleanedIds.current.add(upload._id);
-                api.upload
-                    .advanceIntegration(datastoreId, upload._id)
-                    .then(() => queryClient.invalidateQueries({ queryKey: datasheetKey }))
-                    .then(() => {
-                        // la livraison était tout ce qui restait de la fiche
-                        if (queryClient.getQueryState<DatasheetDetailed, ApiError>(datasheetKey)?.error?.status === 404) {
-                            void navigate({ to: "/tableau-de-bord/entrepots/$datastoreId/donnees", params: { datastoreId } });
-                        }
-                    })
-                    // nettoyage silencieux : il sera retenté à la prochaine ouverture de la fiche
-                    .catch(() => undefined);
+            // la liste arrive de la plus récente à la plus ancienne : les révisions suivent l’ordre des livraisons
+            .sort((a, b) => (a.creation ?? "").localeCompare(b.creation ?? ""));
+        if (pending.length === 0) return;
+        pending.forEach((upload) => cleanedIds.current.add(upload._id));
+
+        // une à une : chaque avancement réécrit la fiche de métadonnées, deux en parallèle perdraient une date
+        void pending
+            .reduce(
+                (previous, upload) =>
+                    previous.then(() =>
+                        api.upload
+                            .advanceIntegration(datastoreId, upload._id)
+                            .then(() => undefined)
+                            // nettoyage silencieux : il sera retenté à la prochaine ouverture de la fiche
+                            .catch(() => undefined)
+                    ),
+                Promise.resolve()
+            )
+            .then(() => queryClient.invalidateQueries({ queryKey: datasheetKey }))
+            .then(() => {
+                // la livraison était tout ce qui restait de la fiche
+                if (queryClient.getQueryState<DatasheetDetailed, ApiError>(datasheetKey)?.error?.status === 404) {
+                    void navigate({ to: "/tableau-de-bord/entrepots/$datastoreId/donnees", params: { datastoreId } });
+                }
             });
     }, [canAdvance, datastoreId, datasheetName, datasheet?.vector_db_list, uploads, queryClient, navigate]);
 
