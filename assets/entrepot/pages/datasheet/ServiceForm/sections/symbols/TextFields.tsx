@@ -7,6 +7,7 @@ import {
     setHaloWidth,
     setProperty,
     setTextOffset,
+    type SymbolError,
     type TableAttributes,
     TEXT_FONTS,
     TEXT_PLACEMENTS,
@@ -21,10 +22,11 @@ type TextFieldsProps = {
     symbolizer: TextSymbolizer;
     geometryKind?: GeometryKind;
     attributes?: TableAttributes;
+    errors: SymbolError[];
     onSymbolizerChange: (symbolizer: TextSymbolizer) => void;
 };
 
-export default function TextFields({ symbolizer, geometryKind, attributes, onSymbolizerChange }: TextFieldsProps) {
+export default function TextFields({ symbolizer, geometryKind, attributes, errors, onSymbolizerChange }: TextFieldsProps) {
     const { t } = useTranslation("ServiceForm");
     const set = <K extends keyof TextSymbolizer>(key: K, value: TextSymbolizer[K] | undefined) => onSymbolizerChange(setProperty(symbolizer, key, value));
     const placement = textPlacement(symbolizer);
@@ -34,7 +36,7 @@ export default function TextFields({ symbolizer, geometryKind, attributes, onSym
 
     return (
         <>
-            <LabelField label={symbolizer.label} attributes={attributes} onChange={(label) => set("label", label)} />
+            <LabelField label={symbolizer.label} attributes={attributes} errors={errors} onChange={(label) => set("label", label)} />
             <SelectField
                 label={t("styles.symbols.font")}
                 value={font}

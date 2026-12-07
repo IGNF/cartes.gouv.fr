@@ -1,9 +1,12 @@
-import { type LineSymbolizer, type MarkSymbolizer, type TextSymbolizer } from "geostyler-style";
+import { type LineSymbolizer, type MarkSymbolizer, type Sprite, type TextSymbolizer } from "geostyler-style";
 import { describe, expect, it } from "vitest";
 
 import {
     changeKind,
     defaultSymbolizerOfKind,
+    fromPercent,
+    hasIconFormat,
+    isGeopfUrl,
     fromColorValue,
     fromDashPairs,
     getPattern,
@@ -15,20 +18,24 @@ import {
     setProperty,
     setTextOffset,
     singleLine,
+    symbolErrors,
     sizeToRadius,
     SYMBOL_KINDS,
     toColorValue,
     toDashPairs,
+    toPercent,
     textOffset,
     textPlacement,
     unknownAttributes,
 } from "./symbols";
 
 describe("types de symbole", () => {
-    it("propose point, ligne, surface et texte, sans icône", () => {
-        expect(SYMBOL_KINDS).toEqual(["Mark", "Line", "Fill", "Text"]);
+    it("propose point, ligne, surface, icône et texte ; une icône sans URL n’est pas modifiable", () => {
+        expect(SYMBOL_KINDS).toEqual(["Mark", "Line", "Fill", "Icon", "Text"]);
         expect(isEditableSymbolizer({ kind: "Text", label: "{{nom}}" })).toBe(true);
-        expect(isEditableSymbolizer({ kind: "Icon", image: "https://example.org/a.png" })).toBe(false);
+        expect(isEditableSymbolizer({ kind: "Icon", image: "https://example.org/a.png" })).toBe(true);
+        expect(isEditableSymbolizer({ kind: "Icon", image: { source: "https://example.org/sprite.png", position: [0, 0], size: [16, 16] } })).toBe(false);
+        expect(isEditableSymbolizer({ kind: "Raster" })).toBe(false);
         expect(isEditableSymbolizer({ kind: "Fill" })).toBe(true);
     });
 
@@ -157,5 +164,88 @@ describe("texte", () => {
             label: "a",
             haloColor: "#ffffff",
         });
+    });
+});
+
+describe("icône", () => {
+    it("ne garde pas de couleur vers une icône ni depuis une icône", () => {
+        expect(changeKind({ kind: "Mark", wellKnownName: "circle", color: "#e1000f", fillOpacity: 0.5 }, "Icon")).toEqual({
+            kind: "Icon",
+            image: "",
+            size: 24,
+        });
+        expect(changeKind({ kind: "Icon", image: "https://data.geopf.fr/a.svg", opacity: 0.5 }, "Line")).toEqual({ kind: "Line", color: "#000091", width: 2 });
+    });
+
+    it("reconnaît le format comme le parseur : après le dernier point, casse comprise", () => {
+        expect(hasIconFormat("https://data.geopf.fr/annexes/a/pin.svg")).toBe(true);
+        expect(hasIconFormat("https://data.geopf.fr/a.jpeg")).toBe(true);
+        expect(hasIconFormat("https://data.geopf.fr/icon.svg?fill=red")).toBe(false);
+        expect(hasIconFormat("https://data.geopf.fr/ICON.PNG")).toBe(false);
+        expect(hasIconFormat("https://data.geopf.fr/pin")).toBe(false);
+    });
+
+    it("signale une image hors de data.geopf.fr", () => {
+        expect(isGeopfUrl("https://data.geopf.fr/annexes/a/pin.svg")).toBe(true);
+        expect(isGeopfUrl("https://cdn.jsdelivr.net/a.svg")).toBe(false);
+        expect(isGeopfUrl("http://data.geopf.fr/a.svg")).toBe(false);
+    });
+
+    it("ne charge pas dans l’aperçu une icône d’URL incomplète", () => {
+        expect(
+            previewSymbolizers([
+                { kind: "Icon", image: "https://data.geopf.fr/pin.s" },
+                { kind: "Icon", image: "" },
+            ])
+        ).toEqual([]);
+        expect(previewSymbolizers([{ kind: "Icon", image: "https://data.geopf.fr/pin.svg" }])).toHaveLength(1);
+    });
+
+    it("opacité en pourcentage, rien d’écrit à 100 %", () => {
+        expect(toPercent(undefined)).toBe(100);
+        expect(toPercent(0.456)).toBe(46);
+        expect(fromPercent(50)).toBe(0.5);
+        expect(fromPercent(100)).toBeUndefined();
+        expect(fromPercent(undefined)).toBeUndefined();
+    });
+});
+
+describe("erreurs bloquantes", () => {
+    const attributes = { nom: "text" } as const;
+
+    it("refuse une icône sans source ou de format inconnu, un texte vide et un attribut inconnu", () => {
+        expect(
+            symbolErrors(
+                [
+                    { kind: "Icon", image: "" },
+                    { kind: "Icon", image: "https://data.geopf.fr/pin" },
+                    { kind: "Text", label: " " },
+                    { kind: "Text" },
+                    { kind: "Text", label: "{{Nom}} {{nmo}}" },
+                    { kind: "Icon", image: "https://data.geopf.fr/pin.svg" },
+                    { kind: "Fill" },
+                ],
+                attributes
+            )
+        ).toEqual([
+            { index: 0, field: "image", code: "required" },
+            { index: 1, field: "image", code: "format" },
+            { index: 2, field: "label", code: "required" },
+            { index: 3, field: "label", code: "required" },
+            { index: 4, field: "label", code: "unknown_attributes", names: ["nmo"] },
+        ]);
+    });
+
+    it("laisse passer un libellé calculé, une icône en sprite, et les attributs si la table est inconnue", () => {
+        const label = { name: "strToUpperCase", args: ["a"] } as unknown as string;
+        const sprite: Sprite = { source: "https://example.org/sprite.png", position: [0, 0], size: [16, 16] };
+        expect(
+            symbolErrors([
+                { kind: "Text", label },
+                { kind: "Icon", image: sprite },
+                { kind: "Text", label: "{{nmo}}" },
+            ])
+        ).toEqual([]);
+        expect(symbolErrors([{ kind: "Text", label: "{{nmo}}" }], {})).toEqual([]);
     });
 });

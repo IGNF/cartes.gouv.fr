@@ -53,6 +53,20 @@
             </Fill>
           </TextSymbolizer>
         </Rule>
+        <Rule>
+          <Name>icone</Name>
+          <PointSymbolizer>
+            <Graphic>
+              <ExternalGraphic>
+                <OnlineResource xlink:type="simple" xlink:href="https://data.geopf.fr/annexes/exemple/pin.svg"/>
+                <Format>image/svg+xml</Format>
+              </ExternalGraphic>
+              <Opacity>0.5</Opacity>
+              <Size>32</Size>
+              <Rotation>45</Rotation>
+            </Graphic>
+          </PointSymbolizer>
+        </Rule>
       </FeatureTypeStyle>
     </UserStyle>
   </NamedLayer>

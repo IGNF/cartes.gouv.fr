@@ -158,6 +158,13 @@ const { i18n } = declareComponentKeys<
     | "styles.symbols.kind_Line"
     | "styles.symbols.kind_Fill"
     | "styles.symbols.kind_Text"
+    | "styles.symbols.kind_Icon"
+    | "styles.symbols.label_required"
+    | "styles.symbols.icon_source"
+    | "styles.symbols.icon_source_required"
+    | "styles.symbols.icon_source_format"
+    | "styles.symbols.icon_source_host"
+    | "styles.symbols.opacity"
     | "styles.symbols.label"
     | "styles.symbols.label_hint"
     | "styles.symbols.label_expression"
@@ -463,6 +470,13 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.symbols.kind_Line": "Ligne",
     "styles.symbols.kind_Fill": "Surface",
     "styles.symbols.kind_Text": "Texte",
+    "styles.symbols.kind_Icon": "Icône",
+    "styles.symbols.label_required": "Renseignez le texte.",
+    "styles.symbols.icon_source": "Source (URL)",
+    "styles.symbols.icon_source_required": "Renseignez l’URL de l’icône.",
+    "styles.symbols.icon_source_format": "L’URL doit se terminer par .svg, .png, .jpg, .jpeg ou .gif.",
+    "styles.symbols.icon_source_host": "Seules les images hébergées sur data.geopf.fr s’affichent, par exemple une annexe de l’entrepôt.",
+    "styles.symbols.opacity": "Opacité (%)",
     "styles.symbols.not_editable": "Symbole non pris en charge, gardé tel quel",
     "styles.symbols.label": "Texte",
     "styles.symbols.label_hint": "Saisissez {{ pour insérer un attribut, par exemple {{nom}}.",
@@ -770,6 +784,13 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.symbols.kind_Line": "Line",
     "styles.symbols.kind_Fill": "Polygon",
     "styles.symbols.kind_Text": "Text",
+    "styles.symbols.kind_Icon": "Icon",
+    "styles.symbols.label_required": "Enter the text.",
+    "styles.symbols.icon_source": "Source (URL)",
+    "styles.symbols.icon_source_required": "Enter the icon URL.",
+    "styles.symbols.icon_source_format": "The URL must end with .svg, .png, .jpg, .jpeg or .gif.",
+    "styles.symbols.icon_source_host": "Only images hosted on data.geopf.fr are displayed, for example a datastore annex.",
+    "styles.symbols.opacity": "Opacity (%)",
     "styles.symbols.not_editable": "Unsupported symbol, kept as is",
     "styles.symbols.label": "Text",
     "styles.symbols.label_hint": "Type {{ to insert an attribute, for example {{name}}.",

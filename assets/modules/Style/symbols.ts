@@ -1,11 +1,19 @@
-import { type Expression, type FillSymbolizer, type LineSymbolizer, type MarkSymbolizer, type Symbolizer, type TextSymbolizer } from "geostyler-style";
+import {
+    type Expression,
+    type FillSymbolizer,
+    type IconSymbolizer,
+    type LineSymbolizer,
+    type MarkSymbolizer,
+    type Symbolizer,
+    type TextSymbolizer,
+} from "geostyler-style";
 
 export const DEFAULT_COLOR = "#000091";
 
 /** types de symbole modifiables dans l’onglet « Symboles » */
-export const SYMBOL_KINDS = ["Mark", "Line", "Fill", "Text"] as const;
+export const SYMBOL_KINDS = ["Mark", "Line", "Fill", "Icon", "Text"] as const;
 export type SymbolKind = (typeof SYMBOL_KINDS)[number];
-export type EditableSymbolizer = MarkSymbolizer | LineSymbolizer | FillSymbolizer | TextSymbolizer;
+export type EditableSymbolizer = MarkSymbolizer | LineSymbolizer | FillSymbolizer | IconSymbolizer | TextSymbolizer;
 
 /** type d’un attribut de table, pour l’affichage */
 export type AttributeKind = "text" | "number" | "date" | "boolean" | "other";
@@ -18,7 +26,9 @@ export type GeometryKind = "Mark" | "Line" | "Fill";
 /** table du style : type de géométrie et attributs, pour le symbole par défaut */
 export type SymbolContext = { geometryKind?: GeometryKind; attributes?: TableAttributes };
 
-export const isEditableSymbolizer = (symbolizer: Symbolizer): symbolizer is EditableSymbolizer => (SYMBOL_KINDS as readonly string[]).includes(symbolizer.kind);
+// une icône en sprite ou calculée n’a pas d’URL à modifier
+export const isEditableSymbolizer = (symbolizer: Symbolizer): symbolizer is EditableSymbolizer =>
+    (SYMBOL_KINDS as readonly string[]).includes(symbolizer.kind) && (symbolizer.kind !== "Icon" || typeof symbolizer.image === "string");
 
 export const MARK_SHAPES = ["circle", "square", "triangle", "star", "cross", "x"] as const;
 export const LINE_CAPS = ["butt", "round", "square"] as const;
@@ -49,6 +59,8 @@ export const defaultSymbolizerOfKind = (kind: SymbolKind, { geometryKind, attrib
                 color: DEFAULT_COLOR,
                 ...(geometryKind === "Line" && { placement: "line" as const }),
             };
+        case "Icon":
+            return { kind, image: "", size: 24 };
         case "Fill":
             return { kind, color: DEFAULT_COLOR };
         case "Line":
@@ -64,6 +76,8 @@ const MAIN_OPACITY = { Mark: "fillOpacity", Line: "opacity", Fill: "fillOpacity"
 /** symbole par défaut du nouveau type, avec la couleur principale et son opacité */
 export const changeKind = (symbolizer: EditableSymbolizer, kind: SymbolKind, context?: SymbolContext): EditableSymbolizer => {
     const next = defaultSymbolizerOfKind(kind, context);
+    // une icône n’a pas de couleur : son opacité est celle de l’image
+    if (kind === "Icon" || symbolizer.kind === "Icon") return next;
     const opacity = (symbolizer as unknown as Record<string, unknown>)[MAIN_OPACITY[symbolizer.kind]];
     return {
         ...next,
@@ -151,13 +165,14 @@ export const unknownAttributes = (label: string, attributes: TableAttributes): s
 /** libellé d’une seule ligne */
 export const singleLine = (label: string) => label.replace(/[\r\n]+/g, " ");
 
-/** copie pour l’aperçu : l’objet d’exemple de geostyler n’a pas les attributs de la table, `{{nom}}` est montré « nom » */
+/** copie pour l’aperçu : `{{nom}}` est montré « nom » (l’objet d’exemple de geostyler n’a pas les attributs de la table) ; une icône d’URL incomplète n’est pas chargée à chaque frappe */
 export const previewSymbolizers = (symbolizers: Symbolizer[]): Symbolizer[] =>
-    symbolizers.map((symbolizer) =>
-        symbolizer.kind === "Text" && typeof symbolizer.label === "string"
-            ? { ...symbolizer, label: symbolizer.label.replace(TEMPLATE_ATTRIBUTE, "$1") }
-            : symbolizer
-    );
+    symbolizers.flatMap((symbolizer) => {
+        if (symbolizer.kind === "Text" && typeof symbolizer.label === "string")
+            return [{ ...symbolizer, label: symbolizer.label.replace(TEMPLATE_ATTRIBUTE, "$1") }];
+        if (symbolizer.kind === "Icon" && typeof symbolizer.image === "string" && !hasIconFormat(symbolizer.image)) return [];
+        return [symbolizer];
+    });
 
 /** placement affiché : sans `LabelPlacement`, GeoServer place le libellé comme un point */
 export const textPlacement = (symbolizer: TextSymbolizer): (typeof TEXT_PLACEMENTS)[number] => (symbolizer.placement === "line" ? "line" : "point");
@@ -182,3 +197,41 @@ export const setHaloWidth = (symbolizer: TextSymbolizer, width: number | undefin
     const next = setProperty(symbolizer, "haloWidth", width);
     return width !== undefined && next.haloColor === undefined ? { ...next, haloColor: "#ffffff" } : next;
 };
+
+// --- icône ---
+
+/** extensions dont `geostyler-sld-parser` déduit le `Format` : texte après le dernier point, casse comprise */
+const ICON_EXTENSIONS = new Set(["png", "jpeg", "jpg", "gif", "svg"]);
+
+// sans `Format`, GeoServer ne dessine plus aucune table de la couche (passe du 07/12/2026)
+export const hasIconFormat = (url: string) => ICON_EXTENSIONS.has(url.split(".").pop() ?? "");
+
+/** GeoServer de l’Entrepôt ne charge que les images de data.geopf.fr (passe du 07/12/2026) */
+export const isGeopfUrl = (url: string) => url.startsWith("https://data.geopf.fr/");
+
+/** opacité affichée en pourcentage entier */
+export const toPercent = (opacity: Expression<number> | undefined) => Math.round((numberValue(opacity) ?? 1) * 100);
+export const fromPercent = (percent: number | undefined) => (percent === undefined || percent === 100 ? undefined : percent / 100);
+
+// --- erreurs bloquantes de la règle ---
+
+export type SymbolError =
+    | { index: number; field: "image"; code: "required" | "format" }
+    | { index: number; field: "label"; code: "required" }
+    | { index: number; field: "label"; code: "unknown_attributes"; names: string[] };
+
+/** erreurs qui empêchent d’appliquer la règle ; les attributs inconnus seulement si la liste de la table est connue */
+export const symbolErrors = (symbolizers: Symbolizer[], attributes?: TableAttributes): SymbolError[] =>
+    symbolizers.flatMap((symbolizer, index): SymbolError[] => {
+        if (symbolizer.kind === "Icon" && typeof symbolizer.image === "string") {
+            if (!symbolizer.image) return [{ index, field: "image", code: "required" }];
+            return hasIconFormat(symbolizer.image) ? [] : [{ index, field: "image", code: "format" }];
+        }
+        // libellé calculé importé : gardé tel quel
+        if (symbolizer.kind === "Text" && typeof symbolizer.label !== "object") {
+            if (!symbolizer.label?.trim()) return [{ index, field: "label", code: "required" }];
+            const names = attributes && Object.keys(attributes).length ? unknownAttributes(symbolizer.label, attributes) : [];
+            return names.length ? [{ index, field: "label", code: "unknown_attributes", names }] : [];
+        }
+        return [];
+    });

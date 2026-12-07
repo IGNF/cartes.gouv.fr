@@ -20,7 +20,7 @@ import otherValuesQml from "./__fixtures__/other-values-category.qml?raw";
 import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
 import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
 import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
-import textSld from "./__fixtures__/text-1.0.0.sld?raw";
+import textIconSld from "./__fixtures__/text-icon-1.0.0.sld?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -331,8 +331,8 @@ describe("writeTableSld", () => {
         expect(sld).toContain("<WellKnownName>shape://slash</WellKnownName>");
     });
 
-    it("écrit un libellé sans les espaces de mise en forme entre ses éléments et relit les textes sans perte", async () => {
-        const { style } = converted(await convertToSld(textSld, "sld", "textes", "fr"));
+    it("écrit un libellé sans les espaces de mise en forme entre ses éléments et relit textes et icône sans perte", async () => {
+        const { style } = converted(await convertToSld(textIconSld, "sld", "textes", "fr"));
         const sld = await writeTableSld(style, "textes");
 
         expect(validateSld(sld, "textes")).toEqual([]);
@@ -353,5 +353,13 @@ describe("writeTableSld", () => {
             placement: "point",
         });
         expect(style.rules[1].symbolizers[0]).toMatchObject({ label: "{{nom}}", placement: "line" });
+        expect(style.rules[2].symbolizers[0]).toMatchObject({
+            kind: "Icon",
+            image: "https://data.geopf.fr/annexes/exemple/pin.svg",
+            opacity: 0.5,
+            size: 32,
+            rotate: 45,
+        });
+        expect(sld).toContain("<Format>image/svg+xml</Format>");
     });
 });

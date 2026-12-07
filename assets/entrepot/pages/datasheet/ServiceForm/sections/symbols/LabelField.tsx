@@ -5,20 +5,23 @@ import { type ComponentRef, type KeyboardEvent, useId, useRef, useState } from "
 import { tss } from "tss-react";
 
 import { useTranslation } from "@/i18n";
-import { singleLine, type TableAttributes, unknownAttributes } from "@/modules/Style/symbols";
+import { singleLine, type SymbolError, type TableAttributes, unknownAttributes } from "@/modules/Style/symbols";
 
 type LabelFieldProps = {
     label: TextSymbolizer["label"];
     attributes?: TableAttributes;
+    /** erreurs de la règle pour ce symbole, montrées après « Appliquer » */
+    errors: SymbolError[];
     onChange: (label: string) => void;
 };
 
 const NO_ATTRIBUTES: TableAttributes = {};
 
 /** libellé d’un texte : saisie libre, `{{attribut}}` proposé à la frappe de `{{` ou inséré par la liste (chemin accessible, la liste de `Mentions` n’est pas annoncée) */
-export default function LabelField({ label, attributes = NO_ATTRIBUTES, onChange }: LabelFieldProps) {
+export default function LabelField({ label, attributes = NO_ATTRIBUTES, errors, onChange }: LabelFieldProps) {
     const { t } = useTranslation("ServiceForm");
     const id = useId();
+    const errorId = useId();
     const { classes } = useStyles();
     // liste aussi large que le champ, mesurée à l’ouverture : celle d’antd prend la largeur du bouton
     const [menuWidth, setMenuWidth] = useState<number>();
@@ -48,6 +51,12 @@ export default function LabelField({ label, attributes = NO_ATTRIBUTES, onChange
 
     const text = label ?? "";
     const unknown = names.length ? unknownAttributes(text, attributes) : [];
+    // attribut inconnu montré à la saisie ; texte vide seulement après « Appliquer »
+    const error = unknown.length
+        ? t("styles.symbols.unknown_attributes", { names: unknown })
+        : errors.some((item) => item.field === "label" && item.code === "required") && !text.trim()
+          ? t("styles.symbols.label_required")
+          : undefined;
 
     const textarea = () => mentionsRef.current?.nativeElement.querySelector("textarea");
 
@@ -79,8 +88,8 @@ export default function LabelField({ label, attributes = NO_ATTRIBUTES, onChange
                     </span>
                 }
                 htmlFor={id}
-                validateStatus={unknown.length ? "error" : undefined}
-                help={unknown.length ? t("styles.symbols.unknown_attributes", { names: unknown }) : undefined}
+                validateStatus={error ? "error" : undefined}
+                help={error && <span id={errorId}>{error}</span>}
             >
                 <div className={classes.field}>
                     <Mentions
@@ -88,6 +97,10 @@ export default function LabelField({ label, attributes = NO_ATTRIBUTES, onChange
                         ref={mentionsRef}
                         value={text}
                         rows={1}
+                        // modèle `{{attribut}}`, pas du texte à corriger
+                        spellCheck={false}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={error ? errorId : undefined}
                         prefix="{{"
                         split=""
                         // sans ce test, avec `split=""`, relâcher Maj après `{{nom}}` rouvrirait la liste

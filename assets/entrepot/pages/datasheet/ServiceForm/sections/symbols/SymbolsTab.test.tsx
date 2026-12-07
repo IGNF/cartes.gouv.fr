@@ -243,4 +243,46 @@ describe("SymbolsTab", () => {
             expect(labels(container)).toContain("styles.symbols.offset_x");
         });
     });
+
+    describe("icône", () => {
+        const field = (container: HTMLElement, label: string) => {
+            const found = Array.from(container.querySelectorAll("label")).find((item) => item.textContent === label);
+            return document.getElementById(found!.htmlFor) as HTMLInputElement;
+        };
+        const typeIn = async (input: HTMLInputElement, value: string) =>
+            act(async () => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+
+        it("garde l’URL sans espaces, avertit hors de data.geopf.fr et signale un format inconnu une fois le champ quitté", async () => {
+            const { container, symbolizers } = await renderTab([{ kind: "Icon", image: "", size: 24 }]);
+            const source = field(container, "styles.symbols.icon_source");
+
+            await typeIn(source, " https://cdn.example.org/pin.svg ");
+            expect(symbolizers()[0]).toMatchObject({ image: "https://cdn.example.org/pin.svg" });
+            expect(container.textContent).toContain("styles.symbols.icon_source_host");
+
+            await typeIn(source, "https://data.geopf.fr/annexes/a/pin");
+            expect(container.textContent).not.toContain("styles.symbols.icon_source_format");
+            await act(async () => source.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+            expect(container.textContent).toContain("styles.symbols.icon_source_format");
+            expect(source.getAttribute("aria-invalid")).toBe("true");
+        });
+
+        it("écrit l’opacité saisie en pourcentage", async () => {
+            const { container, symbolizers } = await renderTab([{ kind: "Icon", image: "https://data.geopf.fr/a.svg" }]);
+
+            await typeIn(field(container, "styles.symbols.opacity"), "50");
+            expect(symbolizers()[0]).toMatchObject({ opacity: 0.5 });
+        });
+
+        it("garde tel quel une icône en sprite", async () => {
+            const sprite: Symbolizer = { kind: "Icon", image: { source: "https://example.org/s.png", position: [0, 0], size: [16, 16] } };
+            const { container, symbolizers } = await renderTab([sprite]);
+
+            expect(container.textContent).toContain("styles.symbols.not_editable");
+            expect(symbolizers()[0]).toBe(sprite);
+        });
+    });
 });

@@ -2,13 +2,13 @@ import { fr } from "@codegouvfr/react-dsfr";
 import { Button, ConfigProvider, Input, Modal, Tabs } from "antd";
 import { GeoStylerContext, locale, Renderer } from "geostyler";
 import { type Rule } from "geostyler-style";
-import { type KeyboardEvent, type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
 import { symbolKindOf } from "@/modules/Style/styleRules";
-import { previewSymbolizers, type TableAttributes } from "@/modules/Style/symbols";
+import { previewSymbolizers, symbolErrors, type TableAttributes } from "@/modules/Style/symbols";
 import SymbolsTab from "./symbols/SymbolsTab";
 
 type RuleModalProps = {
@@ -43,6 +43,33 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
     const nameId = useId();
+    const [activeTab, setActiveTab] = useState("symbols");
+    // erreurs montrées après un premier « Appliquer » refusé
+    const [submitted, setSubmitted] = useState(false);
+    const [focusRequest, setFocusRequest] = useState(0);
+    const errors = rule && submitted ? symbolErrors(rule.symbolizers, attributes) : undefined;
+
+    // premier champ en erreur, une fois l’onglet « Symboles » affiché
+    useEffect(() => {
+        if (focusRequest) document.querySelector<HTMLElement>('.ant-modal [aria-invalid="true"]')?.focus();
+    }, [focusRequest]);
+
+    const close = () => {
+        setSubmitted(false);
+        setActiveTab("symbols");
+        onClose();
+    };
+
+    const apply = () => {
+        if (rule && symbolErrors(rule.symbolizers, attributes).length) {
+            setSubmitted(true);
+            setActiveTab("symbols");
+            setFocusRequest((n) => n + 1);
+            return;
+        }
+        onApply();
+        close();
+    };
 
     const tabContent = (content: ReactNode) => <div className={classes.panel}>{content}</div>;
 
@@ -58,22 +85,15 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
                         maskClosable={false}
                         keyboard={false}
                         // en capture : onKeyDown porte la boucle de tabulation d’antd
-                        wrapProps={{ onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => onEscape(event, onClose) }}
+                        wrapProps={{ onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => onEscape(event, close) }}
                         rootClassName={classes.modal}
                         destroyOnHidden
-                        onCancel={onClose}
+                        onCancel={close}
                         footer={[
-                            <Button key="cancel" onClick={onClose}>
+                            <Button key="cancel" onClick={close}>
                                 {t("styles.rule_modal.cancel")}
                             </Button>,
-                            <Button
-                                key="apply"
-                                type="primary"
-                                onClick={() => {
-                                    onApply();
-                                    onClose();
-                                }}
-                            >
+                            <Button key="apply" type="primary" onClick={apply}>
                                 {t("styles.rule_modal.apply")}
                             </Button>,
                         ]}
@@ -92,6 +112,8 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
                                     </div>
                                 </div>
                                 <Tabs
+                                    activeKey={activeTab}
+                                    onChange={setActiveTab}
                                     items={[
                                         {
                                             key: "symbols",
@@ -101,6 +123,7 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
                                                     symbolizers={rule.symbolizers}
                                                     geometry={geometry}
                                                     attributes={attributes}
+                                                    errors={errors}
                                                     onSymbolizersChange={(symbolizers) => onChange({ ...rule, symbolizers })}
                                                 />
                                             ),
