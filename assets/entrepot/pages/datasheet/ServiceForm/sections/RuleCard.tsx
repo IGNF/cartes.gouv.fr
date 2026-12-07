@@ -42,11 +42,10 @@ export default function RuleCard({ rule, index, transitionName, active, offset, 
     const { classes } = useStyles({ active });
     const name = rule.name || t("styles.editor.unnamed");
     const cql = filterText(rule.filter);
-    // une échelle peut être une expression geostyler : seule une valeur fixe est affichée
+    // la conversion ne laisse que des nombres ; le type geostyler admet aussi une expression
     const scale = (value: unknown) => (typeof value === "number" ? value.toLocaleString(lang) : undefined);
     const min = scale(rule.scaleDenominator?.min);
     const max = scale(rule.scaleDenominator?.max);
-    const scaleUnreadable = [rule.scaleDenominator?.min, rule.scaleDenominator?.max].some((value) => value !== undefined && typeof value !== "number");
 
     return (
         // style en ligne : tss créerait une règle CSS par valeur de décalage
@@ -71,13 +70,7 @@ export default function RuleCard({ rule, index, transitionName, active, offset, 
                 <p className={fr.cx("fr-text--sm", "fr-mb-0")}>
                     {!rule.filter ? t("styles.editor.no_filter") : cql ? t("styles.editor.filter", { cql }) : t("styles.editor.filter_unreadable")}
                 </p>
-                <p className={fr.cx("fr-text--sm", "fr-mb-0")}>
-                    {scaleUnreadable
-                        ? t("styles.editor.scales_unreadable")
-                        : min || max
-                          ? t("styles.editor.scales", { min, max })
-                          : t("styles.editor.all_scales")}
-                </p>
+                <p className={fr.cx("fr-text--sm", "fr-mb-0")}>{min || max ? t("styles.editor.scales", { min, max }) : t("styles.editor.all_scales")}</p>
             </div>
             <div className={classes.actions}>
                 <Button

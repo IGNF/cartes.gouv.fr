@@ -9,7 +9,20 @@ export type ConvertibleStyleFormat = "sld" | "qml";
 
 /** perte nommée par sa règle quand elle en a une : une clé du catalogue, ou le texte brut de geostyler */
 export type StyleLoss = { rule?: string } & (
-    | { key: "sprite" | "empty_symbol" | "filter" | "inline_image" | "else_rule" | "hidden" | "other_values" | "merged_category" | "opacity" | "unit" }
+    | {
+          key:
+              | "sprite"
+              | "empty_symbol"
+              | "filter"
+              | "inline_image"
+              | "else_rule"
+              | "hidden"
+              | "other_values"
+              | "merged_category"
+              | "opacity"
+              | "unit"
+              | "scale";
+      }
     | { raw: string }
 );
 
@@ -198,7 +211,13 @@ const convertRule = async (name: string, source: Rule): Promise<{ rule?: Rule; l
     const symbolizers = (source.symbolizers ?? []).map(withoutInlineImage).filter((symbolizer) => symbolizer !== undefined);
     const losses: StyleLoss[] = (source.symbolizers ?? []).some(hasInlineImage) ? [{ rule: ruleName, key: "inline_image" }] : [];
     if (symbolizers.length === 0) return { losses };
-    const rule = { ...source, symbolizers };
+    const { scaleDenominator, ...rest } = source;
+    // un min à 0 dessine comme sans limite : retiré sans perte
+    const bounds = Object.entries(scaleDenominator ?? {}).filter(([key, value]) => !(key === "min" && value === 0));
+    // texte non numérique (lu en NaN) ou expression : l’éditeur ne voit que des nombres
+    const readable = bounds.filter(([, value]) => typeof value === "number" && Number.isFinite(value) && value > 0);
+    if (readable.length < bounds.length) losses.push({ rule: ruleName, key: "scale" });
+    const rule: Rule = readable.length > 0 ? { ...rest, scaleDenominator: Object.fromEntries(readable), symbolizers } : { ...rest, symbolizers };
 
     const whole = await writeSld({ name, rules: [rule] });
     if (!whole.errors?.length) return { rule, losses: [...losses, ...unsupportedLosses(ruleName, whole.unsupportedProperties, symbolizers)] };
