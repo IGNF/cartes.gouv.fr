@@ -63,7 +63,8 @@ export function createWfsLayers(service: Service, featureTypes: WfsFeatureType[]
                 const bboxParam = transformExtent(ext, proj, "EPSG:4326").join(",") + ",EPSG:4326";
 
                 const url = `${requestInfo.base_url}?SERVICE=WFS&REQUEST=GetFeature&VERSION=${requestInfo.version}&typeNames=${featureType.Name}&outputFormat=application/json&srsname=${proj}&bbox=${bboxParam}`;
-                fetch(url)
+                // réponses gardées 21 jours par le navigateur : données toujours relues
+                fetch(url, { cache: "no-store" })
                     .then((response) => {
                         if (!response.ok) {
                             throw new Error(response.statusText);

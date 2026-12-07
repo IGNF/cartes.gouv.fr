@@ -15,7 +15,11 @@ export async function readTmsMetadata(service: Service, signal: AbortSignal): Pr
         return undefined;
     }
     try {
-        const response = await fetch(`${tmsUrl}/metadata.json`, { signal: AbortSignal.any([signal, AbortSignal.timeout(TMS_METADATA_TIMEOUT_MS)]) });
+        // gardé 21 jours par le navigateur sinon : une pyramide régénérée garderait ses anciennes métadonnées
+        const response = await fetch(`${tmsUrl}/metadata.json`, {
+            cache: "no-store",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(TMS_METADATA_TIMEOUT_MS)]),
+        });
         return response.ok ? ((await response.json()) as TmsMetadata) : undefined;
     } catch {
         return undefined;

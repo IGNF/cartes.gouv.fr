@@ -7,6 +7,7 @@ import type { Capabilities } from "@/@types/ol";
 import { getRequestInfo } from "@/utils";
 import { getAttribution } from "./attribution";
 import { readDocument } from "./readDocument";
+import { serviceVersion, withVersion } from "./version";
 
 export function getWmtsLayerNames(service: Service): string[] {
     return [service.layer_name];
@@ -32,7 +33,11 @@ export function createWmtsLayers(service: Service, capabilities: Capabilities): 
 
     return [
         new TileLayer({
-            source: new WMTS({ ...wmtsOptions, attributions: getAttribution(service) }),
+            source: new WMTS({
+                ...wmtsOptions,
+                urls: wmtsOptions.urls?.map((url) => withVersion(url, serviceVersion(service))),
+                attributions: getAttribution(service),
+            }),
             properties: capsLayer ? { name: capsLayer.Identifier ?? null, title: capsLayer.Title ?? null, description: capsLayer.Abstract ?? null } : undefined,
         }),
     ];

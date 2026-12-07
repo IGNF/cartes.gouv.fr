@@ -4,7 +4,7 @@ import { StrictMode, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OfferingTypeEnum, type Service } from "@/@types/app";
+import { OfferingTypeEnum, type Service, StoredDataTypeEnum } from "@/@types/app";
 import { useServiceLayers } from ".";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,6 +16,8 @@ const wfsService = (id: string) =>
         configuration: {},
         urls: [{ type: "WFS", url: `https://example.test/${id}?service=WFS&version=2.0.0&typeNames=ns:${id}` }],
     }) as unknown as Service;
+
+const withEvent = (service: Service, date: string) => ({ ...service, configuration: { ...service.configuration, last_event: { date } } }) as unknown as Service;
 
 // capacités à deux tables : celle du flux et une autre
 const featureTypeXml = (table: string) =>
@@ -120,6 +122,40 @@ describe.each([
         render(restyled);
 
         expect(result.layers).toBe(first);
+        expect(fetchMock).toHaveBeenCalledTimes(reads);
+    });
+
+    it("relit le flux et reconstruit ses couches après une synchronisation (date du dernier événement)", async () => {
+        render(withEvent(wfsService("a"), "2026-12-07T14:33:29"));
+        await respond("a");
+        const first = result.layers;
+        const reads = fetchMock.mock.calls.length;
+
+        render(withEvent(wfsService("a"), "2026-12-07T14:38:56"));
+        await respond("a");
+
+        expect(fetchMock).toHaveBeenCalledTimes(reads + 1);
+        expect(result.layers).not.toBe(first);
+    });
+
+    it("TMS : une synchronisation seule (changement de style) ne relit pas le flux", () => {
+        const tms = (date: string) =>
+            withEvent(
+                {
+                    ...wfsService("tms"),
+                    type: OfferingTypeEnum.WMTSTMS,
+                    urls: [{ type: "TMS", url: "https://example.test/tms" }],
+                    configuration: { pyramid: { type: StoredDataTypeEnum.ROK4PYRAMIDVECTOR } },
+                    tms_metadata: { tiles: ["https://example.test/tms/{z}/{x}/{y}.pbf"] },
+                } as unknown as Service,
+                date
+            );
+        render(tms("2026-12-07T14:33:29"));
+        const reads = fetchMock.mock.calls.length;
+        expect(reads).toBeGreaterThan(0);
+
+        render(tms("2026-12-07T14:38:56"));
+
         expect(fetchMock).toHaveBeenCalledTimes(reads);
     });
 

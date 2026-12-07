@@ -5,6 +5,7 @@ import { OfferingTypeEnum, StoredDataTypeEnum, type Service } from "@/@types/app
 import { createTmsLayers, fetchTmsDocument, getTmsLayerNames } from "./tms";
 import { createWfsLayers, fetchWfsDocument, getWfsLayerNames } from "./wfs";
 import { createWmsLayers, fetchWmsDocument, getWmsLayerNames } from "./wms";
+import { serviceVersion } from "./version";
 import { createWmtsLayers, fetchWmtsDocument, getWmtsLayerNames } from "./wmts";
 
 type ServiceKind = {
@@ -62,6 +63,10 @@ const getLayersKey = (service: Service) =>
         service.tms_metadata,
         service.configuration.pyramid?.type,
         "attribution" in service.configuration ? service.configuration.attribution : undefined,
+        // nouvelle synchronisation : couches reconstruites avec de nouvelles URL ; pas pour un TMS, dont un changement de style synchronise sans changer les tuiles
+        service.type === OfferingTypeEnum.WMTSTMS && service.configuration.pyramid?.type === StoredDataTypeEnum.ROK4PYRAMIDVECTOR
+            ? undefined
+            : serviceVersion(service),
     ]);
 
 /** `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue. Un flux qui ne change que de styles garde ses couches. */
