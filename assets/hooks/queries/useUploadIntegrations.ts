@@ -52,10 +52,13 @@ export default function useUploadIntegrations(datastoreId: string, datasheet: Da
         const listedIds = new Set(vectorDbs.map((storedData) => storedData._id));
         const datasheetKey = RQKeys.datastore_datasheet(datastoreId, datasheetName);
 
-        const pending = uploads.filter(
-            ({ _id, tags: { vectordb_id } }) =>
-                vectordb_id !== undefined && (generatedIds.has(vectordb_id) || !listedIds.has(vectordb_id)) && !cleanedIds.current.has(_id)
-        );
+        const pending = uploads
+            .filter(
+                ({ _id, tags: { vectordb_id } }) =>
+                    vectordb_id !== undefined && (generatedIds.has(vectordb_id) || !listedIds.has(vectordb_id)) && !cleanedIds.current.has(_id)
+            )
+            // la liste arrive de la plus récente à la plus ancienne : les révisions suivent l’ordre des livraisons
+            .sort((a, b) => (a.creation ?? "").localeCompare(b.creation ?? ""));
         if (pending.length === 0) return;
         pending.forEach((upload) => cleanedIds.current.add(upload._id));
 
