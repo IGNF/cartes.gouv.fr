@@ -49,21 +49,21 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                     colorPrimaryHover: options.blueFrance.sun113_625.hover,
                     colorPrimaryActive: options.blueCumulus.sun368moon732.active,
 
-                    colorSuccess: options.success._950_100.default,
-                    colorSuccessHover: options.success._950_100.hover,
-                    colorSuccessActive: options.success._950_100.active,
+                    colorSuccess: options.success._425_625.default,
+                    colorSuccessHover: options.success._425_625.hover,
+                    colorSuccessActive: options.success._425_625.active,
 
-                    colorError: options.error._950_100.default,
-                    colorErrorHover: options.error._950_100.hover,
-                    colorErrorActive: options.error._950_100.active,
+                    colorError: options.error._425_625.default,
+                    colorErrorHover: options.error._425_625.hover,
+                    colorErrorActive: options.error._425_625.active,
 
-                    colorWarning: options.warning._950_100.default,
-                    colorWarningHover: options.warning._950_100.hover,
-                    colorWarningActive: options.warning._950_100.active,
+                    colorWarning: options.warning._425_625.default,
+                    colorWarningHover: options.warning._425_625.hover,
+                    colorWarningActive: options.warning._425_625.active,
 
-                    colorInfo: options.info._950_100.default,
-                    colorInfoHover: options.info._950_100.hover,
-                    colorInfoActive: options.info._950_100.active,
+                    colorInfo: options.info._425_625.default,
+                    colorInfoHover: options.info._425_625.hover,
+                    colorInfoActive: options.info._425_625.active,
 
                     colorBgBase: decisions.background.default.grey.default,
                     colorBorder: decisions.border.default.grey.default,
@@ -152,6 +152,9 @@ const DsfrAntdConfig: FC<PropsWithChildren> = ({ children }) => {
                         borderRadius: "4px 4px 0 0",
                         boxShadow: `inset 0 -2px 0 0 ${decisions.border.plain.grey.default}`,
                     },
+                    // messages des champs en couleurs DSFR : l’algorithme sombre d’antd recalcule colorError (contraste 3:1) ; classe doublée pour passer devant la règle d’antd
+                    ".ant-form-item .ant-form-item-explain-error.ant-form-item-explain-error": { color: fr.colors.decisions.text.default.error.default },
+                    ".ant-form-item .ant-form-item-explain-warning.ant-form-item-explain-warning": { color: fr.colors.decisions.text.default.warning.default },
                     // zone de texte d’une ligne : 40 px avec sa bordure, comme les autres champs (antd y met 8 px)
                     ".ant-mentions-filled > textarea": { paddingBlock: 7 },
                     // shortcut: geostyler rend la poignée de glisser-déposer sans classe ant-table-cell, à retirer quand geostyler la corrige
