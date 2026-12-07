@@ -45,8 +45,8 @@ export function createWmsLayers(service: Service, capabilities: WmsCapabilities)
                 url: requestInfo.base_url,
                 params: {
                     LAYERS: requestInfo.layers,
-                    // images gardées 21 jours par le navigateur : une URL nouvelle après chaque synchronisation (voir `withVersion`)
-                    VERSION_DATE: serviceVersion(service),
+                    // voir `withVersion`
+                    CACHE_VERSION: serviceVersion(service),
                 },
             }),
             extent: transformExtent(capsLayer.EX_GeographicBoundingBox, "EPSG:4326", olDefaults.projection),

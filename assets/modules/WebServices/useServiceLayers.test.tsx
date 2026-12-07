@@ -24,6 +24,8 @@ const featureTypeXml = (table: string) =>
     `<FeatureType><Name>ns:${table}</Name><Title>${table}</Title><Abstract>${table}</Abstract><ows:WGS84BoundingBox><ows:LowerCorner>4 49</ows:LowerCorner><ows:UpperCorner>5 50</ows:UpperCorner></ows:WGS84BoundingBox></FeatureType>`;
 
 // capacités à deux tables : celle du flux et une autre
+const tmsXml = `<TileMap version="1.0.0"><Title>tms</Title><TileFormat width="256" height="256" extension="pbf"/></TileMap>`;
+
 const wfsXml = (id: string) =>
     `<wfs:WFS_Capabilities><FeatureTypeList>${featureTypeXml(id)}${featureTypeXml("autre")}</FeatureTypeList></wfs:WFS_Capabilities>`;
 
@@ -64,7 +66,7 @@ describe.each([
             (url: string) =>
                 new Promise((resolve) => {
                     const id = new URL(url).pathname.slice(1);
-                    pending[id] = (ok) => resolve({ ok, status: ok ? 200 : 500, text: () => Promise.resolve(wfsXml(id)) });
+                    pending[id] = (ok) => resolve({ ok, status: ok ? 200 : 500, text: () => Promise.resolve(id === "tms" ? tmsXml : wfsXml(id)) });
                 })
         );
         vi.stubGlobal("fetch", fetchMock);
@@ -111,7 +113,7 @@ describe.each([
         expect(names()).toEqual(["ns:b"]);
     });
 
-    it("garde ses couches, sans relecture, quand seul le style du flux change", async () => {
+    it("garde ses couches, sans relecture, quand seuls les styles du flux changent (sans synchronisation)", async () => {
         render(wfsService("a"));
         await respond("a");
         const first = result.layers;
@@ -138,25 +140,32 @@ describe.each([
         expect(result.layers).not.toBe(first);
     });
 
-    it("TMS : une synchronisation seule (changement de style) ne relit pas le flux", () => {
-        const tms = (date: string) =>
+    it("TMS : garde ses couches après une synchronisation (changement de style), les reconstruit pour une nouvelle pyramide", async () => {
+        const tms = (date: string, pyramidId: string) =>
             withEvent(
                 {
                     ...wfsService("tms"),
                     type: OfferingTypeEnum.WMTSTMS,
                     urls: [{ type: "TMS", url: "https://example.test/tms" }],
-                    configuration: { pyramid: { type: StoredDataTypeEnum.ROK4PYRAMIDVECTOR } },
+                    configuration: { pyramid: { type: StoredDataTypeEnum.ROK4PYRAMIDVECTOR, _id: pyramidId } },
                     tms_metadata: { tiles: ["https://example.test/tms/{z}/{x}/{y}.pbf"] },
                 } as unknown as Service,
                 date
             );
-        render(tms("2026-12-07T14:33:29"));
+        render(tms("2026-12-07T14:33:29", "pyramide-1"));
+        await respond("tms");
+        const first = result.layers;
         const reads = fetchMock.mock.calls.length;
-        expect(reads).toBeGreaterThan(0);
+        expect(first).toHaveLength(1);
 
-        render(tms("2026-12-07T14:38:56"));
-
+        render(tms("2026-12-07T14:38:56", "pyramide-1"));
+        expect(result.layers).toBe(first);
         expect(fetchMock).toHaveBeenCalledTimes(reads);
+
+        render(tms("2026-12-07T14:38:56", "pyramide-2"));
+        await respond("tms");
+        expect(fetchMock).toHaveBeenCalledTimes(reads + 1);
+        expect(result.layers).not.toBe(first);
     });
 
     it("garde les couches pendant la relecture du même flux, modifié", async () => {

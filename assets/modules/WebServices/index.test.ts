@@ -182,25 +182,33 @@ const wmtsRestXml = wmtsXml
     );
 
 describe("version des données dans les URL (cache de 21 jours de l’Entrepôt)", () => {
-    it("WMS : date du dernier événement dans l’URL des images", () => {
-        expect(tileUrl(createWmsLayers(dated(wmsService), wmsCapabilities)[0].getSource())).toContain(`VERSION_DATE=${encodeURIComponent(VERSION)}`);
-        expect(tileUrl(createWmsLayers(wmsService, wmsCapabilities)[0].getSource())).not.toContain("VERSION_DATE");
+    it("WMS : date de la dernière synchronisation dans l’URL des images", () => {
+        expect(tileUrl(createWmsLayers(dated(wmsService), wmsCapabilities)[0].getSource())).toContain(`CACHE_VERSION=${encodeURIComponent(VERSION)}`);
+        expect(tileUrl(createWmsLayers(wmsService, wmsCapabilities)[0].getSource())).not.toContain("CACHE_VERSION");
     });
 
     it.each([
-        ["KVP", wmtsXml, /^https:\/\/example\.test\/wmts\?VERSION_DATE=2026-12-07T14%3A33%3A29\.854778&.*TileMatrix=0&TileCol=0&TileRow=0/],
-        ["REST", wmtsRestXml, /^https:\/\/example\.test\/wmts\/0\/0\/0\.png\?VERSION_DATE=2026-12-07T14%3A33%3A29\.854778$/],
+        ["KVP", wmtsXml, /^https:\/\/example\.test\/wmts\?CACHE_VERSION=2026-12-07T14%3A33%3A29\.854778&.*TileMatrix=0&TileCol=0&TileRow=0/],
+        ["REST", wmtsRestXml, /^https:\/\/example\.test\/wmts\/0\/0\/0\.png\?CACHE_VERSION=2026-12-07T14%3A33%3A29\.854778$/],
     ])("WMTS %s : date dans l’URL des tuiles, gabarit gardé", (_, xml, expected) => {
         const capabilities = new WMTSCapabilities().read(xml) as Capabilities;
 
         expect(tileUrl(createWmtsLayers(dated(wmtsService), capabilities)[0].getSource())).toMatch(expected);
-        expect(tileUrl(createWmtsLayers(wmtsService, capabilities)[0].getSource())).not.toContain("VERSION_DATE");
+        expect(tileUrl(createWmtsLayers(wmtsService, capabilities)[0].getSource())).not.toContain("CACHE_VERSION");
     });
 
-    it("TMS : date dans l’URL des tuiles, gabarit gardé", () => {
-        expect(tileUrl(createTmsLayers(dated(tmsService), tileMap)[0].getSource())).toBe(
-            `https://example.test/tms/1.0.0/couche/0/0/0.pbf?VERSION_DATE=${encodeURIComponent(VERSION)}`
+    it("TMS : identifiant de la pyramide dans l’URL des tuiles, gabarit gardé", () => {
+        const tms = (pyramidId?: string) =>
+            asService({
+                ...dated(tmsService),
+                configuration: { ...dated(tmsService).configuration, pyramid: { type: StoredDataTypeEnum.ROK4PYRAMIDVECTOR, _id: pyramidId } },
+            });
+
+        // la pyramide, pas la date : un changement de style synchronise le flux sans changer ses tuiles
+        expect(tileUrl(createTmsLayers(tms("pyramide-1"), tileMap)[0].getSource())).toBe(
+            "https://example.test/tms/1.0.0/couche/0/0/0.pbf?CACHE_VERSION=pyramide-1"
         );
+        expect(tileUrl(createTmsLayers(tms(), tileMap)[0].getSource())).toBe("https://example.test/tms/1.0.0/couche/0/0/0.pbf");
         expect(tileUrl(createTmsLayers(tmsService, tileMap)[0].getSource())).toBe("https://example.test/tms/1.0.0/couche/0/0/0.pbf");
     });
 

@@ -1,12 +1,12 @@
 import { appendParams } from "ol/uri";
 
-import type { Service } from "@/@types/app";
+import { OfferingTypeEnum, type Service, StoredDataTypeEnum } from "@/@types/app";
 
-/** Date du dernier événement de la configuration : change à chaque synchronisation, donc avec ce que montre la carte. */
-export const serviceVersion = (service: Service): string | undefined => service.configuration.last_event?.date;
+/** Version de ce que montre la carte : la pyramide d’un TMS (un changement de style le synchronise sans changer ses tuiles), sinon la dernière synchronisation. */
+export const serviceVersion = (service: Service): string | undefined =>
+    service.type === OfferingTypeEnum.WMTSTMS && service.configuration.pyramid?.type === StoredDataTypeEnum.ROK4PYRAMIDVECTOR
+        ? service.configuration.pyramid._id
+        : service.configuration.last_event?.date;
 
-/**
- * URL des données d’un flux avec sa version : les réponses de l’Entrepôt restent 21 jours dans le cache du navigateur,
- * une URL nouvelle après chaque synchronisation montre l’état à jour. Accolades des gabarits gardées (`{z}`, `{TileMatrix}`).
- */
-export const withVersion = (url: string, version: string | undefined): string => (version ? appendParams(url, { VERSION_DATE: version }) : url);
+/** URL nouvelle à chaque version (cache navigateur de 21 jours), accolades des gabarits gardées. */
+export const withVersion = (url: string, version: string | undefined): string => (version ? appendParams(url, { CACHE_VERSION: version }) : url);

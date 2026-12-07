@@ -53,7 +53,7 @@ export async function getServiceLayers(service: Service, signal?: AbortSignal): 
 
 const NO_LAYERS: Layer[] = [];
 
-// tout ce dont les couches sont faites : un flux qui ne change que de styles garde les siennes
+// tout ce dont les couches sont faites : une nouvelle version (`serviceVersion`) les reconstruit
 const getLayersKey = (service: Service) =>
     JSON.stringify([
         service._id,
@@ -63,13 +63,10 @@ const getLayersKey = (service: Service) =>
         service.tms_metadata,
         service.configuration.pyramid?.type,
         "attribution" in service.configuration ? service.configuration.attribution : undefined,
-        // nouvelle synchronisation : couches reconstruites avec de nouvelles URL ; pas pour un TMS, dont un changement de style synchronise sans changer les tuiles
-        service.type === OfferingTypeEnum.WMTSTMS && service.configuration.pyramid?.type === StoredDataTypeEnum.ROK4PYRAMIDVECTOR
-            ? undefined
-            : serviceVersion(service),
+        serviceVersion(service),
     ]);
 
-/** `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue. Un flux qui ne change que de styles garde ses couches. */
+/** `layers` reste vide tant que la lecture du flux n’a pas abouti, ou si elle échoue. Couches reconstruites quand leur source ou la version du flux change (`getLayersKey`). */
 export function useServiceLayers(service: Service, { enabled = true }: { enabled?: boolean } = {}): { layers: Layer[]; error: unknown } {
     const [state, setState] = useState<{ serviceId: string; layers: Layer[]; error?: unknown }>();
     // le flux lu n’est remplacé que si ses couches doivent être reconstruites
