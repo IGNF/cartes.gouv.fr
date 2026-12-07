@@ -34,7 +34,7 @@ final class CswMetadataFixtures
         $metadata->name = 'Titre';
         $metadata->description = 'Résumé';
         $metadata->date_publication = '2024-02-01';
-        $metadata->date_revision = '2024-03-01';
+        $metadata->date_revisions = ['2024-03-01', '2024-04-01'];
         $metadata->resource_genealogy = 'Généalogie';
         $metadata->keywords_inspire = ['Occupation des terres'];
         $metadata->keywords_additional = ['libre', 'autre'];

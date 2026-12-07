@@ -33,7 +33,7 @@ final class SerializerContractTest extends KernelTestCase
         $json = self::getContainer()->get('serializer')->normalize(CswMetadataFixtures::full());
 
         self::assertSame([
-            'file_identifier', 'hierarchy_level', 'language', 'charset', 'name', 'description', 'date_publication', 'date_revision',
+            'file_identifier', 'hierarchy_level', 'language', 'charset', 'name', 'description', 'date_publication', 'date_revisions',
             'resource_genealogy', 'keywords_inspire', 'keywords_additional', 'themes', 'producers', 'resource_constraints', 'scale', 'resolution',
             'online_resources', 'territories', 'thumbnail_url', 'update_frequency',
         ], array_keys($json));

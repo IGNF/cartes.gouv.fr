@@ -26,7 +26,10 @@ class CswMetadata
     public ?string $name = null;
     public ?string $description = null;
     public ?string $date_publication = null;
-    public ?string $date_revision = null;
+
+    /** @var list<string> dans l’ordre des intégrations, pas trié */
+    public array $date_revisions = [];
+
     public ?string $resource_genealogy = null;
 
     /** @var list<string> */
@@ -66,6 +69,16 @@ class CswMetadata
     public function requireFileIdentifier(): string
     {
         return $this->file_identifier ?? throw new AppException('Métadonnée sans identifiant de fichier (file_identifier)', Response::HTTP_INTERNAL_SERVER_ERROR);
+    }
+
+    // date d’une donnée intégrée : la première devient la publication, les suivantes des révisions ; ignorée si égale à la dernière date
+    public function addDataDate(string $date): void
+    {
+        if (null === $this->date_publication) {
+            $this->date_publication = $date;
+        } elseif ($date !== (end($this->date_revisions) ?: $this->date_publication)) {
+            $this->date_revisions[] = $date;
+        }
     }
 
     /**

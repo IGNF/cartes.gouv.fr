@@ -40,7 +40,6 @@ class CswMetadataXmlReader
         'name' => self::IDENTIFICATION.'/gmd:citation/gmd:CI_Citation/gmd:title/gco:CharacterString',
         'description' => self::IDENTIFICATION.'/gmd:abstract/gco:CharacterString',
         'date_publication' => self::CITATION_DATE.'[gmd:dateType/gmd:CI_DateTypeCode/@codeListValue="publication"]/gmd:date/gco:Date',
-        'date_revision' => self::CITATION_DATE.'[gmd:dateType/gmd:CI_DateTypeCode/@codeListValue="revision"]/gmd:date/gco:Date',
         'resource_genealogy' => 'gmd:dataQualityInfo/gmd:DQ_DataQuality/gmd:lineage/gmd:LI_Lineage/gmd:statement/gco:CharacterString',
         'thumbnail_url' => self::IDENTIFICATION.'/gmd:graphicOverview/gmd:MD_BrowseGraphic/gmd:fileName/gco:CharacterString',
     ];
@@ -75,6 +74,7 @@ class CswMetadataXmlReader
 
         $metadata->producers = $this->producers($xpath, $root);
         $metadata->resource_constraints = $this->resourceConstraints($xpath, $root);
+        $metadata->date_revisions = $this->texts($xpath, self::CITATION_DATE.'[gmd:dateType/gmd:CI_DateTypeCode/@codeListValue="revision"]/gmd:date/gco:Date', $root);
         $metadata->themes = $this->texts($xpath, self::IDENTIFICATION.'/gmd:topicCategory/gmd:MD_TopicCategoryCode', $root);
         [$metadata->keywords_inspire, $metadata->keywords_additional] = $this->keywords($xpath, $root);
         $metadata->territories = $this->territories($xpath, $root);

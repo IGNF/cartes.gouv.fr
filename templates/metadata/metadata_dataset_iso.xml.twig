@@ -46,7 +46,9 @@
                                 <gco:CharacterString>{{ name }}</gco:CharacterString>
                             </gmd:title>
 
-                            {% for date_type, date in {publication: date_publication, revision: date_revision}|filter(d => d is not empty) %}
+                            {% set dates = (date_publication is not empty ? [['publication', date_publication]] : [])|merge(date_revisions|map(d => ['revision', d])) %}
+                            {% for entry in dates %}
+                                {% set date_type, date = entry[0], entry[1] %}
                                 <gmd:date>
                                     <gmd:CI_Date>
                                         <gmd:date>

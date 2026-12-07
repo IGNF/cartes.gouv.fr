@@ -36,7 +36,7 @@ final class DatasheetMetadataMapperTest extends TestCase
         self::assertSame('Fiche', $metadata->name);
         self::assertSame('Description', $metadata->description);
         self::assertNull($metadata->date_publication);
-        self::assertNull($metadata->date_revision);
+        self::assertSame([], $metadata->date_revisions);
         self::assertSame(['Occupation des terres'], $metadata->keywords_inspire);
         self::assertSame(['libre'], $metadata->keywords_additional);
         self::assertSame(['environment'], $metadata->themes);
@@ -60,7 +60,7 @@ final class DatasheetMetadataMapperTest extends TestCase
         self::assertEquals($existing->online_resources, $metadata->online_resources);
         self::assertSame($existing->thumbnail_url, $metadata->thumbnail_url);
         self::assertSame('2024-02-01', $metadata->date_publication);
-        self::assertSame('2024-03-01', $metadata->date_revision);
+        self::assertSame(['2024-03-01', '2024-04-01'], $metadata->date_revisions);
         self::assertSame('Fiche', $metadata->name);
         // la fiche existante n’est pas modifiée
         self::assertSame('Titre', $existing->name);
