@@ -39,7 +39,6 @@ class CswMetadataXmlReader
         'charset' => 'gmd:characterSet/gmd:MD_CharacterSetCode/@codeListValue',
         'name' => self::IDENTIFICATION.'/gmd:citation/gmd:CI_Citation/gmd:title/gco:CharacterString',
         'description' => self::IDENTIFICATION.'/gmd:abstract/gco:CharacterString',
-        'date_creation' => self::CITATION_DATE.'[gmd:dateType/gmd:CI_DateTypeCode/@codeListValue="creation"]/gmd:date/gco:Date',
         'date_publication' => self::CITATION_DATE.'[gmd:dateType/gmd:CI_DateTypeCode/@codeListValue="publication"]/gmd:date/gco:Date',
         'date_revision' => self::CITATION_DATE.'[gmd:dateType/gmd:CI_DateTypeCode/@codeListValue="revision"]/gmd:date/gco:Date',
         'resource_genealogy' => 'gmd:dataQualityInfo/gmd:DQ_DataQuality/gmd:lineage/gmd:LI_Lineage/gmd:statement/gco:CharacterString',

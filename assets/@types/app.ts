@@ -408,9 +408,6 @@ export type CswMetadata = {
     charset?: string;
     name?: string;
     description?: string;
-    date_creation?: string;
-    date_publication?: string;
-    date_revision?: string;
     themes?: string[];
     keywords_inspire?: string[];
     keywords_additional?: string[];

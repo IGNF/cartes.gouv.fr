@@ -35,11 +35,7 @@
         </gmd:contact>
     {% endif %}
 
-    <gmd:dateStamp>
-        <gco:DateTime>{{ date_stamp }}</gco:DateTime>
-    </gmd:dateStamp>
-
-    {% if name is not empty or description is not empty or producers|length or resource_constraints|length or themes|length or keywords_inspire|length or keywords_additional|length or scale is not empty or resolution is not empty or territories|length or date_creation is not empty or thumbnail_url is not empty or update_frequency is not empty %}
+    {% if name is not empty or description is not empty or producers|length or resource_constraints|length or themes|length or keywords_inspire|length or keywords_additional|length or scale is not empty or resolution is not empty or territories|length or date_publication is not empty or thumbnail_url is not empty or update_frequency is not empty %}
         <gmd:identificationInfo>
             <gmd:MD_DataIdentification>
                 {% if name is not empty %}
@@ -50,7 +46,7 @@
                                 <gco:CharacterString>{{ name }}</gco:CharacterString>
                             </gmd:title>
 
-                            {% for date_type, date in {creation: date_creation, publication: date_publication, revision: date_revision}|filter(d => d is not empty) %}
+                            {% for date_type, date in {publication: date_publication, revision: date_revision}|filter(d => d is not empty) %}
                                 <gmd:date>
                                     <gmd:CI_Date>
                                         <gmd:date>

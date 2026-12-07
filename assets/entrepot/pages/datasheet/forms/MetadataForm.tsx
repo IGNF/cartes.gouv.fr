@@ -15,7 +15,7 @@ import { delta } from "@/utils/delta";
 import MetadataSection from "./MetadataSection";
 import MetadataSectionsContainer from "./MetadataSectionsContainer";
 import { buildMetadataSchema, getDefaultMetadataValues, type MetadataFormValues, type MetadataValues } from "./metadataSchema";
-import DateSection from "./sections/DateSection";
+import UpdateFrequencySection from "./sections/UpdateFrequencySection";
 import DescriptionSection from "./sections/DescriptionSection";
 import LicenseSection from "./sections/LicenseSection";
 import MetadataInfoSection from "./sections/MetadataInfoSection";
@@ -168,7 +168,7 @@ function MetadataFormContent({
                             <ProducerSection />
                         </MetadataSection>
                         <MetadataSection title={t("section.date")}>
-                            <DateSection />
+                            <UpdateFrequencySection />
                         </MetadataSection>
                         <MetadataSection title={t("section.spatialCoverage")}>
                             <SpatialCoverageSection />

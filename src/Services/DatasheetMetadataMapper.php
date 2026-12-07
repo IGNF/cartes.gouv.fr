@@ -16,7 +16,7 @@ use App\Dto\Metadata\CswMetadata;
  */
 class DatasheetMetadataMapper
 {
-    // ressources en ligne, vignette et identifiant viennent de la fiche existante
+    // ressources en ligne, vignette, dates et identifiant viennent de la fiche existante
     public function map(DatasheetMetadataDTO $dto, ?CswMetadata $existing = null): CswMetadata
     {
         $metadata = $existing instanceof CswMetadata ? clone $existing : new CswMetadata();
@@ -27,9 +27,6 @@ class DatasheetMetadataMapper
         $metadata->charset = $dto->charset;
         $metadata->name = $dto->name;
         $metadata->description = $dto->description;
-        $metadata->date_creation = $dto->date_creation;
-        $metadata->date_publication = $dto->date_publication;
-        $metadata->date_revision = $dto->date_revision;
         $metadata->resource_genealogy = $dto->resource_genealogy;
         $metadata->keywords_inspire = array_values($dto->keywords_inspire);
         $metadata->keywords_additional = array_values($dto->keywords_additional);

@@ -25,7 +25,6 @@ class CswMetadata
     public ?string $charset = 'utf8';
     public ?string $name = null;
     public ?string $description = null;
-    public ?string $date_creation = null;
     public ?string $date_publication = null;
     public ?string $date_revision = null;
     public ?string $resource_genealogy = null;

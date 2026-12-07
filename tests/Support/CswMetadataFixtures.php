@@ -19,8 +19,6 @@ use App\Dto\Metadata\CswOnlineResourceType;
 final class CswMetadataFixtures
 {
     public const DIR = __DIR__.'/../Fixture/metadata';
-    // instant d’écriture des fichiers de référence (gmd:dateStamp)
-    public const NOW = '2026-11-09 12:00:00';
 
     public static function xml(string $name): string
     {
@@ -35,7 +33,6 @@ final class CswMetadataFixtures
         $metadata->hierarchy_level = CswHierarchyLevel::Dataset;
         $metadata->name = 'Titre';
         $metadata->description = 'Résumé';
-        $metadata->date_creation = '2024-01-15';
         $metadata->date_publication = '2024-02-01';
         $metadata->date_revision = '2024-03-01';
         $metadata->resource_genealogy = 'Généalogie';

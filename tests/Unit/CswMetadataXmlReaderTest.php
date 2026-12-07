@@ -35,7 +35,6 @@ final class CswMetadataXmlReaderTest extends TestCase
         self::assertSame('utf8', $metadata->charset);
         self::assertSame('Jeu synthétique', $metadata->name);
         self::assertSame('Résumé synthétique', $metadata->description);
-        self::assertSame('2024-01-15', $metadata->date_creation);
         self::assertSame('Généalogie synthétique', $metadata->resource_genealogy);
         self::assertSame(['Occupation des terres'], $metadata->keywords_inspire);
         self::assertSame(['mot libre', 'autre'], $metadata->keywords_additional);
