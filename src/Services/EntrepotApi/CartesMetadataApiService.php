@@ -7,6 +7,7 @@ namespace App\Services\EntrepotApi;
 use App\Constants\EntrepotApi\CommonTags;
 use App\Constants\EntrepotApi\ConfigurationStatuses;
 use App\Constants\EntrepotApi\ConfigurationTypes;
+use App\Constants\EntrepotApi\StoredDataStatuses;
 use App\Constants\EntrepotApi\StoredDataTypes;
 use App\Dto\Datasheet\DatasheetMetadataDTO;
 use App\Dto\Datasheet\DatasheetServices;
@@ -26,6 +27,7 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Fiche de métadonnées d’une fiche de données : le formulaire écrit les champs saisis, les flux et documents ne rafraîchissent que les ressources en ligne.
+ * Les dates de publication et de révision viennent des données intégrées, jamais du formulaire.
  *
  * Seules publish() et unpublish(), actions explicites de l’utilisateur, changent l’état de publication de la fiche de métadonnées.
  */
@@ -182,7 +184,7 @@ class CartesMetadataApiService
             $metadata->thumbnail_url = $this->annexeApiService->getAbsoluteUrl($datastoreId, $newThumbnail);
         }
 
-        $apiMetadata = $this->withThumbnailRollback($datastoreId, $newThumbnail, fn () => $this->metadataApiService->replaceFile($datastoreId, $apiMetadata['_id'], $this->cswMetadataWriter->saveToFile($metadata)));
+        $apiMetadata = $this->withThumbnailRollback($datastoreId, $newThumbnail, fn () => $this->metadataApiService->replaceFile($datastoreId, $apiMetadata['_id'], $this->saveToFile($datastoreId, $datasheetName, $metadata)));
         $this->removeAnnexes($datastoreId, $oldThumbnails);
 
         $apiMetadata['csw_metadata'] = $metadata;
@@ -219,6 +221,19 @@ class CartesMetadataApiService
     }
 
     /**
+     * Date (tag `date`) d’une donnée qui vient d’être intégrée ; rien si la fiche n’a pas de fiche de métadonnées.
+     */
+    public function addDataDate(string $datastoreId, string $datasheetName, string $date): void
+    {
+        // sans date de publication, saveToFile relit toutes les données, celle-ci comprise
+        $this->rewrite($datastoreId, $datasheetName, function (CswMetadata $metadata) use ($date) {
+            if (null !== $metadata->date_publication) {
+                $metadata->addDataDate($date);
+            }
+        });
+    }
+
+    /**
      * Seul chemin de modification d’une fiche existante : téléchargement, lecture, modification, écriture.
      *
      * @param \Closure(CswMetadata): void $modify
@@ -234,9 +249,29 @@ class CartesMetadataApiService
 
         $metadata = $this->readMetadata($datastoreId, $apiMetadata);
         $modify($metadata);
-        $this->metadataApiService->replaceFile($datastoreId, $apiMetadata['_id'], $this->cswMetadataWriter->saveToFile($metadata));
+        $this->metadataApiService->replaceFile($datastoreId, $apiMetadata['_id'], $this->saveToFile($datastoreId, $datasheetName, $metadata));
 
         return true;
+    }
+
+    // toute écriture d’une fiche sans date de publication reprend les dates de toutes ses données intégrées
+    private function saveToFile(string $datastoreId, string $datasheetName, CswMetadata $metadata): string
+    {
+        if (null === $metadata->date_publication) {
+            $vectorDbs = $this->storedDataApiService->getAll($datastoreId, [
+                'tags' => [CommonTags::DATASHEET_NAME => $datasheetName],
+                'type' => StoredDataTypes::VECTOR_DB,
+                'status' => StoredDataStatuses::GENERATED,
+                'sort' => 'creation,asc',
+                'fields' => ['tags', 'creation'],
+            ])->resolve();
+            foreach ($vectorDbs as $vectorDb) {
+                // données antérieures au tag `date` : jour de leur création dans l’Entrepôt
+                $metadata->addDataDate($vectorDb['tags'][CommonTags::PRODUCTION_DATE] ?? substr($vectorDb['creation'], 0, 10));
+            }
+        }
+
+        return $this->cswMetadataWriter->saveToFile($metadata);
     }
 
     /**
@@ -265,7 +300,7 @@ class CartesMetadataApiService
         }
 
         $apiMetadata = $this->withThumbnailRollback($datastoreId, $annexe, function () use ($datastoreId, $datasheetName, $metadata) {
-            $apiMetadata = $this->metadataApiService->add($datastoreId, $this->cswMetadataWriter->saveToFile($metadata));
+            $apiMetadata = $this->metadataApiService->add($datastoreId, $this->saveToFile($datastoreId, $datasheetName, $metadata));
 
             try {
                 return $this->metadataApiService->addTags($datastoreId, $apiMetadata['_id'], [CommonTags::DATASHEET_NAME => $datasheetName])->array();

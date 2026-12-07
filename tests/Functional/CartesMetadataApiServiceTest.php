@@ -244,14 +244,103 @@ final class CartesMetadataApiServiceTest extends KernelTestCase
         self::assertSame([], EntrepotMockResponseFactory::writeRequests());
     }
 
+    public function testCreationWithoutIntegratedDataWritesNoDate(): void
+    {
+        $written = $this->readWritten($this->service->create(self::DATASTORE_ID, $this->dto(), null)['_id']);
+
+        self::assertNull($written->date_publication);
+        self::assertSame([], $written->date_revisions);
+    }
+
+    // seules les bases vecteur générées comptent, dans l’ordre renvoyé par l’Entrepôt (tri par création)
+    public function testMetadataWrittenAfterTheDataTakesTheDatesOfTheGeneratedVectorDbs(): void
+    {
+        $this->seedVectorDb('vectordb-1', '2024-05-01');
+        EntrepotMockResponseFactory::seed('stored_data', ['_id' => 'pyramid-1', 'type' => 'ROK4-PYRAMID-VECTOR', 'status' => 'GENERATED', 'tags' => ['datasheet_name' => 'Fiche', 'date' => '2024-06-01']]);
+        $this->seedVectorDb('vectordb-2', '2025-01-10');
+        $this->seedVectorDb('vectordb-en-cours', '2025-02-01', 'GENERATING');
+        $this->seedVectorDb('vectordb-3', '2023-06-30');
+
+        $apiMetadata = $this->service->replace(self::DATASTORE_ID, 'Fiche', $this->dto(), $this->noServices(), null, false);
+
+        $written = $this->readWritten($apiMetadata['_id']);
+        self::assertSame('2024-05-01', $written->date_publication);
+        self::assertSame(['2025-01-10', '2023-06-30'], $written->date_revisions);
+    }
+
+    public function testDataWithoutDateTagTakesItsCreationDay(): void
+    {
+        EntrepotMockResponseFactory::seed('stored_data', ['_id' => 'vectordb-ancienne', 'type' => 'VECTOR-DB', 'status' => 'GENERATED', 'creation' => '2024-03-11T13:35:52.123456Z', 'tags' => ['datasheet_name' => 'Fiche']]);
+        $this->seedVectorDb('vectordb-1', '2025-01-10');
+
+        $apiMetadata = $this->service->replace(self::DATASTORE_ID, 'Fiche', $this->dto(), $this->noServices(), null, false);
+
+        $written = $this->readWritten($apiMetadata['_id']);
+        self::assertSame('2024-03-11', $written->date_publication);
+        self::assertSame(['2025-01-10'], $written->date_revisions);
+    }
+
+    public function testFormKeepsTheDatesOfTheMetadata(): void
+    {
+        $this->seedExistingMetadata('2024-05-01', ['2025-01-10']);
+        $this->seedVectorDb('vectordb-1', '2020-01-01');
+
+        $this->service->replace(self::DATASTORE_ID, 'Fiche', $this->dto(), $this->noServices(), null, false);
+
+        $written = $this->readWritten('metadata-1');
+        self::assertSame('2024-05-01', $written->date_publication);
+        self::assertSame(['2025-01-10'], $written->date_revisions);
+    }
+
+    public function testIntegratedDataAddsARevisionOnlyOnce(): void
+    {
+        $this->seedExistingMetadata('2024-05-01', ['2025-01-10']);
+
+        $this->service->addDataDate(self::DATASTORE_ID, 'Fiche', '2026-03-15');
+        $this->service->addDataDate(self::DATASTORE_ID, 'Fiche', '2026-03-15');
+
+        $written = $this->readWritten('metadata-1');
+        self::assertSame('2024-05-01', $written->date_publication);
+        self::assertSame(['2025-01-10', '2026-03-15'], $written->date_revisions);
+    }
+
+    // fiche écrite avant les dates : la nouvelle donnée ne devient pas la publication, toutes les données sont relues
+    public function testIntegratedDataOnMetadataWithoutPublicationTakesTheDatesOfAllData(): void
+    {
+        $this->seedExistingMetadata();
+        $this->seedVectorDb('vectordb-1', '2024-05-01');
+        $this->seedVectorDb('vectordb-2', '2026-03-15');
+
+        $this->service->addDataDate(self::DATASTORE_ID, 'Fiche', '2026-03-15');
+
+        $written = $this->readWritten('metadata-1');
+        self::assertSame('2024-05-01', $written->date_publication);
+        self::assertSame(['2026-03-15'], $written->date_revisions);
+    }
+
+    public function testIntegratedDataWithoutMetadataWritesNothing(): void
+    {
+        $this->service->addDataDate(self::DATASTORE_ID, 'Fiche', '2026-03-15');
+
+        self::assertSame([], EntrepotMockResponseFactory::writeRequests());
+    }
+
+    private function seedVectorDb(string $id, string $date, string $status = 'GENERATED'): void
+    {
+        EntrepotMockResponseFactory::seed('stored_data', ['_id' => $id, 'type' => 'VECTOR-DB', 'status' => $status, 'creation' => '2020-01-01T00:00:00Z', 'tags' => ['datasheet_name' => 'Fiche', 'date' => $date]]);
+    }
+
     private function seedOldThumbnail(): void
     {
         EntrepotMockResponseFactory::seed('annexes', ['_id' => 'annexe-ancienne', 'paths' => ['thumbnail/ancienne.png'], 'labels' => ['datasheet_name=Fiche', 'type=thumbnail']]);
     }
 
-    private function seedExistingMetadata(): void
+    /** @param list<string> $revisions */
+    private function seedExistingMetadata(?string $publication = null, array $revisions = []): void
     {
         $metadata = new CswMetadata();
+        $metadata->date_publication = $publication;
+        $metadata->date_revisions = $revisions;
         $metadata->file_identifier = 'ign.fiche';
         $metadata->name = 'Fiche';
         $metadata->description = 'Ancienne description';

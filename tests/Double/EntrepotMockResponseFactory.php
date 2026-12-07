@@ -670,6 +670,12 @@ final class EntrepotMockResponseFactory
             }
         }
 
+        foreach (['type', 'status'] as $field) {
+            if (isset($query[$field]) && $query[$field] !== ($item[$field] ?? null)) {
+                return false;
+            }
+        }
+
         if (isset($query['path']) && !in_array($query['path'], $item['paths'] ?? [], true)) {
             return false;
         }
