@@ -1,9 +1,9 @@
 import { type Rule, type Symbolizer } from "geostyler-style";
 
-import { defaultSymbolizerOfKind, type SymbolKind } from "./symbols";
+import { defaultSymbolizerOfKind, type GeometryKind } from "./symbols";
 
 /** type de symbole d’une colonne géométrique, par exemple « geometry(MultiPolygon) » ; rien si le type est inconnu ou pas encore lu */
-export const symbolKindOf = (geometry?: string): SymbolKind | undefined => {
+export const symbolKindOf = (geometry?: string): GeometryKind | undefined => {
     const type = geometry?.match(/^geometry\(([^,)]*)/i)?.[1] ?? "";
     if (/polygon|surface/i.test(type)) return "Fill";
     if (/line|curve/i.test(type)) return "Line";

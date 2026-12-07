@@ -7,6 +7,7 @@ import { tss } from "tss-react";
 
 import { moveOnArrowKey } from "@/hooks/useDragReorder";
 import { useLang, useTranslation } from "@/i18n";
+import { previewSymbolizers } from "@/modules/Style/symbols";
 
 const cqlParser = new CqlParser();
 
@@ -63,7 +64,7 @@ export default function RuleCard({ rule, index, transitionName, active, offset, 
                 }}
             />
             <div className={classes.preview} aria-hidden>
-                <Renderer symbolizers={rule.symbolizers} />
+                <Renderer symbolizers={previewSymbolizers(rule.symbolizers)} />
             </div>
             <div>
                 <p className={fr.cx("fr-text--bold", "fr-mb-1v")}>{name}</p>

@@ -20,6 +20,7 @@ import otherValuesQml from "./__fixtures__/other-values-category.qml?raw";
 import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
 import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
 import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
+import textIconSld from "./__fixtures__/text-icon-1.0.0.sld?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -328,5 +329,47 @@ describe("writeTableSld", () => {
         expect(sld).not.toContain("Displacement");
         expect(sld).toContain("<PerpendicularOffset>5</PerpendicularOffset>");
         expect(sld).toContain("<WellKnownName>shape://slash</WellKnownName>");
+    });
+
+    it("écrit un libellé sans les espaces de mise en forme entre ses éléments et relit textes et icône sans perte", async () => {
+        const { style } = converted(await convertToSld(textIconSld, "sld", "textes", "fr"));
+        const sld = await writeTableSld(style, "textes");
+
+        expect(validateSld(sld, "textes")).toEqual([]);
+        expect(sld).toContain(
+            "<Label><ogc:PropertyName>nom</ogc:PropertyName><ogc:Literal><![CDATA[ (]]></ogc:Literal><ogc:PropertyName>population</ogc:PropertyName><ogc:Literal><![CDATA[ hab.)]]></ogc:Literal></Label>"
+        );
+        const reread = await sldParser.readStyle(sld);
+        expect(reread.output?.rules.map((rule) => rule.symbolizers)).toEqual(style.rules.map((rule) => rule.symbolizers));
+        expect(style.rules[0].symbolizers[0]).toMatchObject({
+            label: "{{nom}} ({{population}} hab.)",
+            font: ["DejaVu Sans"],
+            size: 14,
+            offset: [5, -10],
+            rotate: 30,
+            haloWidth: 2,
+            haloColor: "#ffffff",
+            haloOpacity: 0.5,
+            placement: "point",
+        });
+        expect(style.rules[1].symbolizers[0]).toMatchObject({ label: "{{nom}}", placement: "line" });
+        expect(style.rules[2].symbolizers[0]).toMatchObject({
+            kind: "Icon",
+            image: "https://data.geopf.fr/annexes/exemple/pin.svg",
+            opacity: 0.5,
+            size: 32,
+            rotate: 45,
+        });
+        expect(sld).toContain("<Format>image/svg+xml</Format>");
+    });
+
+    // le parseur rogne les littéraux à la lecture : le cas vient d’un style en mémoire (conversion QML par exemple)
+    it("garde l’espace d’un littéral sans CDATA dans un libellé calculé", async () => {
+        const label = { name: "strConcat", args: [{ name: "property", args: ["nom"] }, " ", { name: "property", args: ["prenom"] }] } as unknown as string;
+        const sld = await writeTableSld({ name: "t", rules: [{ name: "r", symbolizers: [{ kind: "Text", label }] }] }, "communes");
+
+        expect(sld).toContain(
+            '<Label><ogc:Function name="strConcat"><ogc:PropertyName>nom</ogc:PropertyName><ogc:Literal> </ogc:Literal><ogc:PropertyName>prenom</ogc:PropertyName></ogc:Function></Label>'
+        );
     });
 });

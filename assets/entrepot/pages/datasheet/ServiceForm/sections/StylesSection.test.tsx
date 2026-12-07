@@ -218,6 +218,60 @@ describe("StylesSection", () => {
         expect(await style()!.text()).not.toContain("renommée");
     });
 
+    describe("modale de règle", () => {
+        const openRule = async () => {
+            const section = await renderSection();
+            await section.click("styles.create");
+            await section.editorOpened();
+            await section.click("styles.editor.edit");
+            await vi.waitFor(() => expect(document.body.querySelector(".ant-modal [data-symbol-id]")).not.toBeNull());
+            return section;
+        };
+        const chooseKind = async (kind: string) => {
+            const select = document.body.querySelector(".ant-modal [data-symbol-id] .ant-select")!;
+            await act(async () => select.querySelector(".ant-select-selector")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+            const option = await vi.waitFor(() => {
+                const found = document.body.querySelector<HTMLElement>(`.ant-select-item-option[title="${kind}"]`);
+                if (!found) throw new Error("liste fermée");
+                return found;
+            });
+            await act(async () => option.click());
+        };
+        const modalButton = (label: string) =>
+            Array.from(document.body.querySelectorAll<HTMLButtonElement>(".ant-modal button")).find((item) => item.textContent?.trim() === label)!;
+
+        it("garde la modale ouverte sur « Appliquer » avec une icône sans source et met le focus sur le champ", async () => {
+            await openRule();
+            await chooseKind("styles.symbols.kind_Icon");
+
+            await act(async () => modalButton("styles.rule_modal.apply").click());
+
+            expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).toBeNull();
+            expect(document.body.querySelector(".ant-modal")?.textContent).toContain("styles.symbols.icon_source_required");
+            const source = document.body.querySelector<HTMLInputElement>('.ant-modal input[type="url"]');
+            await vi.waitFor(() => expect(document.activeElement).toBe(source));
+        });
+
+        it("ferme la liste des attributs par Échap sans fermer la modale", async () => {
+            await openRule();
+            await chooseKind("styles.symbols.kind_Text");
+            const textarea = document.body.querySelector<HTMLTextAreaElement>(".ant-modal textarea")!;
+            textarea.focus();
+
+            // rc-mentions ouvre sa liste au relâchement de Maj ou d’AltGr (touches qui tapent `{`), pas à celui de `{`
+            await act(async () => {
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(textarea, "{{");
+                textarea.setSelectionRange(2, 2);
+                textarea.dispatchEvent(new Event("input", { bubbles: true }));
+                textarea.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", bubbles: true }));
+            });
+            await vi.waitFor(() => expect(document.body.querySelector(".ant-mentions-dropdown:not(.ant-mentions-dropdown-hidden)")).not.toBeNull());
+
+            await act(async () => textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+            expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).toBeNull();
+        });
+    });
+
     it("dessine la prévisualisation de la règle sur un objet de la géométrie de la table", async () => {
         const { click, editorOpened } = await renderSection({ troncon: "geometry(MultiLineString)" });
         await click("styles.create");

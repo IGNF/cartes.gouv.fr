@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { OfferingStatusEnum, OfferingTypeEnum, type Service, StoredDataTypeEnum, type VectorDb } from "@/@types/app";
-import { featureInfoColumns, markdownToText, serviceToFormValues, tableGeometries } from "./serviceToFormValues";
+import { featureInfoColumns, markdownToText, serviceToFormValues, tableAttributes, tableGeometries } from "./serviceToFormValues";
 
 type Fixture = {
     type?: OfferingTypeEnum;
@@ -291,5 +291,39 @@ describe("tableGeometries", () => {
         } as unknown as VectorDb;
         expect(tableGeometries(vectorDb)).toEqual({ parcelles: "geometry(MultiPolygon,2154)" });
         expect(tableGeometries(undefined)).toEqual({});
+    });
+});
+
+describe("tableAttributes", () => {
+    it("propose les colonnes hors géométrie et hors clé primaire, quel que soit son nom, triées, avec leur type", () => {
+        const vectorDb = {
+            type_infos: {
+                relations: [
+                    {
+                        name: "parcelles",
+                        attributes: {
+                            surface: "double precision",
+                            gid: "integer",
+                            nom: "character varying(254)",
+                            geom: "geometry(MultiPolygon,2154)",
+                            maj: "timestamp without time zone",
+                            actif: "boolean",
+                            forme: "bytea",
+                        },
+                        type: "TABLE",
+                        primary_key: ["gid"],
+                    },
+                    { name: "sans_cle", attributes: { id: "integer", geom: "geometry(Point)" }, type: "TABLE" },
+                    { name: "sans_geometrie", attributes: { nom: "text" }, type: "TABLE", primary_key: [] },
+                ],
+            },
+        } as unknown as VectorDb;
+        const attributes = tableAttributes(vectorDb);
+        expect(attributes).toEqual({
+            parcelles: { actif: "boolean", forme: "other", maj: "date", nom: "text", surface: "number" },
+            sans_cle: { id: "number" },
+        });
+        expect(Object.keys(attributes.parcelles)).toEqual(["actif", "forme", "maj", "nom", "surface"]);
+        expect(tableAttributes(undefined)).toEqual({});
     });
 });

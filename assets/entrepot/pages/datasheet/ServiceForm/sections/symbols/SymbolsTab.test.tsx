@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { type TableAttributes } from "@/modules/Style/symbols";
 import SymbolsTab from "./SymbolsTab";
 
 vi.mock("@/i18n", () => ({
@@ -25,12 +26,15 @@ window.matchMedia ??= (query: string) =>
 let unmount: (() => void) | undefined;
 afterEach(() => unmount?.());
 
-const renderTab = async (initial: Symbolizer[]) => {
+const renderTab = async (
+    initial: Symbolizer[],
+    { geometry = "geometry(MultiPolygon)", attributes }: { geometry?: string; attributes?: TableAttributes } = {}
+) => {
     let symbolizers = initial;
     function Harness() {
         const [value, setValue] = useState(initial);
         symbolizers = value;
-        return <SymbolsTab symbolizers={value} onSymbolizersChange={setValue} geometry="geometry(MultiPolygon)" />;
+        return <SymbolsTab symbolizers={value} onSymbolizersChange={setValue} geometry={geometry} attributes={attributes} />;
     }
     const container = document.createElement("div");
     document.body.append(container);
@@ -99,8 +103,8 @@ describe("SymbolsTab", () => {
         expect(symbolizers()[0]).toMatchObject({ radius: 3.5 });
     });
 
-    it("garde tel quel un symbole texte ou icône, signalé non modifiable, mais déplaçable et supprimable", async () => {
-        const text: Symbolizer = { kind: "Text", label: "{{nom}}" };
+    it("garde tel quel un symbole non pris en charge, signalé, mais déplaçable et supprimable", async () => {
+        const text: Symbolizer = { kind: "Raster", opacity: 0.5 };
         const { container, symbolizers } = await renderTab([text, { kind: "Line", color: "#e1000f" }, { kind: "Fill", color: "#18753c" }]);
 
         expect(container.textContent).toContain("styles.symbols.not_editable");
@@ -169,5 +173,126 @@ describe("SymbolsTab", () => {
         delete (document as { startViewTransition?: unknown }).startViewTransition;
         // le bloc déplacé garde son élément, donc le focus sur sa poignée
         expect(blockOf(document.activeElement)).toBe(container.querySelectorAll("[data-symbol-id]")[1]);
+    });
+
+    describe("texte", () => {
+        const attributes: TableAttributes = { nom: "text", population: "number" };
+        const textarea = (container: HTMLElement) => container.querySelector("textarea")!;
+        const typeIn = async (field: HTMLTextAreaElement, value: string) =>
+            act(async () => {
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(field, value);
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+
+        // retour du focus au libellé vérifié dans Chromium : jsdom ne termine pas la fermeture animée du menu
+        it("insère l’attribut choisi à l’endroit du curseur", async () => {
+            const { container, symbolizers } = await renderTab([{ kind: "Text", label: "Ville : " }], { attributes });
+            textarea(container).setSelectionRange(8, 8);
+
+            await act(async () => button(container, "styles.symbols.insert_attribute").click());
+            const option = await vi.waitFor(() => {
+                const label = translated("styles.symbols.attribute_option", { name: "nom", kind: "styles.symbols.attribute_text" });
+                const found = Array.from(document.querySelectorAll<HTMLElement>(".ant-dropdown-menu-item")).find((item) => item.textContent === label);
+                if (!found) throw new Error("liste fermée");
+                return found;
+            });
+            await act(async () => option.click());
+
+            expect(symbolizers()[0]).toMatchObject({ label: "Ville : {{nom}}" });
+        });
+
+        it("retire les retours à la ligne et signale un attribut absent de la table, sans tenir compte de la casse", async () => {
+            const { container, symbolizers } = await renderTab([{ kind: "Text", label: "" }], { attributes });
+
+            await typeIn(textarea(container), "{{Nom}}\n{{nmo}}");
+
+            expect(symbolizers()[0]).toMatchObject({ label: "{{Nom}} {{nmo}}" });
+            expect(container.textContent).toContain(translated("styles.symbols.unknown_attributes", { names: ["nmo"] }));
+        });
+
+        it("signale un attribut quand la table n’en a aucun d’utilisable, pas quand elle n’est pas lue", async () => {
+            const missing = translated("styles.symbols.unknown_attributes", { names: ["gid"] });
+            const { container } = await renderTab([{ kind: "Text", label: "{{gid}}" }], { attributes: {} });
+            expect(container.textContent).toContain(missing);
+            unmount?.();
+
+            const unread = await renderTab([{ kind: "Text", label: "{{gid}}" }]);
+            expect(unread.container.textContent).not.toContain(missing);
+        });
+
+        it("garde un libellé calculé importé jusqu’à « Remplacer »", async () => {
+            const label = { name: "strToUpperCase", args: [{ name: "property", args: ["nom"] }] } as unknown as string;
+            const { container, symbolizers } = await renderTab([{ kind: "Text", label }], { attributes });
+
+            expect(container.textContent).toContain("styles.symbols.label_expression");
+            expect(container.querySelector("textarea")).toBeNull();
+            expect(symbolizers()[0]).toMatchObject({ label });
+
+            await act(async () => button(container, "styles.symbols.label_replace").click());
+            expect(symbolizers()[0]).toMatchObject({ label: "" });
+        });
+
+        it("montre une police importée hors liste", async () => {
+            const { container } = await renderTab([{ kind: "Text", label: "a", font: ["Comic Sans MS"] }]);
+
+            expect(container.textContent).toContain(translated("styles.symbols.font_imported", { font: "Comic Sans MS" }));
+        });
+
+        it("propose le placement pour une table de lignes et masque décalages et rotation le long de la ligne", async () => {
+            const { container } = await renderTab([{ kind: "Text", label: "a", placement: "line", rotate: 30 }], { geometry: "geometry(MultiLineString)" });
+
+            expect(labels(container)).toContain("styles.symbols.placement");
+            expect(labels(container)).not.toContain("styles.symbols.offset_x");
+            expect(labels(container)).not.toContain("styles.symbols.rotation");
+        });
+
+        it("ne propose pas le placement pour une table de surfaces", async () => {
+            const { container } = await renderTab([{ kind: "Text", label: "a" }]);
+
+            expect(labels(container)).not.toContain("styles.symbols.placement");
+            expect(labels(container)).toContain("styles.symbols.offset_x");
+        });
+    });
+
+    describe("icône", () => {
+        const field = (container: HTMLElement, label: string) => {
+            const found = Array.from(container.querySelectorAll("label")).find((item) => item.textContent === label);
+            return document.getElementById(found!.htmlFor) as HTMLInputElement;
+        };
+        const typeIn = async (input: HTMLInputElement, value: string) =>
+            act(async () => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+
+        it("garde l’URL sans espaces, avertit hors de data.geopf.fr et signale un format inconnu une fois le champ quitté", async () => {
+            const { container, symbolizers } = await renderTab([{ kind: "Icon", image: "", size: 24 }]);
+            const source = field(container, "styles.symbols.icon_source");
+
+            await typeIn(source, " https://cdn.example.org/pin.svg ");
+            expect(symbolizers()[0]).toMatchObject({ image: "https://cdn.example.org/pin.svg" });
+            expect(container.textContent).toContain("styles.symbols.icon_source_host");
+
+            await typeIn(source, "https://data.geopf.fr/annexes/a/pin");
+            expect(container.textContent).not.toContain("styles.symbols.icon_source_format");
+            await act(async () => source.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+            expect(container.textContent).toContain("styles.symbols.icon_source_format");
+            expect(source.getAttribute("aria-invalid")).toBe("true");
+        });
+
+        it("écrit l’opacité saisie en pourcentage", async () => {
+            const { container, symbolizers } = await renderTab([{ kind: "Icon", image: "https://data.geopf.fr/a.svg" }]);
+
+            await typeIn(field(container, "styles.symbols.opacity"), "50");
+            expect(symbolizers()[0]).toMatchObject({ opacity: 0.5 });
+        });
+
+        it("garde tel quel une icône en sprite", async () => {
+            const sprite: Symbolizer = { kind: "Icon", image: { source: "https://example.org/s.png", position: [0, 0], size: [16, 16] } };
+            const { container, symbolizers } = await renderTab([sprite]);
+
+            expect(container.textContent).toContain("styles.symbols.not_editable");
+            expect(symbolizers()[0]).toBe(sprite);
+        });
     });
 });

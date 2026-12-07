@@ -11,12 +11,15 @@ import { useAnimatedMove, useDragReorder } from "@/hooks/useDragReorder";
 import { useTranslation } from "@/i18n";
 import { writeTableSld } from "@/modules/Style/convertToSld";
 import { addRule, defaultRule, duplicateRule, moveItem, nextRuleName, removeItem, type RuleItem } from "@/modules/Style/styleRules";
+import { type TableAttributes } from "@/modules/Style/symbols";
 import RuleCard from "./RuleCard";
 import RuleModal from "./RuleModal";
 
 export type StyleEditorProps = {
     tableName: string;
     geometry?: string;
+    /** attributs de la table, proposés dans les libellés */
+    attributes?: TableAttributes;
     items: RuleItem[];
     onItemsChange: (items: RuleItem[]) => void;
     saving: boolean;
@@ -27,7 +30,7 @@ export type StyleEditorProps = {
 };
 
 /** éditeur du style d’une table, sous sa ligne : le brouillon appartient à la ligne, rien n’est écrit dans le formulaire avant « Enregistrer » */
-export default function StyleEditor({ tableName, geometry, items, onItemsChange, saving, saveFailed, onSave, onCancel }: StyleEditorProps) {
+export default function StyleEditor({ tableName, geometry, attributes, items, onItemsChange, saving, saveFailed, onSave, onCancel }: StyleEditorProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
     const sectionRef = useRef<HTMLElement>(null);
@@ -152,6 +155,7 @@ export default function StyleEditor({ tableName, geometry, items, onItemsChange,
                 onClose={() => setRuleModalOpen(false)}
                 rule={editing?.rule}
                 geometry={geometry}
+                attributes={attributes}
                 onChange={(rule) => editing && setEditing({ ...editing, rule })}
                 onApply={() => {
                     if (!editing || editing.rule === items[editing.index]?.rule) return;

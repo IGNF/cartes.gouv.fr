@@ -2,12 +2,13 @@ import { fr } from "@codegouvfr/react-dsfr";
 import { Button, ConfigProvider, Input, Modal, Tabs } from "antd";
 import { GeoStylerContext, locale, Renderer } from "geostyler";
 import { type Rule } from "geostyler-style";
-import { type KeyboardEvent, type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
 import { symbolKindOf } from "@/modules/Style/styleRules";
+import { previewSymbolizers, symbolErrors, type TableAttributes } from "@/modules/Style/symbols";
 import SymbolsTab from "./symbols/SymbolsTab";
 
 type RuleModalProps = {
@@ -16,16 +17,20 @@ type RuleModalProps = {
     rule?: Rule;
     /** colonne géométrique de la table, par exemple « geometry(MultiPolygon) » */
     geometry?: string;
+    /** attributs de la table, proposés dans les libellés */
+    attributes?: TableAttributes;
     onChange: (rule: Rule) => void;
     onApply: () => void;
     onClose: () => void;
 };
 
+const OPEN_LISTS = [".ant-select-dropdown", ".ant-mentions-dropdown", ".ant-dropdown"].map((list) => `${list}:not(${list}-hidden)`).join(", ");
+
 // Échap ferme d’abord la fenêtre antd ouverte (liste, couleur), puis la modale
 const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
     if (event.key !== "Escape") return;
-    // une liste ouverte se ferme d’elle-même
-    if (event.currentTarget.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")) return;
+    // une liste ouverte (choix, attributs d’un libellé) se ferme d’elle-même
+    if (event.currentTarget.querySelector(OPEN_LISTS)) return;
     // le bouton d’une fenêtre ouverte (couleur) porte ant-popover-open : un clic la referme
     const trigger = event.currentTarget.querySelector<HTMLElement>(".ant-popover-open");
     if (!trigger) return onClose();
@@ -34,10 +39,37 @@ const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
 };
 
 /** modale « Modifier la règle » : nom, prévisualisation et symboles ; onglets « Filtres » et « Échelle » remplis par les tranches suivantes */
-export default function RuleModal({ open, rule, geometry, onChange, onApply, onClose }: RuleModalProps) {
+export default function RuleModal({ open, rule, geometry, attributes, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
     const nameId = useId();
+    const [activeTab, setActiveTab] = useState("symbols");
+    // erreurs montrées après un premier « Appliquer » refusé
+    const [submitted, setSubmitted] = useState(false);
+    const [focusRequest, setFocusRequest] = useState(0);
+    const errors = rule && submitted ? symbolErrors(rule.symbolizers, attributes) : undefined;
+
+    // premier champ en erreur, une fois l’onglet « Symboles » affiché
+    useEffect(() => {
+        if (focusRequest) document.querySelector<HTMLElement>('.ant-modal [aria-invalid="true"]')?.focus();
+    }, [focusRequest]);
+
+    const close = () => {
+        setSubmitted(false);
+        setActiveTab("symbols");
+        onClose();
+    };
+
+    const apply = () => {
+        if (rule && symbolErrors(rule.symbolizers, attributes).length) {
+            setSubmitted(true);
+            setActiveTab("symbols");
+            setFocusRequest((n) => n + 1);
+            return;
+        }
+        onApply();
+        close();
+    };
 
     const tabContent = (content: ReactNode) => <div className={classes.panel}>{content}</div>;
 
@@ -53,22 +85,15 @@ export default function RuleModal({ open, rule, geometry, onChange, onApply, onC
                         maskClosable={false}
                         keyboard={false}
                         // en capture : onKeyDown porte la boucle de tabulation d’antd
-                        wrapProps={{ onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => onEscape(event, onClose) }}
+                        wrapProps={{ onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => onEscape(event, close) }}
                         rootClassName={classes.modal}
                         destroyOnHidden
-                        onCancel={onClose}
+                        onCancel={close}
                         footer={[
-                            <Button key="cancel" onClick={onClose}>
+                            <Button key="cancel" onClick={close}>
                                 {t("styles.rule_modal.cancel")}
                             </Button>,
-                            <Button
-                                key="apply"
-                                type="primary"
-                                onClick={() => {
-                                    onApply();
-                                    onClose();
-                                }}
-                            >
+                            <Button key="apply" type="primary" onClick={apply}>
                                 {t("styles.rule_modal.apply")}
                             </Button>,
                         ]}
@@ -83,10 +108,12 @@ export default function RuleModal({ open, rule, geometry, onChange, onApply, onC
                                     <p className={classes.label}>{t("styles.rule_modal.preview")}</p>
                                     <div className={classes.preview} aria-hidden>
                                         {/* objet d’exemple de la géométrie de la table ; inconnue : geostyler suit le premier symbole */}
-                                        <Renderer symbolizers={rule.symbolizers} symbolizerKind={symbolKindOf(geometry)} />
+                                        <Renderer symbolizers={previewSymbolizers(rule.symbolizers)} symbolizerKind={symbolKindOf(geometry)} />
                                     </div>
                                 </div>
                                 <Tabs
+                                    activeKey={activeTab}
+                                    onChange={setActiveTab}
                                     items={[
                                         {
                                             key: "symbols",
@@ -95,6 +122,8 @@ export default function RuleModal({ open, rule, geometry, onChange, onApply, onC
                                                 <SymbolsTab
                                                     symbolizers={rule.symbolizers}
                                                     geometry={geometry}
+                                                    attributes={attributes}
+                                                    errors={errors}
                                                     onSymbolizersChange={(symbolizers) => onChange({ ...rule, symbolizers })}
                                                 />
                                             ),

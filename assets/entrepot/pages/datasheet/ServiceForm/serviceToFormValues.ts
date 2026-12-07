@@ -3,6 +3,7 @@ import markdownit from "markdown-it";
 import { type ConfigurationFeatureInfo, OfferingTypeEnum, type Service, type VectorDb } from "@/@types/app";
 import { type ConfigurationUsedDataRelationWfsDetailsContent, type ConfigurationUsedDataRelationWmsVectorDetailsContent } from "@/@types/entrepot";
 import { filterGeometricRelations } from "@/helpers";
+import { type AttributeKind, type TableAttributes } from "@/modules/Style/symbols";
 import { getThematicCategories } from "@/utils";
 import { type ServiceFormValues, type ServiceTableFormValues } from "./serviceFormSchema";
 
@@ -66,6 +67,28 @@ export const tableGeometries = (vectorDb: VectorDb | undefined): Record<string, 
         filterGeometricRelations(vectorDb?.type_infos?.relations ?? [], true).flatMap((relation) => {
             const geometry = Object.values("attributes" in relation ? relation.attributes : {}).find((type) => type.startsWith("geometry("));
             return geometry ? [[relation.name, geometry]] : [];
+        })
+    );
+
+// type PostgreSQL d’une colonne, par exemple « character varying(254) » ou « timestamp without time zone »
+const attributeKind = (type: string): AttributeKind => {
+    if (/char|text|uuid|citext/i.test(type)) return "text";
+    if (/int|numeric|decimal|real|double|serial|float/i.test(type)) return "number";
+    if (/date|time/i.test(type)) return "date";
+    if (/bool/i.test(type)) return "boolean";
+    return "other";
+};
+
+/** attributs proposés dans les libellés des styles, par table géométrique : ni la géométrie ni la clé primaire, que GeoServer n’expose pas ; triés par nom */
+export const tableAttributes = (vectorDb: VectorDb | undefined): Record<string, TableAttributes> =>
+    Object.fromEntries(
+        filterGeometricRelations(vectorDb?.type_infos?.relations ?? [], true).map((relation) => {
+            const primaryKey = relation.primary_key ?? [];
+            const attributes = Object.entries("attributes" in relation ? relation.attributes : {})
+                .filter(([name, type]) => !type.startsWith("geometry") && !primaryKey.includes(name))
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([name, type]) => [name, attributeKind(type)]);
+            return [relation.name, Object.fromEntries(attributes)];
         })
     );
 
