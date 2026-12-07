@@ -15,6 +15,11 @@ final class UpstreamErrorResponseTest extends WebTestCase
 
     private const METADATA_URL = self::BASE.'/api/datastores/'.EntrepotMockResponseFactory::DATASTORE_ID.'/metadata';
 
+    protected function setUp(): void
+    {
+        EntrepotMockResponseFactory::reset();
+    }
+
     public function testUpstreamJsonErrorIsRelayedWithItsDetails(): void
     {
         $client = self::createClient();

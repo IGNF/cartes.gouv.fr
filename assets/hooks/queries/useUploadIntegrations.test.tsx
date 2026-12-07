@@ -101,6 +101,25 @@ describe("useUploadIntegrations", () => {
         expect(navigate).not.toHaveBeenCalled();
     });
 
+    it("avance les livraisons une à une, même quand l’une échoue", async () => {
+        let rejectFirst: (reason: unknown) => void = () => undefined;
+        vi.mocked(api.upload.advanceIntegration).mockImplementationOnce(
+            () =>
+                new Promise((_resolve, reject) => {
+                    rejectFirst = reject;
+                })
+        );
+
+        await render(true);
+        expect(vi.mocked(api.upload.advanceIntegration).mock.calls).toEqual([["ds", "generated"]]);
+
+        await act(async () => rejectFirst(new Error("échec")));
+        expect(vi.mocked(api.upload.advanceIntegration).mock.calls).toEqual([
+            ["ds", "generated"],
+            ["ds", "deleted"],
+        ]);
+    });
+
     it("revient à la liste des fiches quand le nettoyage a vidé la fiche", async () => {
         const queryClient = new QueryClient();
         // relecture de la fiche après le nettoyage : 404
