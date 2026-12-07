@@ -8,6 +8,7 @@ import type { Service } from "@/@types/app";
 import { getRequestInfo } from "@/utils";
 import { getAttribution } from "./attribution";
 import { readDocument } from "./readDocument";
+import { serviceVersion } from "./version";
 
 import olDefaults from "@/data/ol-defaults.json";
 
@@ -44,6 +45,8 @@ export function createWmsLayers(service: Service, capabilities: WmsCapabilities)
                 url: requestInfo.base_url,
                 params: {
                     LAYERS: requestInfo.layers,
+                    // voir `withVersion`
+                    CACHE_VERSION: serviceVersion(service),
                 },
             }),
             extent: transformExtent(capsLayer.EX_GeographicBoundingBox, "EPSG:4326", olDefaults.projection),

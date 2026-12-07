@@ -7,6 +7,7 @@ import type { Service } from "@/@types/app";
 import type { TMSResponse } from "@/@types/tms";
 import { getAttribution } from "./attribution";
 import { readDocument } from "./readDocument";
+import { serviceVersion, withVersion } from "./version";
 
 export function getTmsLayerNames(service: Service): string[] {
     return (service.tms_metadata?.vector_layers ?? []).map((layer) => layer.id);
@@ -42,7 +43,7 @@ export function createTmsLayers(service: Service, document: TMSResponse): Vector
             declutter: true,
             source: new VectorTileSource({
                 attributions: getAttribution(service),
-                url: metadata.tiles?.[0],
+                url: metadata.tiles?.[0] && withVersion(metadata.tiles[0], serviceVersion(service)),
                 format: new MVT(),
                 minZoom: metadata.minzoom,
                 maxZoom: metadata.maxzoom,

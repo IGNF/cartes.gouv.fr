@@ -169,6 +169,59 @@ describe("couches par type de flux", () => {
     });
 });
 
+const VERSION = "2026-12-07T14:33:29.854778";
+const dated = (service: Service) => asService({ ...service, configuration: { ...service.configuration, last_event: { date: VERSION } } });
+// URL réellement demandée pour une tuile : un gabarit encodé (`%7Bz%7D`) passerait par `getUrls()`
+const tileUrl = (source: TileWMS | WMTS | VectorTileSource | null | undefined) => source?.getTileUrlFunction()([0, 0, 0], 1, getProjection("EPSG:3857")!) ?? "";
+
+const wmtsRestXml = wmtsXml
+    .replace(/<ows:OperationsMetadata>.*<\/ows:OperationsMetadata>/, "")
+    .replace(
+        "<Format>image/png</Format>",
+        '<Format>image/png</Format><ResourceURL format="image/png" resourceType="tile" template="https://example.test/wmts/{TileMatrix}/{TileCol}/{TileRow}.png"/>'
+    );
+
+describe("version des données dans les URL (cache de 21 jours de l’Entrepôt)", () => {
+    it("WMS : date de la dernière synchronisation dans l’URL des images", () => {
+        expect(tileUrl(createWmsLayers(dated(wmsService), wmsCapabilities)[0].getSource())).toContain(`CACHE_VERSION=${encodeURIComponent(VERSION)}`);
+        expect(tileUrl(createWmsLayers(wmsService, wmsCapabilities)[0].getSource())).not.toContain("CACHE_VERSION");
+    });
+
+    it.each([
+        ["KVP", wmtsXml, /^https:\/\/example\.test\/wmts\?CACHE_VERSION=2026-12-07T14%3A33%3A29\.854778&.*TileMatrix=0&TileCol=0&TileRow=0/],
+        ["REST", wmtsRestXml, /^https:\/\/example\.test\/wmts\/0\/0\/0\.png\?CACHE_VERSION=2026-12-07T14%3A33%3A29\.854778$/],
+    ])("WMTS %s : date dans l’URL des tuiles, gabarit gardé", (_, xml, expected) => {
+        const capabilities = new WMTSCapabilities().read(xml) as Capabilities;
+
+        expect(tileUrl(createWmtsLayers(dated(wmtsService), capabilities)[0].getSource())).toMatch(expected);
+        expect(tileUrl(createWmtsLayers(wmtsService, capabilities)[0].getSource())).not.toContain("CACHE_VERSION");
+    });
+
+    it("TMS : identifiant de la pyramide dans l’URL des tuiles, gabarit gardé", () => {
+        const tms = (pyramidId?: string) =>
+            asService({
+                ...dated(tmsService),
+                configuration: { ...dated(tmsService).configuration, pyramid: { type: StoredDataTypeEnum.ROK4PYRAMIDVECTOR, _id: pyramidId } },
+            });
+
+        // la pyramide, pas la date : un changement de style synchronise le flux sans changer ses tuiles
+        expect(tileUrl(createTmsLayers(tms("pyramide-1"), tileMap)[0].getSource())).toBe(
+            "https://example.test/tms/1.0.0/couche/0/0/0.pbf?CACHE_VERSION=pyramide-1"
+        );
+        expect(tileUrl(createTmsLayers(tms(), tileMap)[0].getSource())).toBe("https://example.test/tms/1.0.0/couche/0/0/0.pbf");
+        expect(tileUrl(createTmsLayers(tmsService, tileMap)[0].getSource())).toBe("https://example.test/tms/1.0.0/couche/0/0/0.pbf");
+    });
+
+    it("WFS : objets lus sans le cache du navigateur", async () => {
+        const fetchMock = stubFetch("{}");
+        createWfsLayers(wfsService(["a"]), [featureType("a")])[0]
+            .getSource()!
+            .loadFeatures(extent3857, 100, getProjection("EPSG:3857")!);
+
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("REQUEST=GetFeature"), { cache: "no-store" }));
+    });
+});
+
 describe("getServiceLayers", () => {
     it("lit le document du flux avec le signal, puis construit les couches", async () => {
         const fetchMock = stubFetch(wfsXml(["a", "b"]));

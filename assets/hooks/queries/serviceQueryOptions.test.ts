@@ -35,7 +35,8 @@ describe("readTmsMetadata", () => {
         vi.stubGlobal("fetch", fetchMock);
 
         expect(await readTmsMetadata(tms(), signal())).toEqual(METADATA);
-        expect(fetchMock).toHaveBeenCalledWith(`${TMS_URL}/metadata.json`, expect.anything());
+        // sans le cache de 21 jours de l’Entrepôt : une pyramide régénérée est relue
+        expect(fetchMock).toHaveBeenCalledWith(`${TMS_URL}/metadata.json`, expect.objectContaining({ cache: "no-store" }));
     });
 
     it("ne lit rien pour un WMTS raster", async () => {
