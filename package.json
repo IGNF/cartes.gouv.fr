@@ -52,7 +52,7 @@
         "events": "^3.3.0",
         "fos-router": "^2.4.6",
         "geopf-extensions-openlayers": "^1.0.0-beta.16",
-        "geostyler": "^18.6.0",
+        "geostyler": "^18.7.0",
         "geostyler-mapbox-parser": "^6.1.1",
         "geostyler-openlayers-parser": "^5.1.2",
         "geostyler-qgis-parser": "^4.0.2",
