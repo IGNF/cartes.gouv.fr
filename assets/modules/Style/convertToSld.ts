@@ -87,6 +87,20 @@ const sldElseRules = (doc: Document) =>
         )
     );
 
+const isReadableScale = (bound: Element) => {
+    const value = Number(bound.textContent);
+    // un min à 0 dessine comme sans limite
+    return (Number.isFinite(value) && value > 0) || (bound.localName === "MinScaleDenominator" && value === 0);
+};
+
+// shortcut: geostyler-sld-parser ne rend aucune échelle quand aucune borne n’est un nombre, la perte serait muette ; repérée par position, à retirer quand il la signale
+const sldUnreadableScales = (doc: Document) =>
+    new Set(
+        Array.from(doc.getElementsByTagNameNS("*", "Rule")).flatMap((rule, index) =>
+            Array.from(rule.children).some((child) => /^M(in|ax)ScaleDenominator$/.test(child.localName) && !isReadableScale(child)) ? [index] : []
+        )
+    );
+
 // règles dessinées par QGIS : règles affichées avec un symbole à toute profondeur, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
 const countQmlRules = (renderer: Element): number | undefined => {
     switch (renderer.getAttribute("type")) {
@@ -271,11 +285,16 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     if (!read.output) return failed(read);
 
     const losses: StyleLoss[] = [];
+    const unreadableScales = format === "sld" ? sldUnreadableScales(doc) : new Set<number>();
     const readRules = read.output.rules.filter((rule, index) => {
         // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout) ou garde un arbre que l’écriture SLD vide (IN, LIKE, <>), à retirer quand il le signale
         const unreadable = (filtered.has(index) && rule.filter === undefined) || (rule.filter !== undefined && !isFilter(rule.filter));
         const key = flags.get(index) ?? (unreadable ? "filter" : undefined);
-        if (!key) return true;
+        if (!key) {
+            // borne illisible mêlée à une borne lisible : gardée par le lecteur, signalée par convertRule
+            if (unreadableScales.has(index) && !rule.scaleDenominator && rule.symbolizers?.length) losses.push({ rule: rule.name || undefined, key: "scale" });
+            return true;
+        }
         // une règle sans symbole ne dessine rien : la retirer ne perd rien
         if (rule.symbolizers?.length) losses.push({ rule: (labels.get(index) ?? rule.name) || undefined, key });
         return false;

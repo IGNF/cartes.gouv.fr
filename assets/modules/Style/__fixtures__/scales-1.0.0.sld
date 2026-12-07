@@ -52,6 +52,15 @@
             </Stroke>
           </LineSymbolizer>
         </Rule>
+        <Rule>
+          <Name>Min illisible seul</Name>
+          <MinScaleDenominator>${echelle}</MinScaleDenominator>
+          <LineSymbolizer>
+            <Stroke>
+              <CssParameter name="stroke">#ffffff</CssParameter>
+            </Stroke>
+          </LineSymbolizer>
+        </Rule>
       </FeatureTypeStyle>
     </UserStyle>
   </NamedLayer>

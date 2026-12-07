@@ -319,8 +319,13 @@ describe("convertToSld", () => {
             { min: 100000.5 },
             { max: 50000 },
             undefined,
+            undefined,
         ]);
-        expect(report.losses).toEqual([{ rule: "Min illisible", key: "scale" }]);
+        // une borne illisible seule est perdue par le lecteur, une borne mêlée à une borne lisible par la conversion
+        expect(report.losses).toEqual([
+            { rule: "Min illisible seul", key: "scale" },
+            { rule: "Min illisible", key: "scale" },
+        ]);
         const reread = await sldParser.readStyle(await writeTableSld(style, "echelles"));
         expect(reread.output?.rules.map((rule) => rule.scaleDenominator)).toEqual(style.rules.map((rule) => rule.scaleDenominator));
     });
