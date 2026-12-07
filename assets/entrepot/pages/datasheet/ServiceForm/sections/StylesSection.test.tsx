@@ -263,6 +263,8 @@ describe("StylesSection", () => {
             await typeScale("styles.scale.min", "25 000");
             await typeScale("styles.scale.max", "100000");
             expect(document.body.querySelector(".ant-modal")?.textContent).toContain("styles.scale.zoom");
+            await act(async () => scaleInput("styles.scale.min").dispatchEvent(new FocusEvent("blur")));
+            expect(scaleInput("styles.scale.min").value).toBe((25000).toLocaleString("fr"));
 
             await act(async () => modalButton("styles.rule_modal.apply").click());
 

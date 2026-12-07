@@ -50,9 +50,9 @@ function ScaleField({ label, hint, value, error, onChange }: ScaleFieldProps) {
                 min={1}
                 step={1}
                 prefix={<span aria-hidden>1 :</span>}
-                // pendant la saisie, le texte tapé est gardé tel quel : le curseur ne saute pas
+                // pendant la saisie, le texte tapé est gardé tel quel : le curseur ne saute pas ; antd passe la valeur en texte malgré son type
                 formatter={(next, { userTyping, input }) =>
-                    userTyping ? input : next === undefined ? "" : next.toLocaleString(lang, { maximumFractionDigits: 20 })
+                    userTyping ? input : String(next ?? "") && Number(next).toLocaleString(lang, { maximumFractionDigits: 20 })
                 }
                 // l’analyseur d’antd retire les séparateurs de milliers, saisis ou collés
                 decimalSeparator={decimal}
