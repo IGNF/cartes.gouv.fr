@@ -99,6 +99,7 @@ const { i18n } = declareComponentKeys<
     | "styles.loss.inline_image"
     | "styles.loss.opacity"
     | "styles.loss.unit"
+    | "styles.loss.scale"
     | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
     | "styles.refusal.too_large"
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
@@ -138,7 +139,6 @@ const { i18n } = declareComponentKeys<
     | { K: "styles.editor.filter"; P: { cql: string }; R: string }
     | "styles.editor.filter_unreadable"
     | "styles.editor.all_scales"
-    | "styles.editor.scales_unreadable"
     | { K: "styles.editor.scales"; P: { min?: string; max?: string }; R: string }
     | { K: "styles.editor.duplicate"; P: { rule: string }; R: string }
     | { K: "styles.editor.delete"; P: { rule: string }; R: string }
@@ -153,6 +153,13 @@ const { i18n } = declareComponentKeys<
     | "styles.rule_modal.scale"
     | "styles.rule_modal.cancel"
     | "styles.rule_modal.apply"
+    | "styles.scale.intro"
+    | "styles.scale.min"
+    | "styles.scale.min_hint"
+    | "styles.scale.max"
+    | "styles.scale.max_hint"
+    | { K: "styles.scale.zoom"; P: { level: number }; R: string }
+    | "styles.scale.order"
     | "styles.symbols.type"
     | "styles.symbols.kind_Mark"
     | "styles.symbols.kind_Line"
@@ -410,6 +417,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.loss.opacity": "transparence de la surface perdue, elle sera opaque.",
     "styles.loss.unit":
         "tailles en millimètres, en points ou en unités de carte écrites telles quelles en pixels : les traits et symboles peuvent changer de taille.",
+    "styles.loss.scale": "échelle illisible retirée.",
     "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
     "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
@@ -450,7 +458,6 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.editor.filter": ({ cql }) => `Filtre : ${cql}`,
     "styles.editor.filter_unreadable": "Filtre non affichable",
     "styles.editor.all_scales": "Toutes les échelles",
-    "styles.editor.scales_unreadable": "Échelle non affichable",
     "styles.editor.scales": ({ min, max }) => (min && max ? `Du 1:${min} au 1:${max}` : min ? `À partir du 1:${min}` : `Jusqu’au 1:${max}`),
     "styles.editor.duplicate": ({ rule }) => `Dupliquer la règle ${rule}`,
     "styles.editor.delete": ({ rule }) => `Supprimer la règle ${rule}`,
@@ -465,6 +472,13 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.rule_modal.scale": "Échelle",
     "styles.rule_modal.cancel": "Annuler",
     "styles.rule_modal.apply": "Valider",
+    "styles.scale.intro": "Laissez un champ vide pour ne pas limiter l’échelle. Sans aucune limite, la règle s’applique à toutes les échelles.",
+    "styles.scale.min": "Échelle min.",
+    "styles.scale.min_hint": "Limite en zoomant, par exemple 1 : 1 000",
+    "styles.scale.max": "Échelle max.",
+    "styles.scale.max_hint": "Limite en dézoomant, par exemple 1 : 100 000",
+    "styles.scale.zoom": ({ level }) => `≈ niveau de zoom ${level}`,
+    "styles.scale.order": "L’échelle max. doit être supérieure à l’échelle min.",
     "styles.symbols.type": "Type",
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Ligne",
@@ -724,6 +738,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.loss.inline_image": "image embedded in the style removed, the service cannot display it. Use a link to the image.",
     "styles.loss.opacity": "fill transparency lost, the fill will be opaque.",
     "styles.loss.unit": "sizes in millimetres, points or map units written as is in pixels: lines and symbols may change size.",
+    "styles.loss.scale": "unreadable scale removed.",
     "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
     "styles.refusal.too_large": "The file exceeds 5 MB.",
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
@@ -764,7 +779,6 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.editor.filter": ({ cql }) => `Filter: ${cql}`,
     "styles.editor.filter_unreadable": "Filter cannot be displayed",
     "styles.editor.all_scales": "All scales",
-    "styles.editor.scales_unreadable": "Scale cannot be displayed",
     "styles.editor.scales": ({ min, max }) => (min && max ? `From 1:${min} to 1:${max}` : min ? `From 1:${min}` : `Up to 1:${max}`),
     "styles.editor.duplicate": ({ rule }) => `Duplicate rule ${rule}`,
     "styles.editor.delete": ({ rule }) => `Delete rule ${rule}`,
@@ -779,6 +793,13 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.rule_modal.scale": "Scale",
     "styles.rule_modal.cancel": "Cancel",
     "styles.rule_modal.apply": "Apply",
+    "styles.scale.intro": "Leave a field empty to keep the scale unlimited. Without any limit, the rule applies at all scales.",
+    "styles.scale.min": "Min. scale",
+    "styles.scale.min_hint": "Limit when zooming in, for example 1:1,000",
+    "styles.scale.max": "Max. scale",
+    "styles.scale.max_hint": "Limit when zooming out, for example 1:100,000",
+    "styles.scale.zoom": ({ level }) => `≈ zoom level ${level}`,
+    "styles.scale.order": "The max. scale must be greater than the min. scale.",
     "styles.symbols.type": "Type",
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Line",

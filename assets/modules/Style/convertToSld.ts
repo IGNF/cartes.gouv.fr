@@ -9,7 +9,20 @@ export type ConvertibleStyleFormat = "sld" | "qml";
 
 /** perte nommée par sa règle quand elle en a une : une clé du catalogue, ou le texte brut de geostyler */
 export type StyleLoss = { rule?: string } & (
-    | { key: "sprite" | "empty_symbol" | "filter" | "inline_image" | "else_rule" | "hidden" | "other_values" | "merged_category" | "opacity" | "unit" }
+    | {
+          key:
+              | "sprite"
+              | "empty_symbol"
+              | "filter"
+              | "inline_image"
+              | "else_rule"
+              | "hidden"
+              | "other_values"
+              | "merged_category"
+              | "opacity"
+              | "unit"
+              | "scale";
+      }
     | { raw: string }
 );
 
@@ -71,6 +84,20 @@ const sldElseRules = (doc: Document) =>
     new Map(
         Array.from(doc.getElementsByTagNameNS("*", "Rule")).flatMap((rule, index): [number, RuleFlag][] =>
             Array.from(rule.children).some((child) => child.localName === "ElseFilter") ? [[index, "else_rule"]] : []
+        )
+    );
+
+const isReadableScale = (bound: Element) => {
+    const value = Number(bound.textContent);
+    // un min à 0 dessine comme sans limite
+    return (Number.isFinite(value) && value > 0) || (bound.localName === "MinScaleDenominator" && value === 0);
+};
+
+// shortcut: geostyler-sld-parser ne rend aucune échelle quand aucune borne n’est un nombre, la perte serait muette ; repérée par position, à retirer quand il la signale
+const sldUnreadableScales = (doc: Document) =>
+    new Set(
+        Array.from(doc.getElementsByTagNameNS("*", "Rule")).flatMap((rule, index) =>
+            Array.from(rule.children).some((child) => /^M(in|ax)ScaleDenominator$/.test(child.localName) && !isReadableScale(child)) ? [index] : []
         )
     );
 
@@ -198,7 +225,13 @@ const convertRule = async (name: string, source: Rule): Promise<{ rule?: Rule; l
     const symbolizers = (source.symbolizers ?? []).map(withoutInlineImage).filter((symbolizer) => symbolizer !== undefined);
     const losses: StyleLoss[] = (source.symbolizers ?? []).some(hasInlineImage) ? [{ rule: ruleName, key: "inline_image" }] : [];
     if (symbolizers.length === 0) return { losses };
-    const rule = { ...source, symbolizers };
+    const { scaleDenominator, ...rest } = source;
+    // un min à 0 dessine comme sans limite : retiré sans perte
+    const bounds = Object.entries(scaleDenominator ?? {}).filter(([key, value]) => !(key === "min" && value === 0));
+    // texte non numérique (lu en NaN) ou expression : l’éditeur ne voit que des nombres
+    const readable = bounds.filter(([, value]) => typeof value === "number" && Number.isFinite(value) && value > 0);
+    if (readable.length < bounds.length) losses.push({ rule: ruleName, key: "scale" });
+    const rule: Rule = readable.length > 0 ? { ...rest, scaleDenominator: Object.fromEntries(readable), symbolizers } : { ...rest, symbolizers };
 
     const whole = await writeSld({ name, rules: [rule] });
     if (!whole.errors?.length) return { rule, losses: [...losses, ...unsupportedLosses(ruleName, whole.unsupportedProperties, symbolizers)] };
@@ -252,11 +285,16 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     if (!read.output) return failed(read);
 
     const losses: StyleLoss[] = [];
+    const unreadableScales = format === "sld" ? sldUnreadableScales(doc) : new Set<number>();
     const readRules = read.output.rules.filter((rule, index) => {
         // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout) ou garde un arbre que l’écriture SLD vide (IN, LIKE, <>), à retirer quand il le signale
         const unreadable = (filtered.has(index) && rule.filter === undefined) || (rule.filter !== undefined && !isFilter(rule.filter));
         const key = flags.get(index) ?? (unreadable ? "filter" : undefined);
-        if (!key) return true;
+        if (!key) {
+            // borne illisible mêlée à une borne lisible : gardée par le lecteur, signalée par convertRule
+            if (unreadableScales.has(index) && !rule.scaleDenominator && rule.symbolizers?.length) losses.push({ rule: rule.name || undefined, key: "scale" });
+            return true;
+        }
         // une règle sans symbole ne dessine rien : la retirer ne perd rien
         if (rule.symbolizers?.length) losses.push({ rule: (labels.get(index) ?? rule.name) || undefined, key });
         return false;

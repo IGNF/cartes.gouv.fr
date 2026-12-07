@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { addRule, defaultRule, defaultSymbolizer, symbolKindOf, duplicateRule, moveItem, nextRuleName, removeItem, toRuleItems } from "./styleRules";
+import {
+    addRule,
+    defaultRule,
+    defaultSymbolizer,
+    symbolKindOf,
+    duplicateRule,
+    moveItem,
+    nextRuleName,
+    removeItem,
+    scaleErrors,
+    toRuleItems,
+    zoomLevelOf,
+} from "./styleRules";
 
 const names = (items: ReturnType<typeof toRuleItems>) => items.map((item) => item.rule.name);
 
@@ -60,5 +72,29 @@ describe("opérations sur les règles", () => {
         expect(names(moveItem(items, 0, 2))).toEqual(["B", "C", "A"]);
         expect(names(moveItem(items, 2, 0))).toEqual(["C", "A", "B"]);
         expect(names(items)).toEqual(["A", "B", "C"]);
+    });
+});
+
+describe("zoomLevelOf", () => {
+    it.each([
+        [25000, 14],
+        [17062, 15],
+        [1e12, 0],
+        [1, 21],
+    ])("1:%d → niveau %d", (denominator, level) => {
+        expect(zoomLevelOf(denominator)).toBe(level);
+    });
+});
+
+describe("scaleErrors", () => {
+    it.each([
+        ["min > max", { min: 50000, max: 25000 }, [{ field: "max", code: "order" }]],
+        ["min = max", { min: 25000, max: 25000 }, [{ field: "max", code: "order" }]],
+        ["min < max", { min: 25000, max: 50000 }, []],
+        ["min seul", { min: 25000 }, []],
+        ["max seul", { max: 25000 }, []],
+        ["aucune borne", undefined, []],
+    ])("%s", (_, scale, errors) => {
+        expect(scaleErrors(scale)).toEqual(errors);
     });
 });

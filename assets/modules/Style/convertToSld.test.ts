@@ -21,6 +21,7 @@ import allUncheckedQml from "./__fixtures__/all-unchecked-rules.qml?raw";
 import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
 import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
 import textIconSld from "./__fixtures__/text-icon-1.0.0.sld?raw";
+import scalesSld from "./__fixtures__/scales-1.0.0.sld?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -308,6 +309,25 @@ describe("convertToSld", () => {
 
     it("refuse un fichier qui n’est pas du XML", async () => {
         expect(await convertToSld("pas du XML", "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "malformed" } });
+    });
+    it("retire et signale une échelle illisible, garde les autres bornes, décimales comprises", async () => {
+        const { style, report } = converted(await convertToSld(scalesSld, "sld", "echelles", "fr"));
+
+        expect(style.rules.map((rule) => rule.scaleDenominator)).toEqual([
+            { max: 25000 },
+            { min: 25000, max: 100000 },
+            { min: 100000.5 },
+            { max: 50000 },
+            undefined,
+            undefined,
+        ]);
+        // une borne illisible seule est perdue par le lecteur, une borne mêlée à une borne lisible par la conversion
+        expect(report.losses).toEqual([
+            { rule: "Min illisible seul", key: "scale" },
+            { rule: "Min illisible", key: "scale" },
+        ]);
+        const reread = await sldParser.readStyle(await writeTableSld(style, "echelles"));
+        expect(reread.output?.rules.map((rule) => rule.scaleDenominator)).toEqual(style.rules.map((rule) => rule.scaleDenominator));
     });
 });
 
