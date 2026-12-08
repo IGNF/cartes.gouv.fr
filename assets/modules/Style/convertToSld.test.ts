@@ -331,6 +331,25 @@ describe("convertToSld", () => {
     });
 });
 
+describe("littéraux des filtres", () => {
+    const filter = `<ogc:Filter><ogc:Or>${["01001", "1.0", "10.50"]
+        .map((value) => `<ogc:PropertyIsEqualTo><ogc:PropertyName>code</ogc:PropertyName><ogc:Literal>${value}</ogc:Literal></ogc:PropertyIsEqualTo>`)
+        .join("")}</ogc:Or></ogc:Filter>`;
+    const expected = ["||", ["==", "code", "01001"], ["==", "code", "1.0"], ["==", "code", "10.50"]];
+
+    // un SLD 1.0.0 passe aussi par la conversion au « Modifier »
+    it.each([
+        ["1.1.0", line11Sld.replace("<se:LineSymbolizer>", `${filter}<se:LineSymbolizer>`)],
+        ["1.0.0", line10Sld.replace("<LineSymbolizer>", `${filter}<LineSymbolizer>`)],
+    ])("garde le texte des littéraux d’un SLD %s converti", async (_, text) => {
+        const { sld, style } = converted(await convertToSld(text, "sld", "troncon", "fr"));
+
+        expect(style.rules[0].filter).toEqual(expected);
+        expect(sld).toContain("<ogc:Literal>01001</ogc:Literal>");
+        expect(sld).toContain("<ogc:Literal>10.50</ogc:Literal>");
+    });
+});
+
 describe("writeTableSld", () => {
     it("écrit le style rendu par la conversion, nommé comme la table, colonnes en minuscules", async () => {
         const { style } = converted(await convertToSld(line11Sld, "sld", "troncon", "fr"));

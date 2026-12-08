@@ -276,8 +276,10 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
 
     let read;
     try {
-        // les erreurs de lecture d’un QML ne sont qu’en anglais
-        read = await (format === "sld" ? new SldStyleParser({ locale: lang, sldVersion: "1.1.0" }).readStyle(text) : qgisParser.readStyle(text));
+        // les erreurs de lecture d’un QML ne sont qu’en anglais ; littéraux SLD gardés en texte, sinon « 01 » est lu 1
+        read = await (format === "sld"
+            ? new SldStyleParser({ locale: lang, parserOptions: { parseTagValue: false }, sldVersion: "1.1.0" }).readStyle(text)
+            : qgisParser.readStyle(text));
     } catch (error) {
         return failed(error);
     }
