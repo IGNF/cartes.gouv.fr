@@ -104,15 +104,20 @@ export const setAttribute = (condition: FilterCondition, attribute: string, attr
 
 // --- valeurs ---
 
-const NUMBER = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
+// exposant accepté : un petit nombre est relu « 1e-7 »
+const NUMBER = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)(e[+-]?\d+)?$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const isDate = (value: string) => DATE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+const isDate = (value: string) => {
+    const time = Date.parse(`${value}T00:00:00Z`);
+    // Chrome reporte le 30 février au 1er mars au lieu de le refuser
+    return DATE.test(value) && !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+};
 
 type ValueError = "number" | "date" | "boolean";
 
-const valueError = (value: string, kind: AttributeKind): ValueError | undefined => {
-    if (kind === "number") return NUMBER.test(value) ? undefined : "number";
+const valueError = (value: string, kind: AttributeKind, decimalComma = true): ValueError | undefined => {
+    if (kind === "number") return NUMBER.test(value) && (decimalComma || !value.includes(",")) ? undefined : "number";
     if (kind === "date" || kind === "datetime") return isDate(value) ? undefined : "date";
     if (kind === "boolean") return value === "true" || value === "false" ? undefined : "boolean";
     return undefined;
@@ -181,11 +186,14 @@ const conditionFilter = (condition: FilterCondition, attributes?: TableAttribute
     const { attribute, operator } = condition;
     if (!attribute) return undefined;
     const kind = kindOf(attributes, attribute);
-    const value = condition.value.trim();
+    // devant ou derrière un joker, une espace compte
+    const value = isLikeOperator(operator) ? condition.value : condition.value.trim();
     const to = condition.to.trim();
     const values = condition.values.map((item) => item.trim()).filter(Boolean);
+    // seuls les champs de l’opérateur comptent : les autres gardent une ancienne saisie, masquée
+    const used = { in: values, not_in: values, between: [value, to], null: [], not_null: [] }[operator as string] ?? [value];
     // valeur invalide (bloquée par la validation) : rien d’écrit plutôt qu’un NaN ou une date illisible
-    if ([value, to, ...values].some((item) => item && valueError(item, kind))) return undefined;
+    if (used.some((item) => item && valueError(item, kind))) return undefined;
     const negative = POSITIVE[operator];
     // les opérateurs négatifs (sauf « différent de » hors timestamp) s’écrivent en « NON » autour du positif
     if (negative && !(operator === "ne" && kind !== "datetime")) {
@@ -193,7 +201,11 @@ const conditionFilter = (condition: FilterCondition, attributes?: TableAttribute
         return positive && not(positive);
     }
     // un timestamp comparé à une date l’est à minuit : « égal à » devient le jour entier
-    const day = (from: string, until: string) => ["&&", [">=", attribute, from], ["<", attribute, shiftDay(until, 1)]];
+    const day = (from: string, until: string) => {
+        const next = shiftDay(until, 1);
+        // après le 31/12/9999, pas de lendemain qui s’écrive : borne de début seule
+        return isDate(next) ? ["&&", [">=", attribute, from], ["<", attribute, next]] : [">=", attribute, from];
+    };
     switch (operator) {
         case "null":
             return ["==", attribute, null];
@@ -353,7 +365,7 @@ export type FilterError =
     | { id: string; field: "to"; code: "order" }
     | { id: string; field: "group"; code: "empty" };
 
-const conditionErrors = (condition: FilterCondition, attributes?: TableAttributes): FilterError[] => {
+const conditionErrors = (condition: FilterCondition, attributes?: TableAttributes, decimalComma?: boolean): FilterError[] => {
     const { id, attribute, operator } = condition;
     if (!attribute) return [{ id, field: "attribute", code: "required" }];
     // l’Entrepôt refuse un attribut absent de la table
@@ -362,13 +374,13 @@ const conditionErrors = (condition: FilterCondition, attributes?: TableAttribute
     const kind = kindOf(attributes, attribute);
     const check = (field: "value" | "to", value: string): FilterError[] => {
         if (!value.trim()) return [{ id, field, code: "required" }];
-        const error = valueError(value.trim(), kind);
+        const error = valueError(value.trim(), kind, decimalComma);
         return error ? [{ id, field, code: error }] : [];
     };
     if (operator === "in" || operator === "not_in") {
         const values = condition.values.map((value) => value.trim()).filter(Boolean);
         if (values.length === 0) return [{ id, field: "values", code: "required" }];
-        const error = values.map((value) => valueError(value, kind)).find(Boolean);
+        const error = values.map((value) => valueError(value, kind, decimalComma)).find(Boolean);
         return error ? [{ id, field: "values", code: error }] : [];
     }
     if (operator !== "between") return check("value", condition.value);
@@ -376,17 +388,18 @@ const conditionErrors = (condition: FilterCondition, attributes?: TableAttribute
     if (errors.length > 0) return errors;
     const [from, to] = [condition.value.trim(), condition.to.trim()];
     const numeric = NUMBER.test(from) && NUMBER.test(to);
-    const greater = numeric ? Number(from.replace(",", ".")) > Number(to.replace(",", ".")) : from > to;
+    // hors nombres et dates, l’ordre dépend de la base
+    const greater = numeric ? Number(from.replace(",", ".")) > Number(to.replace(",", ".")) : (kind === "date" || kind === "datetime") && from > to;
     return greater ? [{ id, field: "to", code: "order" }] : [];
 };
 
-const nodeErrors = (node: FilterNode, attributes?: TableAttributes): FilterError[] =>
+const nodeErrors = (node: FilterNode, attributes?: TableAttributes, decimalComma?: boolean): FilterError[] =>
     node.kind === "condition"
-        ? conditionErrors(node, attributes)
+        ? conditionErrors(node, attributes, decimalComma)
         : node.children.length === 0
           ? [{ id: node.id, field: "group", code: "empty" }]
-          : node.children.flatMap((child) => nodeErrors(child, attributes));
+          : node.children.flatMap((child) => nodeErrors(child, attributes, decimalComma));
 
-/** erreurs qui empêchent d’appliquer la règle ; un filtre non affichable n’est pas contrôlé */
-export const filterErrors = (tree: FilterTree, attributes?: TableAttributes): FilterError[] =>
-    !tree || tree.kind === "readonly" ? [] : nodeErrors(tree, attributes);
+/** erreurs qui empêchent d’appliquer la règle ; un filtre non affichable n’est pas contrôlé ; `decimalComma` à faux refuse « 1,5 » (en anglais, « 1,000 » vaut mille) */
+export const filterErrors = (tree: FilterTree, attributes?: TableAttributes, decimalComma?: boolean): FilterError[] =>
+    !tree || tree.kind === "readonly" ? [] : nodeErrors(tree, attributes, decimalComma);

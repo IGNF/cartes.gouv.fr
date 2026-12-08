@@ -34,10 +34,12 @@ type ValueFieldProps = {
     disabled: boolean;
     error?: string;
     extra?: string;
+    /** valeur d’un motif : une espace en bord compte */
+    keepSpaces?: boolean;
     onChange: (value: string) => void;
 };
 
-function ValueField({ label, kind, value, disabled, error, extra, onChange }: ValueFieldProps) {
+function ValueField({ label, kind, value, disabled, error, extra, keepSpaces, onChange }: ValueFieldProps) {
     const { t } = useTranslation("ServiceForm");
     const id = useId();
     const errorId = useId();
@@ -72,7 +74,7 @@ function ValueField({ label, kind, value, disabled, error, extra, onChange }: Va
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                     // espaces retirés en sortie du champ : pendant la frappe, un espace entre deux mots doit rester
-                    onBlur={() => value !== value.trim() && onChange(value.trim())}
+                    onBlur={() => !keepSpaces && value !== value.trim() && onChange(value.trim())}
                 />
             )}
         </Form.Item>
@@ -261,6 +263,7 @@ export default function FilterConditionBlock({
                         disabled={noAttribute}
                         error={errorOf("value")}
                         extra={likeHint}
+                        keepSpaces={isLikeOperator(condition.operator)}
                         onChange={(value) => set({ value })}
                     />
                 )

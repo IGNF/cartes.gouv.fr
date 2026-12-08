@@ -178,6 +178,25 @@ describe("toFilter et toFilterTree", () => {
         expect(toFilterTree(filter as unknown as Filter, attributes)).toEqual({ kind: "readonly", filter });
     });
 
+    it("ignore la saisie masquée d’un autre opérateur", () => {
+        expect(toFilter(cond("surface", "null", { value: "abc" }), attributes)).toEqual(["==", "surface", null]);
+        expect(toFilter(cond("surface", "in", { value: "5, 6", values: ["5", "6"] }), attributes)).toEqual(["||", ["==", "surface", 5], ["==", "surface", 6]]);
+        expect(toFilter(cond("surface", "gte", { value: "1", to: "1 000" }), attributes)).toEqual([">=", "surface", 1]);
+    });
+
+    it("garde l’espace d’un motif au bord d’un joker", () => {
+        const filter = ["*=", "nom", "Rue *"] as unknown as Filter;
+        expect(toFilter(toFilterTree(filter, attributes), attributes)).toEqual(filter);
+    });
+
+    it("écrit un nombre en notation exponentielle", () => {
+        expect(toFilter(cond("surface", "eq", { value: "1e-7" }), attributes)).toEqual(["==", "surface", 1e-7]);
+    });
+
+    it("écrit le 31/12/9999 d’un timestamp sans borne de fin", () => {
+        expect(toFilter(cond("maj", "eq", { value: "9999-12-31" }), attributes)).toEqual([">=", "maj", "9999-12-31"]);
+    });
+
     it("relit l’échappement LIKE", () => {
         expect(shape(toFilterTree(["*=", "nom", "*S!.A!*!!*"], attributes))).toEqual(shape(cond("nom", "contains", { value: "S.A*!" })));
     });
@@ -244,6 +263,9 @@ describe("filterErrors", () => {
         ["« entre » numérique sur un type inconnu", cond("forme", "between", { value: "9", to: "10" }), []],
         ["booléen inconnu", cond("actif", "eq", { value: "1" }), [{ field: "value", code: "boolean" }]],
         ["« entre » sur date inversé", cond("creation", "between", { value: "2024-02-01", to: "2024-01-01" }), [{ field: "to", code: "order" }]],
+        ["nombre en notation exponentielle", cond("surface", "eq", { value: "1e-7" }), []],
+        ["« entre » sur un type inconnu, hors nombres", cond("forme", "between", { value: "9:00", to: "17:00" }), []],
+        ["date impossible", cond("creation", "eq", { value: "2024-02-30" }), [{ field: "value", code: "date" }]],
         ["liste vide", cond("nom", "in"), [{ field: "values", code: "required" }]],
         ["liste à valeur invalide", cond("surface", "not_in", { values: ["1", "x"] }), [{ field: "values", code: "number" }]],
         ["groupe vide", newGroup("&&"), [{ field: "group", code: "empty" }]],
@@ -253,6 +275,12 @@ describe("filterErrors", () => {
     ])("%s", (_, tree, expected) => {
         expect(filterErrors(tree, attributes)).toMatchObject(expected);
         expect(filterErrors(tree, attributes)).toHaveLength(expected.length);
+    });
+
+    it("refuse la virgule décimale sur demande", () => {
+        const tree = cond("surface", "gte", { value: "1,000" });
+        expect(filterErrors(tree, attributes)).toEqual([]);
+        expect(filterErrors(tree, attributes, false)).toMatchObject([{ field: "value", code: "number" }]);
     });
 
     it("ne contrôle pas l’attribut quand la table n’est pas lue", () => {
