@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { validateSld } from "@/entrepot/pages/datasheet/ServiceForm/validateSld";
 import { convertToSld, type ConversionResult, writeTableSld } from "./convertToSld";
 import { sldParser } from "./parsers";
+import { type Filter } from "geostyler-style";
 
 import planOpacityQml from "./__fixtures__/plan-opacity.qml?raw";
 import lineQml from "./__fixtures__/line.qml?raw";
@@ -22,6 +23,8 @@ import inlineImageSld from "./__fixtures__/inline-image-1.1.0.sld?raw";
 import symbolsSld from "./__fixtures__/symbols-1.0.0.sld?raw";
 import textIconSld from "./__fixtures__/text-icon-1.0.0.sld?raw";
 import scalesSld from "./__fixtures__/scales-1.0.0.sld?raw";
+import likeWildcardsSld from "./__fixtures__/like-wildcards-1.1.0.sld?raw";
+import pluInFiltersQml from "./__fixtures__/plu-in-filters.qml?raw";
 
 const converted = (result: ConversionResult) => {
     if ("refusal" in result) throw new Error(`refused: ${JSON.stringify(result.refusal)}`);
@@ -115,17 +118,88 @@ describe("convertToSld", () => {
         expect(sld).toContain("<ogc:Literal>B</ogc:Literal>");
     });
 
-    it.each([
-        ["IN", "&quot;type&quot; IN ('A','C')"],
-        ["<>", "&quot;type&quot; &lt;&gt; 'X'"],
-        ["LIKE", "&quot;type&quot; LIKE 'A%'"],
-        ["une fonction inconnue", "regexp_match(&quot;type&quot;, 'A')"],
-    ])("retire et signale un filtre %s que geostyler lit sans pouvoir l’écrire", async (_, filter) => {
-        const qml = unreadableFilterQml.replace(`filter="&quot;surface&quot; ILIKE '%bois%'"`, `filter="${filter}"`);
+    it("retire et signale un filtre à fonction inconnue que geostyler lit sans pouvoir l’écrire", async () => {
+        const qml = unreadableFilterQml.replace(`filter="&quot;surface&quot; ILIKE '%bois%'"`, `filter="regexp_match(&quot;type&quot;, 'A')"`);
         const { sld, report } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
 
         expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Bois", key: "filter" }] });
         expect(sld).not.toMatch(/<Filter[^>]*\/>/);
+    });
+
+    describe("filtres QGIS traduits", () => {
+        const withFilter = (filter: string) => unreadableFilterQml.replace(`filter="&quot;surface&quot; ILIKE '%bois%'"`, `filter="${filter}"`);
+
+        it.each([
+            ["LIKE", "&quot;type&quot; LIKE '%S.A_'", ["*=", "type", "*S!.A."]],
+            ["NOT LIKE", "&quot;type&quot; NOT LIKE 'A%'", ["!", ["*=", "type", "A*"]]],
+            ["LIKE … ESCAPE", "&quot;type&quot; LIKE 'A#%%' ESCAPE '#'", ["*=", "type", "A%*"]],
+            ["LIKE échappé par \\", "&quot;type&quot; LIKE 'A\\_%'", ["*=", "type", "A_*"]],
+            ["IN", "&quot;type&quot; IN ('A','C')", ["||", ["==", "type", "A"], ["==", "type", "C"]]],
+            ["IN à une valeur", "&quot;type&quot; IN ('A')", ["==", "type", "A"]],
+            ["NOT IN", "&quot;type&quot; NOT IN ('A','C')", ["!", ["||", ["==", "type", "A"], ["==", "type", "C"]]]],
+            ["<>", "&quot;type&quot; &lt;&gt; 'X'", ["!=", "type", "X"]],
+            ["AND en chaîne", "a = 1 AND b = 2 AND c IN (3, 4)", ["&&", ["==", "a", 1], ["==", "b", 2], ["||", ["==", "c", 3], ["==", "c", 4]]]],
+            ["IS NOT NULL", "&quot;type&quot; IS NOT NULL", ["!", ["==", "type", null]]],
+            ["is not null sans guillemets", "type is not null AND b = 'IS NOT NULL'", ["&&", ["!", ["==", "type", null]], ["==", "b", "IS NOT NULL"]]],
+        ])("traduit et garde un filtre %s", async (_, filter, expected) => {
+            const { sld, style, report } = converted(await convertToSld(withFilter(filter), "qml", "troncon", "fr"));
+
+            expect(report.losses).toEqual([]);
+            expect(style.rules[0]).toMatchObject({ name: "Bois", filter: expected });
+            expect(validateSld(sld, "troncon")).toEqual([]);
+            expect(sld).not.toMatch(/<Filter[^>]*\/>/);
+        });
+
+        it("garde le filtre d’origine comme nom d’une règle sans libellé", async () => {
+            const qml = withFilter("&quot;type&quot; IS NOT NULL").replace(' label="Bois"', "");
+            const { style } = converted(await convertToSld(qml, "qml", "troncon", "fr"));
+
+            expect(style.rules[0].name).toBe('"type" IS NOT NULL');
+        });
+
+        it.each([
+            ["NOT BETWEEN", "&quot;type&quot; NOT BETWEEN 1 AND 3"],
+            ["IS NOT NULL non réécrit", "&quot;a&quot; + 1 IS NOT NULL"],
+        ])("retire et signale une règle %s, que le lecteur garderait avec le sens inverse", async (_, filter) => {
+            const { report } = converted(await convertToSld(withFilter(filter), "qml", "troncon", "fr"));
+
+            expect(report.losses).toEqual([{ rule: "Bois", key: "filter" }]);
+        });
+
+        it("garde les règles IN d’un QML PLU", async () => {
+            const { sld, style, report } = converted(await convertToSld(pluInFiltersQml, "qml", "prescription_lin", "fr"));
+
+            expect(report).toEqual({ sourceRules: 3, keptRules: 3, losses: [] });
+            expect(style.rules.map((rule) => rule.filter)).toEqual([
+                ["&&", ["==", "TYPEPSC", "07"], ["||", ...["00", "01", "02", "03"].map((value) => ["==", "STYPEPSC", value])]],
+                ["&&", ["==", "TYPEPSC", "07"], ["||", ["==", "STYPEPSC", "04"], ["==", "STYPEPSC", "05"]]],
+                ["&&", ["==", "TYPEPSC", "15"], ["==", "STYPEPSC", "00"]],
+            ]);
+            expect(validateSld(sld, "prescription_lin")).toEqual([]);
+            expect(sld).toContain("<ogc:Literal>00</ogc:Literal>");
+        });
+    });
+
+    describe("jokers LIKE d’un SLD", () => {
+        it("réécrit les jokers du fichier dans la syntaxe de geostyler et garde la syntaxe déjà écrite", async () => {
+            const { sld, style, report } = converted(await convertToSld(likeWildcardsSld, "sld", "troncon", "fr"));
+
+            expect(report.losses).toEqual([]);
+            expect(style.rules.map((rule) => rule.filter)).toEqual([
+                ["*=", "nom", "*S!.A%.!*"],
+                ["*=", "nom", "*a!.b!*."],
+            ]);
+            expect(sld).toContain('wildCard="*" singleChar="." escape="!"');
+        });
+
+        it("retire et signale un PropertyIsBetween à bornes non numériques", async () => {
+            const between =
+                "<ogc:Filter><ogc:PropertyIsBetween><ogc:PropertyName>date</ogc:PropertyName><ogc:LowerBoundary><ogc:Literal>2024-01-01</ogc:Literal></ogc:LowerBoundary><ogc:UpperBoundary><ogc:Literal>2024-12-31</ogc:Literal></ogc:UpperBoundary></ogc:PropertyIsBetween></ogc:Filter>";
+            const text = likeWildcardsSld.replace(/<ogc:Filter>[\s\S]*?<\/ogc:Filter>/, between);
+            const { report } = converted(await convertToSld(text, "sld", "troncon", "fr"));
+
+            expect(report).toMatchObject({ keptRules: 1, losses: [{ rule: "Export QGIS", key: "filter" }] });
+        });
     });
 
     it("retire et signale la catégorie « toutes les autres valeurs » et une catégorie masquée", async () => {
@@ -351,6 +425,13 @@ describe("littéraux des filtres", () => {
 });
 
 describe("writeTableSld", () => {
+    it("refuse d’écrire un filtre que geostyler écrirait vide", async () => {
+        const { style } = converted(await convertToSld(line11Sld, "sld", "troncon", "fr"));
+        const rule = { ...style.rules[0], filter: ["&&", ["==", "nature", "canal"]] as unknown as Filter };
+
+        await expect(writeTableSld({ ...style, rules: [rule] }, "troncon")).rejects.toThrow("Invalid filter");
+    });
+
     it("écrit le style rendu par la conversion, nommé comme la table, colonnes en minuscules", async () => {
         const { style } = converted(await convertToSld(line11Sld, "sld", "troncon", "fr"));
         const rule = { ...style.rules[0], filter: ["==", "NATURE", "canal"] as ["==", string, string] };
