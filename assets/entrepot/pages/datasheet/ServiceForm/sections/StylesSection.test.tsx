@@ -474,6 +474,20 @@ describe("StylesSection", () => {
                 expect(sld.indexOf("<ogc:PropertyName>b</ogc:PropertyName>")).toBeLessThan(sld.indexOf("<ogc:PropertyName>a</ogc:PropertyName>"));
             });
 
+            it("applique la règle dont le filtre importé, non modifié, ne passerait pas le contrôle", async () => {
+                const section = await renderSection(undefined, { troncon: { actif: "boolean" } });
+                const filter =
+                    "<ogc:Filter><ogc:PropertyIsEqualTo><ogc:PropertyName>actif</ogc:PropertyName><ogc:Literal>1</ogc:Literal></ogc:PropertyIsEqualTo></ogc:Filter>";
+                await section.select(new File([line11Sld.replace("<se:LineSymbolizer>", `${filter}<se:LineSymbolizer>`)], "troncon.sld"));
+                await section.editorOpened();
+                await section.click("styles.editor.edit");
+                await vi.waitFor(() => expect(document.body.querySelector(".ant-modal [data-symbol-id]")).not.toBeNull());
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+
+                expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).not.toBeNull();
+            });
+
             it("garde un filtre importé non affichable et le vide par « Remplacer »", async () => {
                 const section = await renderSection();
                 const filter =

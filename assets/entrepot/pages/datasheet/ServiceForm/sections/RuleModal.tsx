@@ -6,7 +6,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState
 import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
-import { useTranslation } from "@/i18n";
+import { useLang, useTranslation } from "@/i18n";
 import { filterErrors, type FilterTree, toFilter, toFilterTree } from "@/modules/Style/filters";
 import { scaleErrors, symbolKindOf } from "@/modules/Style/styleRules";
 import { previewSymbolizers, setProperty, symbolErrors, type TableAttributes } from "@/modules/Style/symbols";
@@ -44,6 +44,7 @@ const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
 /** modale « Modifier la règle » : nom, prévisualisation, symboles, filtres et échelle */
 export default function RuleModal({ open, rule, geometry, attributes, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
+    const { lang } = useLang();
     const { classes } = useStyles();
     const nameId = useId();
     const [activeTab, setActiveTab] = useState("symbols");
@@ -57,7 +58,8 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
     // erreurs par onglet, dans l’ordre des onglets
     const tabErrors = rule && {
         symbols: symbolErrors(rule.symbolizers, attributes),
-        filters: filterErrors(filterTree, attributes),
+        // un filtre importé non touché est enregistré tel quel : seul un attribut absent de la table bloque
+        filters: filterErrors(filterTree, attributes, lang === "fr").filter((error) => editedFilter || error.code === "unknown"),
         scale: scaleErrors(rule.scaleDenominator),
     };
     const shownErrors = submitted ? tabErrors : undefined;
