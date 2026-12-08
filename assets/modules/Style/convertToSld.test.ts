@@ -140,6 +140,12 @@ describe("convertToSld", () => {
             ["<>", "&quot;type&quot; &lt;&gt; 'X'", ["!=", "type", "X"]],
             ["AND en chaîne", "a = 1 AND b = 2 AND c IN (3, 4)", ["&&", ["==", "a", 1], ["==", "b", 2], ["||", ["==", "c", 3], ["==", "c", 4]]]],
             ["IS NOT NULL", "&quot;type&quot; IS NOT NULL", ["!", ["==", "type", null]]],
+            [
+                "IS NOT NULL avec une apostrophe dans un nom",
+                "&quot;l'eau&quot; IS NOT NULL AND &quot;x&quot; = 'y'",
+                ["&&", ["!", ["==", "l'eau", null]], ["==", "x", "y"]],
+            ],
+            ["IS NOT NULL dans un nom", "&quot;a IS NOT NULL&quot; = 'b'", ["==", "a IS NOT NULL", "b"]],
             ["is not null sans guillemets", "type is not null AND b = 'IS NOT NULL'", ["&&", ["!", ["==", "type", null]], ["==", "b", "IS NOT NULL"]]],
         ])("traduit et garde un filtre %s", async (_, filter, expected) => {
             const { sld, style, report } = converted(await convertToSld(withFilter(filter), "qml", "troncon", "fr"));

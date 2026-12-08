@@ -55,10 +55,27 @@ type RuleFlag = "else_rule" | "hidden" | "other_values" | "merged_category" | "f
 
 // --- filtres ---
 
-// parties d’un filtre QGIS hors des textes entre apostrophes
-const outsideStrings = (filter: string) => filter.split(/('(?:[^']|'')*')/).filter((_, i) => i % 2 === 0);
+// noms entre guillemets et textes entre apostrophes d’un filtre QGIS : une apostrophe dans un nom ne commence pas un texte
+const QUOTED = /("(?:[^"]|"")*"|'(?:[^']|'')*')/;
 
-const NOT_NULL = /("(?:[^"]|"")+"|[\p{L}_][\p{L}\p{N}_]*)\s+IS\s+NOT\s+NULL\b/giu;
+// parties d’un filtre QGIS hors des noms et des textes
+const outsideStrings = (filter: string) => filter.split(QUOTED).filter((_, i) => i % 2 === 0);
+
+const IS_NOT_NULL = /^\s+IS\s+NOT\s+NULL\b/i;
+const BARE_NOT_NULL = /(^|[^\p{L}\p{N}_])([\p{L}_][\p{L}\p{N}_]*)\s+IS\s+NOT\s+NULL\b/giu;
+
+/** « x IS NOT NULL » réécrit « NOT (x IS NULL) », nom entre guillemets ou non, hors textes */
+const rewriteNotNull = (filter: string): string => {
+    const parts = filter.split(QUOTED);
+    for (let i = 0; i < parts.length; i += 2) {
+        if (i > 0 && parts[i - 1].startsWith('"') && IS_NOT_NULL.test(parts[i])) {
+            parts[i - 1] = `NOT (${parts[i - 1]}`;
+            parts[i] = parts[i].replace(IS_NOT_NULL, " IS NULL)");
+        }
+        parts[i] = parts[i].replace(BARE_NOT_NULL, "$1NOT ($2 IS NULL)");
+    }
+    return parts.join("");
+};
 
 // shortcut: geostyler-cql-parser lit « x IS NOT NULL » comme « x IS NULL », réécrit avant lecture, à retirer quand il le lit ; nom d’une règle sans libellé (son filtre) rendu
 const rewriteQmlNotNull = (renderer: Element): { changed: boolean; names: Map<string, string> } => {
@@ -66,10 +83,7 @@ const rewriteQmlNotNull = (renderer: Element): { changed: boolean; names: Map<st
     const names = new Map<string, string>();
     renderer.querySelectorAll("rule[filter]").forEach((rule) => {
         const filter = rule.getAttribute("filter") ?? "";
-        const rewritten = filter
-            .split(/('(?:[^']|'')*')/)
-            .map((part, i) => (i % 2 ? part : part.replace(NOT_NULL, "NOT ($1 IS NULL)")))
-            .join("");
+        const rewritten = rewriteNotNull(filter);
         if (rewritten === filter) return;
         changed = true;
         rule.setAttribute("filter", rewritten);
