@@ -21,7 +21,8 @@ export type StyleLoss = { rule?: string } & (
               | "merged_category"
               | "opacity"
               | "unit"
-              | "scale";
+              | "scale"
+              | "nested_rule";
       }
     | { raw: string }
 );
@@ -224,6 +225,13 @@ const sldUnreadableScales = (doc: Document) =>
         )
     );
 
+// shortcut: geostyler-qgis-parser ne lit que les règles du premier niveau, les règles imbriquées sont signalées une à une, à revoir quand il les lit
+/** règles imbriquées visibles et dessinées, sous leur libellé ou leur filtre */
+const nestedQmlRules = (renderer: Element): (string | undefined)[] =>
+    Array.from(renderer.querySelectorAll(":scope > rules > rule rule[symbol]"))
+        .filter((rule) => !rule.closest('rule[checkstate="0"]'))
+        .map((rule) => (rule.getAttribute("label") || rule.getAttribute("filter")) ?? undefined);
+
 // règles dessinées par QGIS : règles affichées avec un symbole à toute profondeur, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
 const countQmlRules = (renderer: Element): number | undefined => {
     switch (renderer.getAttribute("type")) {
@@ -393,6 +401,8 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     // geostyler lirait les règles de toutes les couches et de tous les styles en un seul, et ne lit pas une UserLayer
     const count = (name: string) => doc.getElementsByTagNameNS("*", name).length;
     if (format === "sld" && (count("NamedLayer") !== 1 || count("UserLayer") !== 0 || count("UserStyle") !== 1)) return { refusal: { code: "sld_layers" } };
+    // noms lus avant la réécriture des filtres
+    const nested = renderer?.getAttribute("type") === "RuleRenderer" ? nestedQmlRules(renderer) : [];
     const negations = renderer ? rewriteQmlNegations(renderer) : undefined;
     const rewritten = negations?.changed || (format === "sld" && rewriteSldLikes(doc));
     const source = rewritten ? new XMLSerializer().serializeToString(doc) : text;
@@ -414,7 +424,7 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     if (read.errors?.length) return readRefusal(format, read.errors);
     if (!read.output) return failed(read);
 
-    const losses: StyleLoss[] = [];
+    const losses: StyleLoss[] = nested.map((rule) => ({ rule, key: "nested_rule" }));
     const unreadableScales = format === "sld" ? sldUnreadableScales(doc) : new Set<number>();
     const translated =
         format === "qml"

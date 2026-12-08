@@ -100,6 +100,7 @@ const { i18n } = declareComponentKeys<
     | "styles.loss.opacity"
     | "styles.loss.unit"
     | "styles.loss.scale"
+    | "styles.loss.nested_rule"
     | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
     | "styles.refusal.too_large"
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
@@ -479,6 +480,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.loss.unit":
         "tailles en millimètres, en points ou en unités de carte écrites telles quelles en pixels : les traits et symboles peuvent changer de taille.",
     "styles.loss.scale": "échelle illisible retirée.",
+    "styles.loss.nested_rule": "règle imbriquée dans une autre règle non prise en charge par la conversion, retirée.",
     "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
     "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
@@ -861,6 +863,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.loss.opacity": "fill transparency lost, the fill will be opaque.",
     "styles.loss.unit": "sizes in millimetres, points or map units written as is in pixels: lines and symbols may change size.",
     "styles.loss.scale": "unreadable scale removed.",
+    "styles.loss.nested_rule": "rule nested in another rule not supported by the conversion, removed.",
     "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
     "styles.refusal.too_large": "The file exceeds 5 MB.",
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,

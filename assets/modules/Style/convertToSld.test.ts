@@ -194,6 +194,35 @@ describe("convertToSld", () => {
         });
     });
 
+    describe("règles QGIS imbriquées", () => {
+        // règle « Bois » placée sous une règle parente sans symbole
+        const nested = (parent: string) =>
+            unreadableFilterQml.replace(
+                `<rule key="a" filter="&quot;surface&quot; ILIKE '%bois%'" label="Bois" symbol="0"/>`,
+                `<rule key="p" label="Parent"${parent}><rule key="a" filter="&quot;type&quot; = 'A'" label="Bois" symbol="0"/><rule key="c" filter="&quot;type&quot; = 'C'" symbol="0"/></rule>`
+            );
+
+        it("signale chaque règle imbriquée, que le lecteur ignore, sous son libellé ou son filtre", async () => {
+            const { style, report } = converted(await convertToSld(nested(""), "qml", "troncon", "fr"));
+
+            expect(style.rules.map((rule) => rule.name)).toEqual(["Type B"]);
+            expect(report).toEqual({
+                sourceRules: 3,
+                keptRules: 1,
+                losses: [
+                    { rule: "Bois", key: "nested_rule" },
+                    { rule: "\"type\" = 'C'", key: "nested_rule" },
+                ],
+            });
+        });
+
+        it("ne signale pas une règle imbriquée masquée dans QGIS", async () => {
+            const { report } = converted(await convertToSld(nested(' checkstate="0"'), "qml", "troncon", "fr"));
+
+            expect(report.losses).toEqual([]);
+        });
+    });
+
     describe("jokers LIKE d’un SLD", () => {
         it("réécrit les jokers du fichier dans la syntaxe de geostyler et garde la syntaxe déjà écrite", async () => {
             const { sld, style, report } = converted(await convertToSld(likeWildcardsSld, "sld", "troncon", "fr"));
@@ -265,7 +294,11 @@ describe("convertToSld", () => {
 
         expect(report).toEqual({ sourceRules: 1, keptRules: 1, losses: [] });
         const withChildSymbol = parent.replace('label="Enfant"', 'label="Enfant" symbol="0"');
-        expect(converted(await convertToSld(withChildSymbol, "qml", "troncon", "fr")).report).toEqual({ sourceRules: 2, keptRules: 1, losses: [] });
+        expect(converted(await convertToSld(withChildSymbol, "qml", "troncon", "fr")).report).toEqual({
+            sourceRules: 2,
+            keptRules: 1,
+            losses: [{ rule: "Enfant", key: "nested_rule" }],
+        });
     });
 
     it("donne les pertes connues quand aucun symbole ne reste", async () => {
@@ -389,10 +422,16 @@ describe("convertToSld", () => {
         });
     });
 
-    it("refuse un fichier sans aucun symbole convertible", async () => {
-        vi.spyOn(console, "warn").mockImplementation(() => undefined);
-
-        expect(await convertToSld(nestedRulesQml, "qml", "zone_urba", "fr")).toEqual({ refusal: { code: "failed" } });
+    it("refuse un fichier dont toutes les règles sont imbriquées en les nommant", async () => {
+        expect(await convertToSld(nestedRulesQml, "qml", "zone_urba", "fr")).toEqual({
+            refusal: {
+                code: "nothing_left",
+                losses: [
+                    { rule: "U - zone urbaine", key: "nested_rule" },
+                    { rule: "U - zone urbaine", key: "nested_rule" },
+                ],
+            },
+        });
     });
 
     it("refuse un fichier qui n’est pas du XML", async () => {
