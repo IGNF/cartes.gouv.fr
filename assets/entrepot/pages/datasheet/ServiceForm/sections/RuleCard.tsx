@@ -1,25 +1,13 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import Button from "@codegouvfr/react-dsfr/Button";
 import { Renderer } from "geostyler";
-import { CqlParser } from "geostyler-cql-parser";
 import { type Rule } from "geostyler-style";
 import { tss } from "tss-react";
 
 import { moveOnArrowKey } from "@/hooks/useDragReorder";
 import { useLang, useTranslation } from "@/i18n";
+import { filterText } from "@/modules/Style/filters";
 import { previewSymbolizers } from "@/modules/Style/symbols";
-
-const cqlParser = new CqlParser();
-
-// le lecteur CQL rend le filtre tel quel quand il ne sait pas l’écrire
-const filterText = (filter: Rule["filter"]): string | undefined => {
-    try {
-        const cql = filter && cqlParser.write(filter);
-        return typeof cql === "string" ? cql : undefined;
-    } catch {
-        return undefined;
-    }
-};
 
 type RuleCardProps = {
     rule: Rule;

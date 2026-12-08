@@ -29,6 +29,14 @@ export function getDragOffset(index: number, { from, to, dy, heights }: DragReor
     return 0;
 }
 
+// Rang de la ligne saisie par sa poignée, -1 sinon ; une poignée d’une liste imbriquée marquée `[data-drag-list]` revient à cette liste
+export function dragRowIndex(container: HTMLElement, target: HTMLElement) {
+    const handle = target.closest("[data-drag-handle]");
+    const list = handle?.closest("[data-drag-list]");
+    if (!handle || (list && list !== container)) return -1;
+    return Array.from(container.children).findIndex((row) => row.contains(handle));
+}
+
 // Réordonne les enfants directs du conteneur `ref`, saisis par un élément `[data-drag-handle]`
 export function useDragReorder(count: number, onReorder: (from: number, to: number) => void) {
     const [state, setState] = useState<DragReorderState | null>(null);
@@ -44,9 +52,8 @@ export function useDragReorder(count: number, onReorder: (from: number, to: numb
         ({ first, last, canceled, movement, event, cancel }) => {
             if (first) {
                 const container = event.currentTarget as HTMLElement;
-                const handle = (event.target as HTMLElement).closest("[data-drag-handle]");
                 const rows = Array.from(container.children);
-                const from = handle ? rows.findIndex((row) => row.contains(handle)) : -1;
+                const from = dragRowIndex(container, event.target as HTMLElement);
                 if (from === -1) {
                     cancel();
                     return;

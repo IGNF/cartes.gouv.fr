@@ -1,0 +1,262 @@
+import { type Filter, isFilter } from "geostyler-style";
+import { describe, expect, it } from "vitest";
+
+import {
+    duplicateNode,
+    type FilterNode,
+    filterErrors,
+    type FilterTree,
+    newCondition,
+    newGroup,
+    operatorsFor,
+    setAttribute,
+    toFilter,
+    toFilterTree,
+} from "./filters";
+import { type TableAttributes } from "./symbols";
+
+const attributes: TableAttributes = { nom: "text", surface: "number", creation: "date", maj: "datetime", actif: "boolean", forme: "other" };
+
+// arbre sans identifiants, pour comparer les formes
+const shape = (tree: FilterTree): unknown =>
+    tree &&
+    (tree.kind === "readonly"
+        ? tree
+        : tree.kind === "condition"
+          ? (({ id: _id, ...rest }) => rest)(tree)
+          : { combinator: tree.combinator, not: tree.not, children: tree.children.map(shape) });
+
+const cond = (attribute: string, operator: FilterNode extends never ? never : Parameters<typeof setAttribute>[0]["operator"], fields: object = {}) => ({
+    ...newCondition(),
+    attribute,
+    operator,
+    ...fields,
+});
+
+describe("toFilter et toFilterTree", () => {
+    it.each<[string, ReturnType<typeof cond>, unknown]>([
+        ["égal à", cond("nom", "eq", { value: "12" }), ["==", "nom", "12"]],
+        ["égal à (nombre, virgule)", cond("surface", "eq", { value: "3,14" }), ["==", "surface", 3.14]],
+        ["différent de", cond("surface", "ne", { value: "10" }), ["!=", "surface", 10]],
+        ["supérieur à", cond("surface", "gte", { value: "1" }), [">=", "surface", 1]],
+        ["inférieur à", cond("surface", "lte", { value: "1" }), ["<=", "surface", 1]],
+        ["strictement supérieur à", cond("surface", "gt", { value: "1" }), [">", "surface", 1]],
+        ["strictement inférieur à", cond("surface", "lt", { value: "1" }), ["<", "surface", 1]],
+        ["contient", cond("nom", "contains", { value: "S.A*!" }), ["*=", "nom", "*S!.A!*!!*"]],
+        ["commence par", cond("nom", "starts", { value: "Font" }), ["*=", "nom", "Font*"]],
+        ["finit par", cond("nom", "ends", { value: "aine" }), ["*=", "nom", "*aine"]],
+        ["ne contient pas", cond("nom", "not_contains", { value: "x" }), ["!", ["*=", "nom", "*x*"]]],
+        ["ne commence pas par", cond("nom", "not_starts", { value: "x" }), ["!", ["*=", "nom", "x*"]]],
+        ["ne finit pas par", cond("nom", "not_ends", { value: "x" }), ["!", ["*=", "nom", "*x"]]],
+        ["fait partie de", cond("nom", "in", { values: ["a", "b"] }), ["||", ["==", "nom", "a"], ["==", "nom", "b"]]],
+        ["ne fait pas partie de", cond("nom", "not_in", { values: ["a", "b"] }), ["!", ["||", ["==", "nom", "a"], ["==", "nom", "b"]]]],
+        ["est nul", cond("nom", "null"), ["==", "nom", null]],
+        ["n’est pas nul", cond("nom", "not_null"), ["!", ["==", "nom", null]]],
+        ["entre (nombre)", cond("surface", "between", { value: "3", to: "5" }), ["<=x<=", "surface", 3, 5]],
+        [
+            "entre (date)",
+            cond("creation", "between", { value: "2024-01-01", to: "2024-01-31" }),
+            ["&&", [">=", "creation", "2024-01-01"], ["<=", "creation", "2024-01-31"]],
+        ],
+        [
+            "entre (timestamp)",
+            cond("maj", "between", { value: "2024-01-01", to: "2024-01-31" }),
+            ["&&", [">=", "maj", "2024-01-01"], ["<", "maj", "2024-02-01"]],
+        ],
+        ["égal à (timestamp)", cond("maj", "eq", { value: "2024-12-31" }), ["&&", [">=", "maj", "2024-12-31"], ["<", "maj", "2025-01-01"]]],
+        ["différent de (timestamp)", cond("maj", "ne", { value: "2024-03-30" }), ["!", ["&&", [">=", "maj", "2024-03-30"], ["<", "maj", "2024-03-31"]]]],
+        ["égal à (booléen)", cond("actif", "eq", { value: "true" }), ["==", "actif", true]],
+        ["différent de (booléen faux)", cond("actif", "ne", { value: "false" }), ["!=", "actif", false]],
+        ["égal à (date)", cond("creation", "eq", { value: "2024-01-31" }), ["==", "creation", "2024-01-31"]],
+        ["égal à (« 12 » sur un texte)", cond("nom", "eq", { value: " 12 " }), ["==", "nom", "12"]],
+    ])("%s : écrit et relu", (_, condition, filter) => {
+        const written = toFilter(condition, attributes);
+        expect(written).toEqual(filter);
+        expect(isFilter(written)).toBe(true);
+        const { value, to, values } = condition;
+        // relu sous la forme saisie, valeurs en texte
+        expect(shape(toFilterTree(written, attributes))).toEqual(
+            shape({ ...condition, value: value.trim().replace(",", condition.attribute === "surface" ? "." : ","), to, values })
+        );
+    });
+
+    it("écrit « fait partie de » à une seule valeur en « égal à », et son contraire en « différent de », relus ainsi", () => {
+        const written = toFilter(cond("surface", "in", { values: ["2"] }), attributes);
+        expect(written).toEqual(["==", "surface", 2]);
+        expect(shape(toFilterTree(written, attributes))).toEqual(shape(cond("surface", "eq", { value: "2" })));
+        const negated = toFilter(cond("nom", "not_in", { values: ["a"] }), attributes);
+        expect(negated).toEqual(["!", ["==", "nom", "a"]]);
+        expect(shape(toFilterTree(negated, attributes))).toEqual(shape(cond("nom", "ne", { value: "a" })));
+    });
+
+    it("écrit un groupe à un seul élément comme l’élément seul, avec ou sans « NON »", () => {
+        const group = newGroup("&&", [cond("nom", "eq", { value: "a" })]);
+        expect(toFilter(group, attributes)).toEqual(["==", "nom", "a"]);
+        expect(toFilter({ ...group, not: true }, attributes)).toEqual(["!", ["==", "nom", "a"]]);
+    });
+
+    it.each([
+        ["nombre invalide", cond("surface", "eq", { value: "abc" })],
+        ["date et heure importée", cond("maj", "eq", { value: "2013-03-15T17:03:04Z" })],
+        ["booléen inconnu", cond("actif", "eq", { value: "1" })],
+    ])("n’écrit pas une valeur invalide : %s", (_, condition) => {
+        expect(toFilter(condition, attributes)).toBeUndefined();
+    });
+
+    it("relit un « NON » autour d’un groupe en groupe « NON »", () => {
+        const tree = toFilterTree(["!", ["&&", ["==", "nom", "a"], ["==", "surface", "1"]]] as unknown as Filter, attributes);
+        expect(tree).toMatchObject({ kind: "group", combinator: "&&", not: true });
+    });
+
+    it("replie une liste sans tenir compte de la casse des noms", () => {
+        expect(shape(toFilterTree(["||", ["==", "NOM", "a"], ["==", "nom", "b"]] as unknown as Filter, attributes))).toEqual(
+            shape(cond("NOM", "in", { values: ["a", "b"] }))
+        );
+    });
+
+    it("n’écrit ni groupe vide ni condition incomplète", () => {
+        expect(toFilter(newGroup("||"), attributes)).toBeUndefined();
+        expect(toFilter(newGroup("||", [newCondition(), cond("nom", "eq", { value: "a" })]), attributes)).toEqual(["==", "nom", "a"]);
+        expect(toFilter(undefined)).toBeUndefined();
+    });
+
+    it("garde un groupe à trois niveaux et son « NON »", () => {
+        const filter: Filter = ["&&", ["==", "a", "1"], ["!", ["||", ["==", "b", null], ["&&", ["!=", "c", "x"], ["==", "d", "y"]]]]] as unknown as Filter;
+        const tree = toFilterTree(filter, attributes);
+        expect(shape(tree)).toEqual({
+            combinator: "&&",
+            not: false,
+            children: [
+                shape(cond("a", "eq", { value: "1" })),
+                {
+                    combinator: "||",
+                    not: true,
+                    children: [
+                        shape(cond("b", "null")),
+                        { combinator: "&&", not: false, children: [shape(cond("c", "ne", { value: "x" })), shape(cond("d", "eq", { value: "y" }))] },
+                    ],
+                },
+            ],
+        });
+        expect(toFilter(tree, attributes)).toEqual(filter);
+    });
+
+    it.each<[string, unknown, ReturnType<typeof cond>]>([
+        ["« ou » d’égalités sur un attribut", ["||", ["==", "nom", "a"], ["==", "nom", "b"]], cond("nom", "in", { values: ["a", "b"] })],
+        ["« et » de différences sur un attribut", ["&&", ["!=", "nom", "a"], ["!=", "nom", "b"]], cond("nom", "not_in", { values: ["a", "b"] })],
+        ["« NON » autour d’un « contient »", ["!", ["*=", "nom", "*x*"]], cond("nom", "not_contains", { value: "x" })],
+        ["« NON » autour d’un « est nul »", ["!", ["==", "nom", null]], cond("nom", "not_null")],
+        ["« NON » autour d’un « égal à »", ["!", ["==", "nom", "a"]], cond("nom", "ne", { value: "a" })],
+        [
+            "« et » de ≥ et ≤ sur une date",
+            ["&&", [">=", "creation", "2024-01-01"], ["<=", "creation", "2024-02-01"]],
+            cond("creation", "between", { value: "2024-01-01", to: "2024-02-01" }),
+        ],
+        ["littéral numérique", ["==", "surface", 10.5], cond("surface", "eq", { value: "10.5" })],
+    ])("reconnaît %s", (_, filter, expected) => {
+        expect(shape(toFilterTree(filter as Filter, attributes))).toEqual(shape(expected));
+    });
+
+    it("garde « NON » autour d’une condition sans négatif en groupe à un élément", () => {
+        const tree = toFilterTree(["!", ["<=x<=", "surface", 1, 2]] as unknown as Filter, attributes);
+        expect(shape(tree)).toEqual({ combinator: "&&", not: true, children: [shape(cond("surface", "between", { value: "1", to: "2" }))] });
+    });
+
+    it("ne replie pas un « ou » d’égalités dont l’une est à nul", () => {
+        const tree = toFilterTree(["||", ["==", "nom", null], ["==", "nom", "a"]] as unknown as Filter, attributes);
+        expect(tree).toMatchObject({ kind: "group", combinator: "||" });
+    });
+
+    it.each([
+        ["joker au milieu", ["*=", "nom", "a*b"]],
+        ["point non échappé", ["*=", "nom", "*a.b*"]],
+        ["sans joker", ["*=", "nom", "abc"]],
+        ["joker seul", ["*=", "nom", "*"]],
+        ["fonction", ["==", ["strToLowerCase", "nom"], "a"]],
+        ["deux attributs", ["==", "nom", ["property", "autre"]]],
+    ])("garde en lecture un filtre non affichable : %s", (_, filter) => {
+        expect(toFilterTree(filter as unknown as Filter, attributes)).toEqual({ kind: "readonly", filter });
+    });
+
+    it("relit l’échappement LIKE", () => {
+        expect(shape(toFilterTree(["*=", "nom", "*S!.A!*!!*"], attributes))).toEqual(shape(cond("nom", "contains", { value: "S.A*!" })));
+    });
+
+    it("rend tel quel un filtre non affichable", () => {
+        const filter = ["==", ["strToLowerCase", "nom"], "a"] as unknown as Filter;
+        expect(toFilter(toFilterTree(filter, attributes), attributes)).toBe(filter);
+    });
+
+    it("produit des filtres valides pour tout arbre complet", () => {
+        const tree = newGroup("||", [
+            cond("nom", "in", { values: ["a"] }),
+            {
+                ...newGroup("&&", [
+                    cond("maj", "between", { value: "2024-01-01", to: "2024-01-01" }),
+                    cond("creation", "between", { value: "2024-01-01", to: "2024-01-02" }),
+                ]),
+                not: true,
+            },
+            newGroup("&&", [cond("actif", "ne", { value: "false" })]),
+        ]);
+        expect(isFilter(toFilter(tree, attributes))).toBe(true);
+    });
+});
+
+describe("attributs et opérateurs", () => {
+    it("retrouve le type d’un attribut sans casse", () => {
+        expect(shape(toFilterTree(["&&", [">=", "MAJ", "2024-01-01"], ["<", "MAJ", "2024-01-02"]], attributes))).toEqual(
+            shape(cond("MAJ", "eq", { value: "2024-01-01" }))
+        );
+    });
+
+    it("propose les opérateurs selon le type", () => {
+        expect(operatorsFor("text")).not.toContain("between");
+        expect(operatorsFor("number")).not.toContain("contains");
+        expect(operatorsFor("datetime")).not.toContain("in");
+        expect(operatorsFor("datetime")).not.toContain("not_in");
+        expect(operatorsFor("boolean")).toEqual(["eq", "ne", "null", "not_null"]);
+        expect(operatorsFor("other")).toHaveLength(17);
+    });
+
+    it("repasse à « égal à » un opérateur devenu incompatible et garde la valeur", () => {
+        const condition = cond("nom", "contains", { value: "12" });
+        expect(setAttribute(condition, "surface", attributes)).toMatchObject({ attribute: "surface", operator: "eq", value: "12" });
+        expect(setAttribute(condition, "forme", attributes)).toMatchObject({ operator: "contains" });
+    });
+
+    it("donne des identifiants neufs à une copie de groupe", () => {
+        const group = newGroup("&&", [cond("nom", "eq", { value: "a" })]);
+        const copy = duplicateNode(group);
+        expect(copy.id).not.toBe(group.id);
+        expect(copy.kind === "group" && copy.children[0].id).not.toBe(group.children[0].id);
+    });
+});
+
+describe("filterErrors", () => {
+    it.each<[string, FilterTree, unknown[]]>([
+        ["condition sans attribut", newCondition(), [{ field: "attribute", code: "required" }]],
+        ["valeur vide", cond("nom", "eq", { value: " " }), [{ field: "value", code: "required" }]],
+        ["« est nul » sans valeur", cond("nom", "null"), []],
+        ["nombre invalide", cond("surface", "eq", { value: "1 000" }), [{ field: "value", code: "number" }]],
+        ["date invalide", cond("creation", "eq", { value: "2024-02-30x" }), [{ field: "value", code: "date" }]],
+        ["« entre » inversé", cond("surface", "between", { value: "10", to: "9,5" }), [{ field: "to", code: "order" }]],
+        ["« entre » numérique sur un type inconnu", cond("forme", "between", { value: "9", to: "10" }), []],
+        ["booléen inconnu", cond("actif", "eq", { value: "1" }), [{ field: "value", code: "boolean" }]],
+        ["« entre » sur date inversé", cond("creation", "between", { value: "2024-02-01", to: "2024-01-01" }), [{ field: "to", code: "order" }]],
+        ["liste vide", cond("nom", "in"), [{ field: "values", code: "required" }]],
+        ["liste à valeur invalide", cond("surface", "not_in", { values: ["1", "x"] }), [{ field: "values", code: "number" }]],
+        ["groupe vide", newGroup("&&"), [{ field: "group", code: "empty" }]],
+        ["attribut absent de la table", cond("inconnu", "eq", { value: "a" }), [{ field: "attribute", code: "unknown", name: "inconnu" }]],
+        ["attribut en majuscules", cond("NOM", "eq", { value: "a" }), []],
+        ["filtre non affichable", { kind: "readonly", filter: ["==", "x", "y"] }, []],
+    ])("%s", (_, tree, expected) => {
+        expect(filterErrors(tree, attributes)).toMatchObject(expected);
+        expect(filterErrors(tree, attributes)).toHaveLength(expected.length);
+    });
+
+    it("ne contrôle pas l’attribut quand la table n’est pas lue", () => {
+        expect(filterErrors(cond("inconnu", "eq", { value: "a" }))).toEqual([]);
+        expect(filterErrors(toFilterTree(["<=x<=", "x", 9, 10] as unknown as Filter))).toEqual([]);
+    });
+});

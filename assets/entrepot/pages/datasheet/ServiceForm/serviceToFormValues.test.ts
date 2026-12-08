@@ -307,6 +307,8 @@ describe("tableAttributes", () => {
                             nom: "character varying(254)",
                             geom: "geometry(MultiPolygon,2154)",
                             maj: "timestamp without time zone",
+                            creation: "date",
+                            heure: "time without time zone",
                             actif: "boolean",
                             forme: "bytea",
                         },
@@ -320,10 +322,10 @@ describe("tableAttributes", () => {
         } as unknown as VectorDb;
         const attributes = tableAttributes(vectorDb);
         expect(attributes).toEqual({
-            parcelles: { actif: "boolean", forme: "other", maj: "date", nom: "text", surface: "number" },
+            parcelles: { actif: "boolean", creation: "date", forme: "other", heure: "other", maj: "datetime", nom: "text", surface: "number" },
             sans_cle: { id: "number" },
         });
-        expect(Object.keys(attributes.parcelles)).toEqual(["actif", "forme", "maj", "nom", "surface"]);
+        expect(Object.keys(attributes.parcelles)).toEqual(["actif", "creation", "forme", "heure", "maj", "nom", "surface"]);
         expect(tableAttributes(undefined)).toEqual({});
     });
 });

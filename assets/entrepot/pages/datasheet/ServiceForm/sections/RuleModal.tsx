@@ -2,13 +2,15 @@ import { fr } from "@codegouvfr/react-dsfr";
 import { Button, ConfigProvider, Input, Modal, Tabs } from "antd";
 import { GeoStylerContext, locale, Renderer } from "geostyler";
 import { type Rule } from "geostyler-style";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { tss } from "tss-react";
 
 import DsfrAntdConfig from "@/components/Provider/DsfrAntdConfig";
 import { useTranslation } from "@/i18n";
+import { filterErrors, type FilterTree, toFilter, toFilterTree } from "@/modules/Style/filters";
 import { scaleErrors, symbolKindOf } from "@/modules/Style/styleRules";
 import { previewSymbolizers, setProperty, symbolErrors, type TableAttributes } from "@/modules/Style/symbols";
+import FiltersTab from "./filters/FiltersTab";
 import ScaleTab from "./ScaleTab";
 import SymbolsTab from "./symbols/SymbolsTab";
 
@@ -39,7 +41,7 @@ const onEscape = (event: KeyboardEvent<HTMLElement>, onClose: () => void) => {
     trigger.focus();
 };
 
-/** modale « Modifier la règle » : nom, prévisualisation, symboles et échelle ; onglet « Filtres » rempli par la tranche suivante */
+/** modale « Modifier la règle » : nom, prévisualisation, symboles, filtres et échelle */
 export default function RuleModal({ open, rule, geometry, attributes, onChange, onApply, onClose }: RuleModalProps) {
     const { t } = useTranslation("ServiceForm");
     const { classes } = useStyles();
@@ -48,20 +50,34 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
     // erreurs montrées après un premier « Appliquer » refusé
     const [submitted, setSubmitted] = useState(false);
     const [focusRequest, setFocusRequest] = useState(0);
+    // arbre du panneau « Filtres » : il garde les éléments incomplets, que le filtre geostyler ne peut pas porter ; non touché, le filtre garde son objet d’origine
+    const [editedFilter, setEditedFilter] = useState<{ tree: FilterTree }>();
+    const importedTree = useMemo(() => toFilterTree(rule?.filter, attributes), [rule?.filter, attributes]);
+    const filterTree = editedFilter ? editedFilter.tree : importedTree;
     // erreurs par onglet, dans l’ordre des onglets
-    const tabErrors = rule && { symbols: symbolErrors(rule.symbolizers, attributes), scale: scaleErrors(rule.scaleDenominator) };
+    const tabErrors = rule && {
+        symbols: symbolErrors(rule.symbolizers, attributes),
+        filters: filterErrors(filterTree, attributes),
+        scale: scaleErrors(rule.scaleDenominator),
+    };
     const shownErrors = submitted ? tabErrors : undefined;
 
     // premier champ en erreur de l’onglet affiché ; un champ quitté en erreur peut rester dans un autre onglet
     useEffect(() => {
         if (!focusRequest) return;
         // le panneau d’un onglet qu’on vient d’afficher reste masqué jusqu’au rendu suivant
-        const timer = setTimeout(() => document.querySelector<HTMLElement>('.ant-modal .ant-tabs-tabpane-active [aria-invalid="true"]')?.focus());
+        // champs seulement : une liste antd porte aussi aria-invalid sur son enveloppe ; un groupe vide porte son erreur sur son bouton « Ajouter une condition »
+        const timer = setTimeout(() =>
+            document
+                .querySelector<HTMLElement>('.ant-modal .ant-tabs-tabpane-active :is(input, textarea, button):is([aria-invalid="true"], [data-invalid="true"])')
+                ?.focus()
+        );
         return () => clearTimeout(timer);
     }, [focusRequest]);
 
     const close = () => {
         setSubmitted(false);
+        setEditedFilter(undefined);
         setActiveTab("symbols");
         onClose();
     };
@@ -135,7 +151,21 @@ export default function RuleModal({ open, rule, geometry, attributes, onChange, 
                                                 />
                                             ),
                                         },
-                                        { key: "filters", label: t("styles.rule_modal.filters"), children: tabContent(null) },
+                                        {
+                                            key: "filters",
+                                            label: t("styles.rule_modal.filters"),
+                                            children: tabContent(
+                                                <FiltersTab
+                                                    tree={filterTree}
+                                                    attributes={attributes}
+                                                    errors={shownErrors?.filters}
+                                                    onTreeChange={(tree) => {
+                                                        setEditedFilter({ tree });
+                                                        onChange(setProperty(rule, "filter", toFilter(tree, attributes)));
+                                                    }}
+                                                />
+                                            ),
+                                        },
                                         {
                                             key: "scale",
                                             label: t("styles.rule_modal.scale"),
