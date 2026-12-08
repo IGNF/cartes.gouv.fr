@@ -147,6 +147,13 @@ describe("convertToSld", () => {
             ],
             ["IS NOT NULL dans un nom", "&quot;a IS NOT NULL&quot; = 'b'", ["==", "a IS NOT NULL", "b"]],
             ["is not null sans guillemets", "type is not null AND b = 'IS NOT NULL'", ["&&", ["!", ["==", "type", null]], ["==", "b", "IS NOT NULL"]]],
+            ["NOT BETWEEN", "&quot;type&quot; NOT BETWEEN 1 AND 3", ["!", ["<=x<=", "type", 1, 3]]],
+            [
+                "not between sans guillemets, borne décimale",
+                "type not between 1.5 AND 3 AND b = 'x NOT BETWEEN 1 AND 2'",
+                ["&&", ["!", ["<=x<=", "type", 1.5, 3]], ["==", "b", "x NOT BETWEEN 1 AND 2"]],
+            ],
+            ["NOT BETWEEN avec une apostrophe dans un nom", "&quot;l'eau&quot; NOT BETWEEN 1 AND 3", ["!", ["<=x<=", "l'eau", 1, 3]]],
         ])("traduit et garde un filtre %s", async (_, filter, expected) => {
             const { sld, style, report } = converted(await convertToSld(withFilter(filter), "qml", "troncon", "fr"));
 
@@ -164,7 +171,8 @@ describe("convertToSld", () => {
         });
 
         it.each([
-            ["NOT BETWEEN", "&quot;type&quot; NOT BETWEEN 1 AND 3"],
+            ["NOT BETWEEN non réécrit", "&quot;type&quot; NOT BETWEEN 1 + 1 AND 3"],
+            ["NOT BETWEEN à borne haute calculée", "&quot;type&quot; NOT BETWEEN 1 AND 3 + 1"],
             ["IS NOT NULL non réécrit", "&quot;a&quot; + 1 IS NOT NULL"],
         ])("retire et signale une règle %s, que le lecteur garderait avec le sens inverse", async (_, filter) => {
             const { report } = converted(await convertToSld(withFilter(filter), "qml", "troncon", "fr"));

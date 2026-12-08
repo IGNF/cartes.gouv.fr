@@ -77,13 +77,21 @@ const rewriteNotNull = (filter: string): string => {
     return parts.join("");
 };
 
-// shortcut: geostyler-cql-parser lit « x IS NOT NULL » comme « x IS NULL », réécrit avant lecture, à retirer quand il le lit ; nom d’une règle sans libellé (son filtre) rendu
-const rewriteQmlNotNull = (renderer: Element): { changed: boolean; names: Map<string, string> } => {
+// textes passés tels quels, puis « nom NOT BETWEEN borne AND borne » à bornes littérales non suivies d’un calcul, puis noms entre guillemets passés tels quels
+const NOT_BETWEEN =
+    /('(?:[^']|'')*')|("(?:[^"]|"")*"|(?<![\p{L}\p{N}_])[\p{L}_][\p{L}\p{N}_]*)\s+NOT\s+BETWEEN\s+('(?:[^']|'')*'|-?\d+(?:\.\d+)?)\s+AND\s+('(?:[^']|'')*'|-?\d+(?:\.\d+)?)(?=\s*(?:$|\)|AND\b|OR\b))|("(?:[^"]|"")*")/giu;
+
+/** « x NOT BETWEEN a AND b » réécrit « NOT (x BETWEEN a AND b) » ; une borne calculée reste telle quelle (perte `filter`) */
+const rewriteNotBetween = (filter: string): string =>
+    filter.replace(NOT_BETWEEN, (match, _text, name, from, to) => (name ? `NOT (${name} BETWEEN ${from} AND ${to})` : match));
+
+// shortcut: geostyler-cql-parser lit « x IS NOT NULL » comme « x IS NULL » et perd le NOT de « NOT BETWEEN », réécrits avant lecture, à retirer quand il les lit ; nom d’une règle sans libellé (son filtre) rendu
+const rewriteQmlNegations = (renderer: Element): { changed: boolean; names: Map<string, string> } => {
     let changed = false;
     const names = new Map<string, string>();
     renderer.querySelectorAll("rule[filter]").forEach((rule) => {
         const filter = rule.getAttribute("filter") ?? "";
-        const rewritten = rewriteNotNull(filter);
+        const rewritten = rewriteNotBetween(rewriteNotNull(filter));
         if (rewritten === filter) return;
         changed = true;
         rule.setAttribute("filter", rewritten);
@@ -385,8 +393,8 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     // geostyler lirait les règles de toutes les couches et de tous les styles en un seul, et ne lit pas une UserLayer
     const count = (name: string) => doc.getElementsByTagNameNS("*", name).length;
     if (format === "sld" && (count("NamedLayer") !== 1 || count("UserLayer") !== 0 || count("UserStyle") !== 1)) return { refusal: { code: "sld_layers" } };
-    const notNull = renderer ? rewriteQmlNotNull(renderer) : undefined;
-    const rewritten = notNull?.changed || (format === "sld" && rewriteSldLikes(doc));
+    const negations = renderer ? rewriteQmlNegations(renderer) : undefined;
+    const rewritten = negations?.changed || (format === "sld" && rewriteSldLikes(doc));
     const source = rewritten ? new XMLSerializer().serializeToString(doc) : text;
     const { flags, filtered, labels } = renderer
         ? inspectQmlRenderer(renderer)
@@ -412,7 +420,7 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
         format === "qml"
             ? read.output.rules.map((rule) => ({
                   ...rule,
-                  name: notNull?.names.get(rule.name) ?? rule.name,
+                  name: negations?.names.get(rule.name) ?? rule.name,
                   ...(rule.filter !== undefined && { filter: translateQmlFilter(rule.filter) as Filter }),
               }))
             : read.output.rules;
