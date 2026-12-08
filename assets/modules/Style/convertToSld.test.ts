@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
+import { type Filter } from "geostyler-style";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { validateSld } from "@/entrepot/pages/datasheet/ServiceForm/validateSld";
 import { convertToSld, type ConversionResult, writeTableSld } from "./convertToSld";
 import { sldParser } from "./parsers";
-import { type Filter } from "geostyler-style";
 
 import planOpacityQml from "./__fixtures__/plan-opacity.qml?raw";
 import lineQml from "./__fixtures__/line.qml?raw";
@@ -474,6 +474,15 @@ describe("littéraux des filtres", () => {
         expect(style.rules[0].filter).toEqual(expected);
         expect(sld).toContain("<ogc:Literal>01001</ogc:Literal>");
         expect(sld).toContain("<ogc:Literal>10.50</ogc:Literal>");
+    });
+});
+
+describe("valeurs hors filtre", () => {
+    it("garde l’ancre d’une étiquette, lue en nombres", async () => {
+        const text = `<se:TextSymbolizer><se:Label><ogc:PropertyName>nom</ogc:PropertyName></se:Label><se:LabelPlacement><se:PointPlacement><se:AnchorPoint><se:AnchorPointX>0.5</se:AnchorPointX><se:AnchorPointY>0</se:AnchorPointY></se:AnchorPoint></se:PointPlacement></se:LabelPlacement></se:TextSymbolizer>`;
+        const { sld } = converted(await convertToSld(line11Sld.replace("<se:LineSymbolizer>", `${text}<se:LineSymbolizer>`), "sld", "troncon", "fr"));
+
+        expect(sld).toContain("<AnchorPointX>0.5</AnchorPointX>");
     });
 });
 

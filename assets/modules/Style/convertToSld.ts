@@ -324,9 +324,12 @@ const collapseLabelWhitespace = (sld: string) =>
             close
     );
 
+// null : valeur gardée en texte ; ailleurs geostyler attend des nombres (ancre, rotation)
+const keepFilterText = (_tag: string, value: string, jPath: unknown) => (/(^|[.:])Filter\./.test(String(jPath)) ? null : value);
+
 const cleanSld = (sld: string) => collapseLabelWhitespace(lowercasePropertyNames(sld));
 
-/** SLD 1.0.0 d’un style édité, nommé comme la table ; lève si geostyler ne l’écrit pas */
+/** SLD 1.0.0 d’un style édité, nommé comme la table ; lève si un filtre n’est pas valide ou si geostyler ne l’écrit pas */
 export async function writeTableSld(style: Style, tableName: string): Promise<string> {
     // geostyler écrirait un filtre vide, la règle dessinerait tout
     if (style.rules.some((rule) => rule.filter !== undefined && !isFilter(rule.filter))) throw new Error("Invalid filter");
@@ -414,9 +417,9 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
 
     let read;
     try {
-        // les erreurs de lecture d’un QML ne sont qu’en anglais ; littéraux SLD gardés en texte, sinon « 01 » est lu 1
+        // les erreurs de lecture d’un QML ne sont qu’en anglais ; littéraux des filtres SLD gardés en texte (null), sinon « 01 » est lu 1
         read = await (format === "sld"
-            ? new SldStyleParser({ locale: lang, parserOptions: { parseTagValue: false }, sldVersion: "1.1.0" }).readStyle(source)
+            ? new SldStyleParser({ locale: lang, parserOptions: { tagValueProcessor: keepFilterText }, sldVersion: "1.1.0" }).readStyle(source)
             : qgisParser.readStyle(source));
     } catch (error) {
         return failed(error);
