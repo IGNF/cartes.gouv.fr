@@ -231,8 +231,11 @@ const useStyles = tss
     .withParams<{ active: boolean }>()
     .create(({ active }) => ({
         group: {
-            paddingLeft: fr.spacing("2w"),
-            borderLeft: `4px solid ${fr.colors.decisions.border.actionHigh.blueFrance.default}`,
+            // trait et marges des encarts de licence ; trait en ombre intérieure, une bordure se terminerait en biais contre la bordure du bas
+            paddingLeft: fr.spacing("4v"),
+            paddingTop: fr.spacing("3v"),
+            paddingBottom: fr.spacing("3v"),
+            boxShadow: `inset 4px 0 0 ${fr.colors.decisions.border.open.blueFrance.default}`,
             // espacement en bordure transparente : le glisser mesure la hauteur sans les marges
             borderBottom: `${fr.spacing("2w")} solid transparent`,
             backgroundColor: fr.colors.decisions.background.default.grey.default,
