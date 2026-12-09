@@ -189,6 +189,15 @@ describe("toFilter et toFilterTree", () => {
         expect(toFilter(toFilterTree(filter, attributes), attributes)).toEqual(filter);
     });
 
+    it("garde en texte un entier trop grand pour un nombre", () => {
+        expect(toFilter(cond("surface", "eq", { value: "9007199254740993" }), attributes)).toEqual(["==", "surface", "9007199254740993"]);
+        expect(toFilter(cond("surface", "between", { value: "1", to: "9007199254740993" }), attributes)).toEqual([
+            "&&",
+            [">=", "surface", 1],
+            ["<=", "surface", "9007199254740993"],
+        ]);
+    });
+
     it("écrit un nombre en notation exponentielle", () => {
         expect(toFilter(cond("surface", "eq", { value: "1e-7" }), attributes)).toEqual(["==", "surface", 1e-7]);
     });
@@ -266,6 +275,7 @@ describe("filterErrors", () => {
         ["nombre en notation exponentielle", cond("surface", "eq", { value: "1e-7" }), []],
         ["« entre » sur un type inconnu, hors nombres", cond("forme", "between", { value: "9:00", to: "17:00" }), []],
         ["date impossible", cond("creation", "eq", { value: "2024-02-30" }), [{ field: "value", code: "date" }]],
+        ["nombre non fini", cond("surface", "eq", { value: "1e309" }), [{ field: "value", code: "number" }]],
         ["liste vide", cond("nom", "in"), [{ field: "values", code: "required" }]],
         ["liste à valeur invalide", cond("surface", "not_in", { values: ["1", "x"] }), [{ field: "values", code: "number" }]],
         ["groupe vide", newGroup("&&"), [{ field: "group", code: "empty" }]],

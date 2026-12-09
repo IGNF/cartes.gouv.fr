@@ -117,14 +117,20 @@ const isDate = (value: string) => {
 type ValueError = "number" | "date" | "boolean";
 
 const valueError = (value: string, kind: AttributeKind, decimalComma = true): ValueError | undefined => {
-    if (kind === "number") return NUMBER.test(value) && (decimalComma || !value.includes(",")) ? undefined : "number";
+    // « 1e309 » s’écrirait Infinity
+    const finite = Number.isFinite(Number(value.replace(",", ".")));
+    if (kind === "number") return NUMBER.test(value) && finite && (decimalComma || !value.includes(",")) ? undefined : "number";
     if (kind === "date" || kind === "datetime") return isDate(value) ? undefined : "date";
     if (kind === "boolean") return value === "true" || value === "false" ? undefined : "boolean";
     return undefined;
 };
 
 const typedValue = (value: string, kind: AttributeKind): string | number | boolean => {
-    if (kind === "number") return Number(value.replace(",", "."));
+    if (kind === "number") {
+        const number = Number(value.replace(",", "."));
+        // entier au-delà de 2^53 (bigint) : gardé en texte, un nombre l’arrondirait
+        return Number.isInteger(number) && !Number.isSafeInteger(number) ? value.replace(",", ".") : number;
+    }
     if (kind === "boolean") return value === "true";
     return value;
 };
