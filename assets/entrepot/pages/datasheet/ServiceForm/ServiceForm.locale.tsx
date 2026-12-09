@@ -100,6 +100,7 @@ const { i18n } = declareComponentKeys<
     | "styles.loss.opacity"
     | "styles.loss.unit"
     | "styles.loss.scale"
+    | "styles.loss.nested_rule"
     | { K: "styles.loss.in_rule"; P: { rule: string; text: string }; R: string }
     | "styles.refusal.too_large"
     | { K: "styles.refusal.sld_error"; P: { message: string }; R: string }
@@ -160,6 +161,66 @@ const { i18n } = declareComponentKeys<
     | "styles.scale.max_hint"
     | { K: "styles.scale.zoom"; P: { level: number }; R: string }
     | "styles.scale.order"
+    | "styles.filters.intro"
+    | "styles.filters.add_and_group"
+    | "styles.filters.add_or_group"
+    | "styles.filters.add_condition"
+    | "styles.filters.readonly"
+    | "styles.filters.replace"
+    | "styles.filters.and"
+    | "styles.filters.or"
+    | "styles.filters.delete_group_confirm"
+    | "styles.filters.delete_confirm"
+    | "styles.filters.cancel"
+    | "styles.filters.attribute"
+    | "styles.filters.attribute_placeholder"
+    | "styles.filters.operator"
+    | "styles.filters.value"
+    | "styles.filters.from"
+    | "styles.filters.to"
+    | "styles.filters.values"
+    | "styles.filters.values_hint"
+    | "styles.filters.like_hint"
+    | "styles.filters.true"
+    | "styles.filters.false"
+    | "styles.filters.attribute_required"
+    | "styles.filters.value_required"
+    | "styles.filters.number"
+    | "styles.filters.date"
+    | "styles.filters.boolean"
+    | "styles.filters.order"
+    | "styles.filters.values_required"
+    | "styles.filters.group_empty"
+    | "styles.filters.operator_eq"
+    | "styles.filters.operator_ne"
+    | "styles.filters.operator_gte"
+    | "styles.filters.operator_lte"
+    | "styles.filters.operator_gt"
+    | "styles.filters.operator_lt"
+    | "styles.filters.operator_between"
+    | "styles.filters.operator_contains"
+    | "styles.filters.operator_not_contains"
+    | "styles.filters.operator_starts"
+    | "styles.filters.operator_not_starts"
+    | "styles.filters.operator_ends"
+    | "styles.filters.operator_not_ends"
+    | "styles.filters.operator_in"
+    | "styles.filters.operator_not_in"
+    | "styles.filters.operator_null"
+    | "styles.filters.operator_not_null"
+    | { K: "styles.filters.combinator"; P: { n?: string }; R: string }
+    | { K: "styles.filters.add_condition_to"; P: { n: string }; R: string }
+    | { K: "styles.filters.not"; P: { n?: string }; R: string }
+    | { K: "styles.filters.condition"; P: { n?: string }; R: string }
+    | { K: "styles.filters.duplicate_condition"; P: { n?: string }; R: string }
+    | { K: "styles.filters.delete_condition"; P: { n?: string }; R: string }
+    | { K: "styles.filters.move_condition"; P: { n: string }; R: string }
+    | { K: "styles.filters.group"; P: { n?: string }; R: string }
+    | { K: "styles.filters.duplicate_group"; P: { n?: string }; R: string }
+    | { K: "styles.filters.delete_group"; P: { n?: string }; R: string }
+    | { K: "styles.filters.move_group"; P: { n: string }; R: string }
+    | { K: "styles.filters.attribute_unknown"; P: { name: string }; R: string }
+    | { K: "styles.filters.moved"; P: { position: number; count: number }; R: string }
     | "styles.symbols.type"
     | "styles.symbols.kind_Mark"
     | "styles.symbols.kind_Line"
@@ -182,6 +243,7 @@ const { i18n } = declareComponentKeys<
     | "styles.symbols.attribute_text"
     | "styles.symbols.attribute_number"
     | "styles.symbols.attribute_date"
+    | "styles.symbols.attribute_datetime"
     | "styles.symbols.attribute_boolean"
     | "styles.symbols.attribute_other"
     | { K: "styles.symbols.unknown_attributes"; P: { names: string[] }; R: string }
@@ -418,6 +480,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.loss.unit":
         "tailles en millimètres, en points ou en unités de carte écrites telles quelles en pixels : les traits et symboles peuvent changer de taille.",
     "styles.loss.scale": "échelle illisible retirée.",
+    "styles.loss.nested_rule": "règle imbriquée dans une autre règle non prise en charge par la conversion, retirée.",
     "styles.loss.in_rule": ({ rule, text }) => `Règle « ${rule} » : ${text}`,
     "styles.refusal.too_large": "Le fichier dépasse 5 Mo.",
     "styles.refusal.sld_error": ({ message }) => `Le fichier SLD n’a pas pu être lu : ${message}`,
@@ -479,6 +542,66 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.scale.max_hint": "Limite en dézoomant, par exemple 1 : 100 000",
     "styles.scale.zoom": ({ level }) => `≈ niveau de zoom ${level}`,
     "styles.scale.order": "L’échelle max. doit être supérieure à l’échelle min.",
+    "styles.filters.intro": "Sans filtre, la règle s’applique à tous les objets de la table.",
+    "styles.filters.add_and_group": "Ajouter un groupe ET",
+    "styles.filters.add_or_group": "Ajouter un groupe OU",
+    "styles.filters.add_condition": "Ajouter une condition",
+    "styles.filters.readonly": "Filtre du fichier importé, non modifiable ici :",
+    "styles.filters.replace": "Remplacer",
+    "styles.filters.combinator": ({ n }) => (n ? `Combinaison des conditions du groupe ${n}` : "Combinaison des conditions du groupe"),
+    "styles.filters.and": "ET",
+    "styles.filters.or": "OU",
+    "styles.filters.not": ({ n }) => (n ? `NON (groupe ${n})` : "NON"),
+    "styles.filters.delete_group_confirm": "Supprimer ce groupe et tout son contenu ?",
+    "styles.filters.delete_confirm": "Supprimer",
+    "styles.filters.cancel": "Annuler",
+    "styles.filters.attribute": "Attribut",
+    "styles.filters.attribute_placeholder": "Choisissez un attribut",
+    "styles.filters.operator": "Opérateur",
+    "styles.filters.value": "Valeur",
+    "styles.filters.from": "De",
+    "styles.filters.to": "À",
+    "styles.filters.values": "Valeurs",
+    "styles.filters.values_hint": "Appuyez sur Entrée après chaque valeur.",
+    "styles.filters.like_hint": "Comparaison insensible à la casse.",
+    "styles.filters.true": "Vrai",
+    "styles.filters.false": "Faux",
+    "styles.filters.attribute_required": "Choisissez un attribut.",
+    "styles.filters.value_required": "Renseignez une valeur.",
+    "styles.filters.number": "Saisissez un nombre, par exemple 42 ou 3,14.",
+    "styles.filters.date": "Saisissez une date valide.",
+    "styles.filters.boolean": "Choisissez Vrai ou Faux.",
+    "styles.filters.order": "La borne de début doit être inférieure ou égale à la borne de fin.",
+    "styles.filters.values_required": "Ajoutez au moins une valeur.",
+    "styles.filters.group_empty": "Ajoutez une condition au groupe ou supprimez-le.",
+    "styles.filters.operator_eq": "égal à (=)",
+    "styles.filters.operator_ne": "différent de (≠)",
+    "styles.filters.operator_gte": "supérieur à (≥)",
+    "styles.filters.operator_lte": "inférieur à (≤)",
+    "styles.filters.operator_gt": "strictement supérieur à (>)",
+    "styles.filters.operator_lt": "strictement inférieur à (<)",
+    "styles.filters.operator_between": "est compris entre",
+    "styles.filters.operator_contains": "contient",
+    "styles.filters.operator_not_contains": "ne contient pas",
+    "styles.filters.operator_starts": "commence par",
+    "styles.filters.operator_not_starts": "ne commence pas par",
+    "styles.filters.operator_ends": "finit par",
+    "styles.filters.operator_not_ends": "ne finit pas par",
+    "styles.filters.operator_in": "fait partie de",
+    "styles.filters.operator_not_in": "ne fait pas partie de",
+    "styles.filters.operator_null": "est nul",
+    "styles.filters.operator_not_null": "n’est pas nul",
+    "styles.filters.condition": ({ n }) => (n ? `Condition ${n}` : "Condition"),
+    "styles.filters.duplicate_condition": ({ n }) => (n ? `Dupliquer la condition ${n}` : "Dupliquer la condition"),
+    "styles.filters.delete_condition": ({ n }) => (n ? `Supprimer la condition ${n}` : "Supprimer la condition"),
+    "styles.filters.move_condition": ({ n }) => `Déplacer la condition ${n} (flèches haut et bas au clavier)`,
+    "styles.filters.group": ({ n }) => (n ? `Groupe ${n}` : "Groupe"),
+    "styles.filters.add_condition_to": ({ n }) => `Ajouter une condition au groupe ${n}`,
+    "styles.filters.duplicate_group": ({ n }) => (n ? `Dupliquer le groupe ${n}` : "Dupliquer le groupe"),
+    "styles.filters.delete_group": ({ n }) => (n ? `Supprimer le groupe ${n}` : "Supprimer le groupe"),
+    "styles.filters.move_group": ({ n }) => `Déplacer le groupe ${n} (flèches haut et bas au clavier)`,
+    "styles.filters.attribute_unknown": ({ name }) => `L’attribut « ${name} » n’existe pas dans la table.`,
+    "styles.filters.moved": ({ position, count }) => `Élément déplacé en position ${position} sur ${count}`,
     "styles.symbols.type": "Type",
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Ligne",
@@ -502,6 +625,7 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.symbols.attribute_text": "texte",
     "styles.symbols.attribute_number": "nombre",
     "styles.symbols.attribute_date": "date",
+    "styles.symbols.attribute_datetime": "date et heure",
     "styles.symbols.attribute_boolean": "booléen",
     "styles.symbols.attribute_other": "autre",
     "styles.symbols.unknown_attributes": ({ names }) =>
@@ -739,6 +863,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.loss.opacity": "fill transparency lost, the fill will be opaque.",
     "styles.loss.unit": "sizes in millimetres, points or map units written as is in pixels: lines and symbols may change size.",
     "styles.loss.scale": "unreadable scale removed.",
+    "styles.loss.nested_rule": "rule nested in another rule not supported by the conversion, removed.",
     "styles.loss.in_rule": ({ rule, text }) => `Rule “${rule}”: ${text}`,
     "styles.refusal.too_large": "The file exceeds 5 MB.",
     "styles.refusal.sld_error": ({ message }) => `The SLD file could not be read: ${message}`,
@@ -800,6 +925,66 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.scale.max_hint": "Limit when zooming out, for example 1:100,000",
     "styles.scale.zoom": ({ level }) => `≈ zoom level ${level}`,
     "styles.scale.order": "The max. scale must be greater than the min. scale.",
+    "styles.filters.intro": "Without a filter, the rule applies to every object of the table.",
+    "styles.filters.add_and_group": "Add an AND group",
+    "styles.filters.add_or_group": "Add an OR group",
+    "styles.filters.add_condition": "Add a condition",
+    "styles.filters.readonly": "Filter from the imported file, not editable here:",
+    "styles.filters.replace": "Replace",
+    "styles.filters.combinator": ({ n }) => (n ? `How the conditions of group ${n} combine` : "How the group’s conditions combine"),
+    "styles.filters.and": "AND",
+    "styles.filters.or": "OR",
+    "styles.filters.not": ({ n }) => (n ? `NOT (group ${n})` : "NOT"),
+    "styles.filters.delete_group_confirm": "Delete this group and everything in it?",
+    "styles.filters.delete_confirm": "Delete",
+    "styles.filters.cancel": "Cancel",
+    "styles.filters.attribute": "Attribute",
+    "styles.filters.attribute_placeholder": "Choose an attribute",
+    "styles.filters.operator": "Operator",
+    "styles.filters.value": "Value",
+    "styles.filters.from": "From",
+    "styles.filters.to": "To",
+    "styles.filters.values": "Values",
+    "styles.filters.values_hint": "Press Enter after each value.",
+    "styles.filters.like_hint": "Case-insensitive comparison.",
+    "styles.filters.true": "True",
+    "styles.filters.false": "False",
+    "styles.filters.attribute_required": "Choose an attribute.",
+    "styles.filters.value_required": "Enter a value.",
+    "styles.filters.number": "Enter a number, for example 42 or 3.14.",
+    "styles.filters.date": "Enter a valid date.",
+    "styles.filters.boolean": "Choose True or False.",
+    "styles.filters.order": "The start bound must be less than or equal to the end bound.",
+    "styles.filters.values_required": "Add at least one value.",
+    "styles.filters.group_empty": "Add a condition to the group or delete it.",
+    "styles.filters.operator_eq": "equal to (=)",
+    "styles.filters.operator_ne": "not equal to (≠)",
+    "styles.filters.operator_gte": "greater than or equal to (≥)",
+    "styles.filters.operator_lte": "less than or equal to (≤)",
+    "styles.filters.operator_gt": "greater than (>)",
+    "styles.filters.operator_lt": "less than (<)",
+    "styles.filters.operator_between": "is between",
+    "styles.filters.operator_contains": "contains",
+    "styles.filters.operator_not_contains": "does not contain",
+    "styles.filters.operator_starts": "starts with",
+    "styles.filters.operator_not_starts": "does not start with",
+    "styles.filters.operator_ends": "ends with",
+    "styles.filters.operator_not_ends": "does not end with",
+    "styles.filters.operator_in": "is one of",
+    "styles.filters.operator_not_in": "is not one of",
+    "styles.filters.operator_null": "is null",
+    "styles.filters.operator_not_null": "is not null",
+    "styles.filters.condition": ({ n }) => (n ? `Condition ${n}` : "Condition"),
+    "styles.filters.duplicate_condition": ({ n }) => (n ? `Duplicate condition ${n}` : "Duplicate condition"),
+    "styles.filters.delete_condition": ({ n }) => (n ? `Delete condition ${n}` : "Delete condition"),
+    "styles.filters.move_condition": ({ n }) => `Move condition ${n} (up and down arrow keys)`,
+    "styles.filters.group": ({ n }) => (n ? `Group ${n}` : "Group"),
+    "styles.filters.add_condition_to": ({ n }) => `Add a condition to group ${n}`,
+    "styles.filters.duplicate_group": ({ n }) => (n ? `Duplicate group ${n}` : "Duplicate group"),
+    "styles.filters.delete_group": ({ n }) => (n ? `Delete group ${n}` : "Delete group"),
+    "styles.filters.move_group": ({ n }) => `Move group ${n} (up and down arrow keys)`,
+    "styles.filters.attribute_unknown": ({ name }) => `The attribute “${name}” does not exist in the table.`,
+    "styles.filters.moved": ({ position, count }) => `Item moved to position ${position} of ${count}`,
     "styles.symbols.type": "Type",
     "styles.symbols.kind_Mark": "Point",
     "styles.symbols.kind_Line": "Line",
@@ -823,6 +1008,7 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.symbols.attribute_text": "text",
     "styles.symbols.attribute_number": "number",
     "styles.symbols.attribute_date": "date",
+    "styles.symbols.attribute_datetime": "date and time",
     "styles.symbols.attribute_boolean": "boolean",
     "styles.symbols.attribute_other": "other",
     "styles.symbols.unknown_attributes": ({ names }) =>

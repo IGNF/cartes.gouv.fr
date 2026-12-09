@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { getDragOffset, getDragTarget } from "./useDragReorder";
+import { dragRowIndex, getDragOffset, getDragTarget } from "./useDragReorder";
 
 const equal = [100, 100, 100, 100];
 
@@ -36,5 +37,34 @@ describe("getDragOffset", () => {
     it("décale les lignes entre la cible et l’origine vers le bas", () => {
         const state = { from: 3, to: 1, dy: -190, heights: equal };
         expect([0, 1, 2, 3].map((i) => getDragOffset(i, state))).toEqual([0, 100, 100, -190]);
+    });
+});
+
+describe("dragRowIndex", () => {
+    const render = (html: string) => {
+        document.body.innerHTML = html;
+        return (selector: string) => document.querySelector<HTMLElement>(selector)!;
+    };
+
+    it("rend le rang de la ligne dont la poignée est saisie, -1 hors poignée", () => {
+        const $ = render(
+            '<div id="list"><div><button data-drag-handle id="h0"></button></div><div><button data-drag-handle id="h1"></button><input id="field"></div></div>'
+        );
+        expect(dragRowIndex($("#list"), $("#h1"))).toBe(1);
+        expect(dragRowIndex($("#list"), $("#field"))).toBe(-1);
+    });
+
+    it("laisse la poignée d’un sous-groupe à sa propre liste", () => {
+        const $ = render(
+            '<div id="outer" data-drag-list><div id="group"><button data-drag-handle id="group-handle"></button><div id="inner" data-drag-list><div><button data-drag-handle id="child"></button></div></div></div></div>'
+        );
+        expect(dragRowIndex($("#outer"), $("#child"))).toBe(-1);
+        expect(dragRowIndex($("#inner"), $("#child"))).toBe(0);
+        expect(dragRowIndex($("#outer"), $("#group-handle"))).toBe(0);
+    });
+
+    it("garde le comportement des listes non marquées", () => {
+        const $ = render('<div id="list"><div><div><button data-drag-handle id="deep"></button></div></div></div>');
+        expect(dragRowIndex($("#list"), $("#deep"))).toBe(0);
     });
 });

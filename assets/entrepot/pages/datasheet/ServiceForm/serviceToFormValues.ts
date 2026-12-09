@@ -74,7 +74,9 @@ export const tableGeometries = (vectorDb: VectorDb | undefined): Record<string, 
 const attributeKind = (type: string): AttributeKind => {
     if (/char|text|uuid|citext/i.test(type)) return "text";
     if (/int|numeric|decimal|real|double|serial|float/i.test(type)) return "number";
-    if (/date|time/i.test(type)) return "date";
+    // un timestamp se compare à minuit : les filtres l’écrivent en intervalle d’un jour ; une heure seule reste en saisie libre
+    if (/timestamp/i.test(type)) return "datetime";
+    if (/date/i.test(type)) return "date";
     if (/bool/i.test(type)) return "boolean";
     return "other";
 };

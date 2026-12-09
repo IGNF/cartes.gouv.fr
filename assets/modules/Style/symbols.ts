@@ -16,7 +16,7 @@ export type SymbolKind = (typeof SYMBOL_KINDS)[number];
 export type EditableSymbolizer = MarkSymbolizer | LineSymbolizer | FillSymbolizer | IconSymbolizer | TextSymbolizer;
 
 /** type d’un attribut de table, pour l’affichage */
-export type AttributeKind = "text" | "number" | "date" | "boolean" | "other";
+export type AttributeKind = "text" | "number" | "date" | "datetime" | "boolean" | "other";
 /** attributs d’une table proposés dans les libellés, par nom */
 export type TableAttributes = Readonly<Record<string, AttributeKind>>;
 

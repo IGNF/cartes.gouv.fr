@@ -1,5 +1,5 @@
 import SldStyleParser from "geostyler-sld-parser";
-import { isFilter, type Rule, type Style, type Symbolizer, type UnsupportedProperties } from "geostyler-style";
+import { type Filter, isFilter, type Rule, type Style, type Symbolizer, type UnsupportedProperties } from "geostyler-style";
 
 import { type Language } from "@/i18n";
 
@@ -21,7 +21,8 @@ export type StyleLoss = { rule?: string } & (
               | "merged_category"
               | "opacity"
               | "unit"
-              | "scale";
+              | "scale"
+              | "nested_rule";
       }
     | { raw: string }
 );
@@ -51,7 +52,129 @@ const failed = (detail: unknown): ConversionResult => {
 
 const childRules = (parent: Element | null | undefined) => Array.from(parent?.children ?? []).filter((child) => child.localName === "rule");
 
-type RuleFlag = "else_rule" | "hidden" | "other_values" | "merged_category";
+type RuleFlag = "else_rule" | "hidden" | "other_values" | "merged_category" | "filter";
+
+// --- filtres ---
+
+// noms entre guillemets et textes entre apostrophes d’un filtre QGIS : une apostrophe dans un nom ne commence pas un texte
+const QUOTED = /("(?:[^"]|"")*"|'(?:[^']|'')*')/;
+
+// parties d’un filtre QGIS hors des noms et des textes
+const outsideStrings = (filter: string) => filter.split(QUOTED).filter((_, i) => i % 2 === 0);
+
+const IS_NOT_NULL = /^\s+IS\s+NOT\s+NULL\b/i;
+const BARE_NOT_NULL = /(^|[^\p{L}\p{N}_])([\p{L}_][\p{L}\p{N}_]*)\s+IS\s+NOT\s+NULL\b/giu;
+
+/** « x IS NOT NULL » réécrit « NOT (x IS NULL) », nom entre guillemets ou non, hors textes */
+const rewriteNotNull = (filter: string): string => {
+    const parts = filter.split(QUOTED);
+    for (let i = 0; i < parts.length; i += 2) {
+        if (i > 0 && parts[i - 1].startsWith('"') && IS_NOT_NULL.test(parts[i])) {
+            parts[i - 1] = `NOT (${parts[i - 1]}`;
+            parts[i] = parts[i].replace(IS_NOT_NULL, " IS NULL)");
+        }
+        parts[i] = parts[i].replace(BARE_NOT_NULL, "$1NOT ($2 IS NULL)");
+    }
+    return parts.join("");
+};
+
+// textes passés tels quels, puis « nom NOT BETWEEN borne AND borne » à bornes littérales non suivies d’un calcul, puis noms entre guillemets passés tels quels
+const NOT_BETWEEN =
+    /('(?:[^']|'')*')|("(?:[^"]|"")*"|(?<![\p{L}\p{N}_])[\p{L}_][\p{L}\p{N}_]*)\s+NOT\s+BETWEEN\s+('(?:[^']|'')*'|-?\d+(?:\.\d+)?)\s+AND\s+('(?:[^']|'')*'|-?\d+(?:\.\d+)?)(?=\s*(?:$|\)|AND\b|OR\b))|("(?:[^"]|"")*")/giu;
+
+/** « x NOT BETWEEN a AND b » réécrit « NOT (x BETWEEN a AND b) » ; une borne calculée reste telle quelle (perte `filter`) */
+const rewriteNotBetween = (filter: string): string =>
+    filter.replace(NOT_BETWEEN, (match, _text, name, from, to) => (name ? `NOT (${name} BETWEEN ${from} AND ${to})` : match));
+
+// shortcut: geostyler-cql-parser lit « x IS NOT NULL » comme « x IS NULL » et perd le NOT de « NOT BETWEEN », réécrits avant lecture, à retirer quand il les lit ; nom d’une règle sans libellé (son filtre) rendu
+const rewriteQmlNegations = (renderer: Element): { changed: boolean; names: Map<string, string> } => {
+    let changed = false;
+    const names = new Map<string, string>();
+    renderer.querySelectorAll("rule[filter]").forEach((rule) => {
+        const filter = rule.getAttribute("filter") ?? "";
+        const rewritten = rewriteNotBetween(rewriteNotNull(filter));
+        if (rewritten === filter) return;
+        changed = true;
+        rule.setAttribute("filter", rewritten);
+        if (!rule.getAttribute("label")) names.set(rewritten, filter);
+    });
+    return { changed, names };
+};
+
+// le lecteur perd le NOT de ces formes : la règle serait gardée avec le sens inverse
+const LOST_NOT = /\bNOT\s+BETWEEN\b|\bIS\s+NOT\s+NULL\b/i;
+
+const literalLikeChar = (char: string) => ("*.!".includes(char) ? `!${char}` : char);
+
+/** motif LIKE réécrit dans la syntaxe écrite par geostyler (`*`, `.`, `!`) ; un caractère échappé dans la source reste littéral */
+const toGeostylerLike = (pattern: string, { wildCard, singleChar, escape }: { wildCard: string; singleChar: string; escape: string }) => {
+    let result = "";
+    for (let i = 0; i < pattern.length; i++) {
+        const char = pattern[i];
+        if (char === escape && i + 1 < pattern.length) result += literalLikeChar(pattern[++i]);
+        else if (char === wildCard) result += "*";
+        else if (char === singleChar) result += ".";
+        else result += literalLikeChar(char);
+    }
+    return result;
+};
+
+// shortcut: geostyler-sld-parser ignore les jokers du fichier et écrit `*`, `.`, `!` : motifs réécrits avant lecture, à retirer quand il les convertit
+const rewriteSldLikes = (doc: Document): boolean => {
+    const likes = Array.from(doc.getElementsByTagNameNS("*", "PropertyIsLike"));
+    likes.forEach((like) => {
+        // escape en SLD 1.0.0, escapeChar en 1.1.0
+        const escapeName = like.hasAttribute("escapeChar") ? "escapeChar" : "escape";
+        const literal = Array.from(like.children).find((child) => child.localName === "Literal");
+        if (literal) {
+            literal.textContent = toGeostylerLike(literal.textContent ?? "", {
+                wildCard: like.getAttribute("wildCard") ?? "*",
+                singleChar: like.getAttribute("singleChar") ?? ".",
+                escape: like.getAttribute(escapeName) ?? "!",
+            });
+        }
+        like.setAttribute("wildCard", "*");
+        like.setAttribute("singleChar", ".");
+        like.setAttribute(escapeName, "!");
+    });
+    return likes.length > 0;
+};
+
+type CqlPredicate = { type?: unknown; hasNot?: unknown; left?: unknown; right?: unknown; escape?: unknown };
+
+// shortcut: geostyler-qgis-parser garde les objets bruts du lecteur CQL (LIKE, IN) et `<>`, que l’écriture SLD vide ; traduits ici, à retirer quand il les traduit
+const translateQmlFilter = (filter: unknown): unknown => {
+    if (Array.isArray(filter)) {
+        const [operator, ...args] = filter as unknown[];
+        if (operator === "<>") return ["!=", ...args];
+        if (operator === "!") return ["!", translateQmlFilter(args[0])];
+        // « a AND b AND c » est lu imbriqué à gauche
+        if (operator === "&&" || operator === "||")
+            return [
+                operator,
+                ...args.map(translateQmlFilter).flatMap((arg) => (Array.isArray(arg) && arg[0] === operator ? (arg.slice(1) as unknown[]) : [arg])),
+            ];
+        return filter;
+    }
+    if (typeof filter !== "object" || filter === null) return filter;
+    const { type, hasNot, left, right, escape } = filter as CqlPredicate;
+    if (typeof left !== "string") return filter;
+    let translated: unknown[];
+    if (type === "LikePredicate" && typeof right === "string") {
+        translated = ["*=", left, toGeostylerLike(right, { wildCard: "%", singleChar: "_", escape: typeof escape === "string" ? escape : "\\" })];
+    } else if (type === "InExpressionListPredicate" && Array.isArray(right) && right.length > 0) {
+        const values = right as unknown[];
+        // un « ou » à un seul élément s’écrirait en filtre vide
+        translated = values.length === 1 ? ["==", left, values[0]] : ["||", ...values.map((value) => ["==", left, value])];
+    } else {
+        return filter;
+    }
+    return hasNot ? ["!", translated] : translated;
+};
+
+// geostyler-sld-parser lit en NaN une borne qui n’est pas un nombre (une date) et l’écrit vide
+const hasUnreadableBetween = (filter: unknown): boolean =>
+    Array.isArray(filter) && (filter[0] === "<=x<=" ? !Number.isFinite(filter[2]) || !Number.isFinite(filter[3]) : filter.some(hasUnreadableBetween));
 
 // shortcut: geostyler-qgis-parser rend mal ELSE, éléments masqués, « autres valeurs » et catégories fusionnées ; repérés par position pour être retirés, à revoir quand il les gère
 const inspectQmlRenderer = (renderer: Element): { flags: Map<number, RuleFlag>; filtered: Set<number>; labels: Map<number, string> } => {
@@ -64,6 +187,7 @@ const inspectQmlRenderer = (renderer: Element): { flags: Map<number, RuleFlag>; 
         const filter = rule.getAttribute("filter")?.trim();
         if (rule.getAttribute("checkstate") === "0") flags.set(index, "hidden");
         else if (filter?.toUpperCase() === "ELSE") flags.set(index, "else_rule");
+        else if (filter && outsideStrings(filter).some((part) => LOST_NOT.test(part))) flags.set(index, "filter");
         else if (filter) filtered.add(index);
     });
     Array.from(renderer.getElementsByTagName("category")).forEach((category, index) => {
@@ -100,6 +224,13 @@ const sldUnreadableScales = (doc: Document) =>
             Array.from(rule.children).some((child) => /^M(in|ax)ScaleDenominator$/.test(child.localName) && !isReadableScale(child)) ? [index] : []
         )
     );
+
+// shortcut: geostyler-qgis-parser ne lit que les règles du premier niveau, les règles imbriquées sont signalées une à une, à revoir quand il les lit
+/** règles imbriquées visibles et dessinées, sous leur libellé ou leur filtre */
+const nestedQmlRules = (renderer: Element): (string | undefined)[] =>
+    Array.from(renderer.querySelectorAll(":scope > rules > rule rule[symbol]"))
+        .filter((rule) => !rule.closest('rule[checkstate="0"]'))
+        .map((rule) => (rule.getAttribute("label") || rule.getAttribute("filter")) ?? undefined);
 
 // règles dessinées par QGIS : règles affichées avec un symbole à toute profondeur, catégories, classes ou symbole unique ; les étiquettes ne comptent pas
 const countQmlRules = (renderer: Element): number | undefined => {
@@ -193,10 +324,15 @@ const collapseLabelWhitespace = (sld: string) =>
             close
     );
 
+// null : valeur gardée en texte ; ailleurs geostyler attend des nombres (ancre, rotation)
+const keepFilterText = (_tag: string, value: string, jPath: unknown) => (/(^|[.:])Filter\./.test(String(jPath)) ? null : value);
+
 const cleanSld = (sld: string) => collapseLabelWhitespace(lowercasePropertyNames(sld));
 
-/** SLD 1.0.0 d’un style édité, nommé comme la table ; lève si geostyler ne l’écrit pas */
+/** SLD 1.0.0 d’un style édité, nommé comme la table ; lève si un filtre n’est pas valide ou si geostyler ne l’écrit pas */
 export async function writeTableSld(style: Style, tableName: string): Promise<string> {
+    // geostyler écrirait un filtre vide, la règle dessinerait tout
+    if (style.rules.some((rule) => rule.filter !== undefined && !isFilter(rule.filter))) throw new Error("Invalid filter");
     const written = await writeSld({ ...style, name: tableName });
     if (written.errors?.length || !written.output) throw new AggregateError(written.errors ?? [], "SLD write failed");
     return cleanSld(written.output);
@@ -268,6 +404,11 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     // geostyler lirait les règles de toutes les couches et de tous les styles en un seul, et ne lit pas une UserLayer
     const count = (name: string) => doc.getElementsByTagNameNS("*", name).length;
     if (format === "sld" && (count("NamedLayer") !== 1 || count("UserLayer") !== 0 || count("UserStyle") !== 1)) return { refusal: { code: "sld_layers" } };
+    // noms lus avant la réécriture des filtres
+    const nested = renderer?.getAttribute("type") === "RuleRenderer" ? nestedQmlRules(renderer) : [];
+    const negations = renderer ? rewriteQmlNegations(renderer) : undefined;
+    const rewritten = negations?.changed || (format === "sld" && rewriteSldLikes(doc));
+    const source = rewritten ? new XMLSerializer().serializeToString(doc) : text;
     const { flags, filtered, labels } = renderer
         ? inspectQmlRenderer(renderer)
         : { flags: sldElseRules(doc), filtered: new Set<number>(), labels: new Map<number, string>() };
@@ -276,19 +417,30 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
 
     let read;
     try {
-        // les erreurs de lecture d’un QML ne sont qu’en anglais
-        read = await (format === "sld" ? new SldStyleParser({ locale: lang, sldVersion: "1.1.0" }).readStyle(text) : qgisParser.readStyle(text));
+        // les erreurs de lecture d’un QML ne sont qu’en anglais ; littéraux des filtres SLD gardés en texte (null), sinon « 01 » est lu 1
+        read = await (format === "sld"
+            ? new SldStyleParser({ locale: lang, parserOptions: { tagValueProcessor: keepFilterText }, sldVersion: "1.1.0" }).readStyle(source)
+            : qgisParser.readStyle(source));
     } catch (error) {
         return failed(error);
     }
     if (read.errors?.length) return readRefusal(format, read.errors);
     if (!read.output) return failed(read);
 
-    const losses: StyleLoss[] = [];
+    const losses: StyleLoss[] = nested.map((rule) => ({ rule, key: "nested_rule" }));
     const unreadableScales = format === "sld" ? sldUnreadableScales(doc) : new Set<number>();
-    const readRules = read.output.rules.filter((rule, index) => {
+    const translated =
+        format === "qml"
+            ? read.output.rules.map((rule) => ({
+                  ...rule,
+                  name: negations?.names.get(rule.name) ?? rule.name,
+                  ...(rule.filter !== undefined && { filter: translateQmlFilter(rule.filter) as Filter }),
+              }))
+            : read.output.rules;
+    const readRules = translated.filter((rule, index) => {
         // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout) ou garde un arbre que l’écriture SLD vide (IN, LIKE, <>), à retirer quand il le signale
-        const unreadable = (filtered.has(index) && rule.filter === undefined) || (rule.filter !== undefined && !isFilter(rule.filter));
+        const unreadable =
+            (filtered.has(index) && rule.filter === undefined) || (rule.filter !== undefined && (!isFilter(rule.filter) || hasUnreadableBetween(rule.filter)));
         const key = flags.get(index) ?? (unreadable ? "filter" : undefined);
         if (!key) {
             // borne illisible mêlée à une borne lisible : gardée par le lecteur, signalée par convertRule

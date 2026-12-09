@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { serviceFormDefaultValues, type ServiceFormValues } from "../serviceFormSchema";
 import StylesSection from "./StylesSection";
+import { type TableAttributes } from "@/modules/Style/symbols";
 
 import line10Sld from "@/modules/Style/__fixtures__/line-1.0.0.sld?raw";
 import line11Sld from "@/modules/Style/__fixtures__/line-1.1.0.sld?raw";
@@ -47,7 +48,7 @@ beforeAll(() => import("./StyleEditor"), 30000);
 let unmount: (() => void) | undefined;
 afterEach(() => unmount?.());
 
-const renderSection = async (geometries?: Record<string, string>) => {
+const renderSection = async (geometries?: Record<string, string>, attributes?: Record<string, TableAttributes>) => {
     let form: UseFormReturn<ServiceFormValues> | undefined;
     let hide = () => {};
     const queryClient = new QueryClient();
@@ -57,7 +58,7 @@ const renderSection = async (geometries?: Record<string, string>) => {
         hide = () => setShown(false);
         return (
             <QueryClientProvider client={queryClient}>
-                <FormProvider {...form}>{shown && <StylesSection geometries={geometries} />}</FormProvider>
+                <FormProvider {...form}>{shown && <StylesSection geometries={geometries} attributes={attributes} />}</FormProvider>
             </QueryClientProvider>
         );
     }
@@ -219,8 +220,8 @@ describe("StylesSection", () => {
     });
 
     describe("modale de règle", () => {
-        const openRule = async () => {
-            const section = await renderSection();
+        const openRule = async (attributes?: Record<string, TableAttributes>) => {
+            const section = await renderSection(undefined, attributes);
             await section.click("styles.create");
             await section.editorOpened();
             await section.click("styles.editor.edit");
@@ -358,6 +359,152 @@ describe("StylesSection", () => {
 
             await act(async () => textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
             expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).toBeNull();
+        });
+
+        describe("onglet « Filtres »", () => {
+            const modal = () => document.body.querySelector<HTMLElement>(".ant-modal")!;
+            const blocks = () => Array.from(modal().querySelectorAll<HTMLElement>(".ant-tabs-tabpane-active [data-filter-id]"));
+            const conditions = () => blocks().filter((block) => block.querySelector(":scope > div > p")?.textContent === "styles.filters.condition");
+            const fieldIn = (block: HTMLElement, label: string) => {
+                const found = Array.from(block.querySelectorAll("label")).find((item) => item.textContent === label);
+                return document.getElementById(found!.htmlFor) as HTMLInputElement;
+            };
+            const type = async (input: HTMLInputElement, value: string) => {
+                await act(async () => {
+                    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                });
+            };
+            // table sans attributs connus : attribut saisi librement
+            const fillCondition = async (block: HTMLElement, attribute: string, value: string) => {
+                await type(fieldIn(block, "styles.filters.attribute"), attribute);
+                await type(fieldIn(block, "styles.filters.value"), value);
+            };
+            const savedSld = async (section: Awaited<ReturnType<typeof renderSection>>) => {
+                await section.click("styles.editor.save");
+                await act(async () => vi.waitFor(() => expect(section.style()).toBeDefined()));
+                return section.style()!.text();
+            };
+
+            it("enregistre une condition puis un groupe saisis", async () => {
+                const section = await openRule();
+                await showTab("styles.rule_modal.filters");
+                await act(async () => modalButton("styles.filters.add_condition").click());
+                await fillCondition(conditions()[0], "nature", "Canal");
+                // la condition seule passe dans le nouveau groupe
+                await act(async () => modalButton("styles.filters.add_or_group").click());
+                await act(async () => modalButton("styles.filters.add_condition").click());
+                expect(conditions()).toHaveLength(2);
+                await fillCondition(conditions()[1], "nature", "Ru");
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+
+                expect(section.container.textContent).toContain("styles.editor.filter");
+                const sld = await savedSld(section);
+                expect(sld).toMatch(/<ogc:Or>[\s\S]*<ogc:Literal>Canal<\/ogc:Literal>[\s\S]*<ogc:Literal>Ru<\/ogc:Literal>[\s\S]*<\/ogc:Or>/);
+            });
+
+            it("garde la modale ouverte sur un groupe vide, onglet « Filtres », focus sur « Ajouter une condition »", async () => {
+                await openRule();
+                await showTab("styles.rule_modal.filters");
+                await act(async () => modalButton("styles.filters.add_and_group").click());
+                await showTab("styles.rule_modal.symbols");
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+
+                expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).toBeNull();
+                expect(activeTab()).toBe("styles.rule_modal.filters");
+                expect(modal().textContent).toContain("styles.filters.group_empty");
+                await vi.waitFor(() => expect(document.activeElement).toBe(modalButton("styles.filters.add_condition")));
+            });
+
+            it("montre l’onglet « Symboles » d’abord quand les symboles et le filtre sont en erreur", async () => {
+                await openRule();
+                await chooseKind("styles.symbols.kind_Icon");
+                await showTab("styles.rule_modal.filters");
+                await act(async () => modalButton("styles.filters.add_condition").click());
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+
+                expect(activeTab()).toBe("styles.rule_modal.symbols");
+                await showTab("styles.rule_modal.filters");
+                expect(modal().textContent).toContain("styles.filters.attribute_required");
+            });
+
+            it("met le focus sur la liste des attributs d’une condition sans attribut", async () => {
+                await openRule({ troncon: { nature: "text" } });
+                await showTab("styles.rule_modal.filters");
+                await act(async () => modalButton("styles.filters.add_condition").click());
+                await showTab("styles.rule_modal.symbols");
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+
+                expect(activeTab()).toBe("styles.rule_modal.filters");
+                const input = fieldIn(conditions()[0], "styles.filters.attribute");
+                expect(input.getAttribute("aria-invalid")).toBe("true");
+                await vi.waitFor(() => expect(document.activeElement).toBe(input));
+            });
+
+            it("défait le filtre sur « Annuler »", async () => {
+                const { container } = await openRule();
+                await showTab("styles.rule_modal.filters");
+                await act(async () => modalButton("styles.filters.add_condition").click());
+                await fillCondition(conditions()[0], "nature", "Canal");
+
+                await act(async () => modalButton("styles.rule_modal.cancel").click());
+
+                expect(container.textContent).toContain("styles.editor.no_filter");
+            });
+
+            it("déplace une condition au clavier dans son groupe", async () => {
+                const section = await openRule();
+                await showTab("styles.rule_modal.filters");
+                await act(async () => modalButton("styles.filters.add_and_group").click());
+                await act(async () => modalButton("styles.filters.add_condition").click());
+                await act(async () => modalButton("styles.filters.add_condition").click());
+                await fillCondition(conditions()[0], "a", "1");
+                await fillCondition(conditions()[1], "b", "2");
+
+                const handle = conditions()[0].querySelector<HTMLElement>("[data-drag-handle]")!;
+                await act(async () => handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+                expect(fieldIn(conditions()[0], "styles.filters.attribute").value).toBe("b");
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+                const sld = await savedSld(section);
+                expect(sld.indexOf("<ogc:PropertyName>b</ogc:PropertyName>")).toBeLessThan(sld.indexOf("<ogc:PropertyName>a</ogc:PropertyName>"));
+            });
+
+            it("applique la règle dont le filtre importé, non modifié, ne passerait pas le contrôle", async () => {
+                const section = await renderSection(undefined, { troncon: { actif: "boolean" } });
+                const filter =
+                    "<ogc:Filter><ogc:PropertyIsEqualTo><ogc:PropertyName>actif</ogc:PropertyName><ogc:Literal>1</ogc:Literal></ogc:PropertyIsEqualTo></ogc:Filter>";
+                await section.select(new File([line11Sld.replace("<se:LineSymbolizer>", `${filter}<se:LineSymbolizer>`)], "troncon.sld"));
+                await section.editorOpened();
+                await section.click("styles.editor.edit");
+                await vi.waitFor(() => expect(document.body.querySelector(".ant-modal [data-symbol-id]")).not.toBeNull());
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+
+                expect(document.body.querySelector(".ant-modal.ant-zoom-leave")).not.toBeNull();
+            });
+
+            it("garde un filtre importé non affichable et le vide par « Remplacer »", async () => {
+                const section = await renderSection();
+                const filter =
+                    '<ogc:Filter><ogc:PropertyIsEqualTo><ogc:Function name="strToLowerCase"><ogc:PropertyName>nature</ogc:PropertyName></ogc:Function><ogc:Literal>canal</ogc:Literal></ogc:PropertyIsEqualTo></ogc:Filter>';
+                await section.select(new File([line11Sld.replace("<se:LineSymbolizer>", `${filter}<se:LineSymbolizer>`)], "troncon.sld"));
+                await section.editorOpened();
+                await section.click("styles.editor.edit");
+                await vi.waitFor(() => expect(document.body.querySelector(".ant-modal [data-symbol-id]")).not.toBeNull());
+                await showTab("styles.rule_modal.filters");
+
+                expect(modal().textContent).toContain("styles.filters.readonly");
+                await act(async () => modalButton("styles.filters.replace").click());
+                expect(modalButton("styles.filters.add_condition")).toBeDefined();
+
+                await act(async () => modalButton("styles.rule_modal.apply").click());
+                expect(section.container.textContent).toContain("styles.editor.no_filter");
+            });
         });
     });
 
