@@ -206,6 +206,16 @@ describe("toFilter et toFilterTree", () => {
         expect(toFilter(cond("maj", "eq", { value: "9999-12-31" }), attributes)).toEqual([">=", "maj", "9999-12-31"]);
     });
 
+    it("garde telle quelle une liste de dates importée sur un timestamp", () => {
+        const list = ["||", ["==", "maj", "2024-01-01"], ["==", "maj", "2024-01-02"]] as unknown as Filter;
+        const tree = toFilterTree(list, attributes);
+        expect(shape(tree)).toMatchObject({ operator: "in", values: ["2024-01-01", "2024-01-02"] });
+        expect(toFilter(tree, attributes)).toEqual(list);
+        const excluded = ["&&", ["!=", "maj", "2024-01-01"], ["!=", "maj", "2024-01-02"]] as unknown as Filter;
+        expect(toFilter(toFilterTree(excluded, attributes), attributes)).toEqual(["!", list]);
+        expect(filterErrors(tree, attributes)).toEqual([]);
+    });
+
     it("relit l’échappement LIKE", () => {
         expect(shape(toFilterTree(["*=", "nom", "*S!.A!*!!*"], attributes))).toEqual(shape(cond("nom", "contains", { value: "S.A*!" })));
     });
