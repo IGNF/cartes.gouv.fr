@@ -235,6 +235,16 @@ describe("convertToSld", () => {
             expect(sld).toContain('wildCard="*" singleChar="." escape="!"');
         });
 
+        it("garde un PropertyIsBetween à bornes numériques", async () => {
+            const between =
+                "<ogc:Filter><ogc:PropertyIsBetween><ogc:PropertyName>largeur</ogc:PropertyName><ogc:LowerBoundary><ogc:Literal>1</ogc:Literal></ogc:LowerBoundary><ogc:UpperBoundary><ogc:Literal>10.5</ogc:Literal></ogc:UpperBoundary></ogc:PropertyIsBetween></ogc:Filter>";
+            const text = likeWildcardsSld.replace(/<ogc:Filter>[\s\S]*?<\/ogc:Filter>/, between);
+            const { style, report } = converted(await convertToSld(text, "sld", "troncon", "fr"));
+
+            expect(report.losses).toEqual([]);
+            expect(style.rules.map((rule) => rule.filter)).toContainEqual(["<=x<=", "largeur", 1, 10.5]);
+        });
+
         it("retire et signale un PropertyIsBetween à bornes non numériques", async () => {
             const between =
                 "<ogc:Filter><ogc:PropertyIsBetween><ogc:PropertyName>date</ogc:PropertyName><ogc:LowerBoundary><ogc:Literal>2024-01-01</ogc:Literal></ogc:LowerBoundary><ogc:UpperBoundary><ogc:Literal>2024-12-31</ogc:Literal></ogc:UpperBoundary></ogc:PropertyIsBetween></ogc:Filter>";
