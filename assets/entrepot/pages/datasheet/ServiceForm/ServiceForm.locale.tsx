@@ -210,7 +210,6 @@ const { i18n } = declareComponentKeys<
     | "styles.filters.operator_not_null"
     | { K: "styles.filters.combinator"; P: { n?: string }; R: string }
     | { K: "styles.filters.add_condition_to"; P: { n: string }; R: string }
-    | { K: "styles.filters.not"; P: { n?: string }; R: string }
     | { K: "styles.filters.condition"; P: { n?: string }; R: string }
     | { K: "styles.filters.duplicate_condition"; P: { n?: string }; R: string }
     | { K: "styles.filters.delete_condition"; P: { n?: string }; R: string }
@@ -551,7 +550,6 @@ export const ServiceFormFrTranslations: Translations<"fr">["ServiceForm"] = {
     "styles.filters.combinator": ({ n }) => (n ? `Combinaison des conditions du groupe ${n}` : "Combinaison des conditions du groupe"),
     "styles.filters.and": "ET",
     "styles.filters.or": "OU",
-    "styles.filters.not": ({ n }) => (n ? `NON (groupe ${n})` : "NON"),
     "styles.filters.delete_group_confirm": "Supprimer ce groupe et tout son contenu ?",
     "styles.filters.delete_confirm": "Supprimer",
     "styles.filters.cancel": "Annuler",
@@ -934,7 +932,6 @@ export const ServiceFormEnTranslations: Translations<"en">["ServiceForm"] = {
     "styles.filters.combinator": ({ n }) => (n ? `How the conditions of group ${n} combine` : "How the group’s conditions combine"),
     "styles.filters.and": "AND",
     "styles.filters.or": "OR",
-    "styles.filters.not": ({ n }) => (n ? `NOT (group ${n})` : "NOT"),
     "styles.filters.delete_group_confirm": "Delete this group and everything in it?",
     "styles.filters.delete_confirm": "Delete",
     "styles.filters.cancel": "Cancel",

@@ -27,7 +27,7 @@ export type FilterOperator = (typeof FILTER_OPERATORS)[number];
 
 /** valeurs gardées en texte, typées à l’écriture ; `value` sert aussi de borne « de » pour « entre » */
 export type FilterCondition = { kind: "condition"; id: string; attribute?: string; operator: FilterOperator; value: string; to: string; values: string[] };
-export type FilterGroup = { kind: "group"; id: string; combinator: "&&" | "||"; not: boolean; children: FilterNode[] };
+export type FilterGroup = { kind: "group"; id: string; combinator: "&&" | "||"; children: FilterNode[] };
 export type FilterNode = FilterCondition | FilterGroup;
 /** filtre importé que le panneau ne sait pas afficher, gardé tel quel */
 export type ReadonlyFilter = { kind: "readonly"; filter: Filter };
@@ -41,7 +41,6 @@ export const newGroup = (combinator: FilterGroup["combinator"], children: Filter
     kind: "group",
     id: newId(),
     combinator,
-    not: false,
     children,
 });
 
@@ -256,8 +255,7 @@ const nodeFilter = (node: FilterNode, attributes?: TableAttributes): unknown[] |
     const children = node.children.map((child) => nodeFilter(child, attributes)).filter((child) => child !== undefined);
     if (children.length === 0) return undefined;
     // un groupe à un seul élément s’écrirait en filtre vide
-    const filter = children.length === 1 ? children[0] : [node.combinator, ...children];
-    return node.not ? not(filter) : filter;
+    return children.length === 1 ? children[0] : [node.combinator, ...children];
 };
 
 /** filtre geostyler de l’arbre ; les éléments incomplets (bloqués par la validation) sont laissés de côté */
@@ -329,11 +327,13 @@ const readNode = (filter: unknown, attributes?: TableAttributes): FilterNode | u
             return newGroup(operator, children as FilterNode[]);
         }
         case "!": {
-            const inner = readNode(args[0], attributes);
-            if (!inner || args.length !== 1) return undefined;
-            if (inner.kind === "condition" && NEGATED[inner.operator]) return { ...inner, operator: NEGATED[inner.operator]! };
-            if (inner.kind === "group" && !inner.not) return { ...inner, not: true };
-            return { ...newGroup("&&", [inner]), not: true };
+            // pas de négation de groupe : seul un opérateur négatif de condition porte un « NON », le reste est gardé en lecture
+            const inner = args.length === 1 ? readNode(args[0], attributes) : undefined;
+            if (inner?.kind !== "condition") return undefined;
+            // « différent de » le dernier jour d’un timestamp, écrit sans borne de fin
+            const lastDay = inner.operator === "gte" && isDate(inner.value) && !isDate(shiftDay(inner.value, 1));
+            if (lastDay && kindOf(attributes, inner.attribute) === "datetime") return { ...inner, operator: "ne" };
+            return NEGATED[inner.operator] ? { ...inner, operator: NEGATED[inner.operator]! } : undefined;
         }
         case "*=": {
             const [attribute, pattern] = args;

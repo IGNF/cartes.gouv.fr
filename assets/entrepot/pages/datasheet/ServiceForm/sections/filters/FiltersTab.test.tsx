@@ -24,18 +24,18 @@ window.matchMedia ??= (query: string) =>
 let unmount: (() => void) | undefined;
 afterEach(() => unmount?.());
 
-it("donne un nom distinct à chaque bouton, interrupteur et choix ET/OU d’un groupe imbriqué", async () => {
+it("donne un nom distinct à chaque bouton et choix ET/OU d’un groupe imbriqué, sans interrupteur « NON »", async () => {
     const tree = newGroup("||", [newCondition(), newGroup("&&", [newCondition(), newCondition()])]);
     const container = document.body.appendChild(document.createElement("div"));
     const root = createRoot(container);
     unmount = () => act(() => root.unmount());
     await act(async () => root.render(<FiltersTab tree={tree} attributes={{ nature: "text" }} onTreeChange={() => {}} />));
 
-    const names = Array.from(container.querySelectorAll("button, [role=switch], .ant-segmented")).map(
+    const names = Array.from(container.querySelectorAll("button, .ant-segmented")).map(
         (element) => element.getAttribute("aria-label") ?? element.textContent?.trim()
     );
 
     expect(names).toContain("styles.filters.delete_condition 2.2");
-    expect(names).toContain("styles.filters.not 2");
+    expect(container.querySelector("[role=switch]")).toBeNull();
     expect(new Set(names).size).toBe(names.length);
 });

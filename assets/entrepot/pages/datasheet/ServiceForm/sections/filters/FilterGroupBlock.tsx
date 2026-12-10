@@ -1,5 +1,5 @@
 import { fr } from "@codegouvfr/react-dsfr";
-import { Button, Popconfirm, Segmented, Switch } from "antd";
+import { Button, Popconfirm, Segmented } from "antd";
 import { useEffect, useId, useRef } from "react";
 import { tss } from "tss-react";
 
@@ -33,7 +33,7 @@ type FilterGroupBlockProps = {
     onMove?: (from: number, to: number) => void;
 };
 
-/** groupe ET/OU : en-tête (ET/OU, « NON », dupliquer, supprimer), éléments réordonnables, boutons d’ajout */
+/** groupe ET/OU : en-tête (ET/OU, dupliquer, supprimer), éléments réordonnables, boutons d’ajout */
 export default function FilterGroupBlock({
     group,
     depth,
@@ -129,11 +129,6 @@ export default function FilterGroupBlock({
                     ]}
                     onChange={(combinator) => onChange({ ...group, combinator })}
                 />
-                <label className={classes.not}>
-                    {/* numéro lu seulement : le titre « Groupe n » est déjà affiché */}
-                    <Switch size="small" aria-label={t("styles.filters.not", { n })} checked={group.not} onChange={(not) => onChange({ ...group, not })} />
-                    {t("styles.filters.not", {})}
-                </label>
                 <div className={classes.actions}>
                     {onDuplicate && (
                         <Button
@@ -260,11 +255,6 @@ const useStyles = tss
                 backgroundColor: fr.colors.decisions.background.actionHigh.blueFrance.default,
                 color: fr.colors.decisions.text.inverted.blueFrance.default,
             },
-        },
-        not: {
-            display: "inline-flex",
-            alignItems: "center",
-            gap: fr.spacing("1v"),
         },
         actions: {
             display: "flex",
