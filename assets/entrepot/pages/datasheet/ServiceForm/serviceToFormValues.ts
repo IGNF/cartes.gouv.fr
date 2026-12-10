@@ -72,8 +72,11 @@ export const tableGeometries = (vectorDb: VectorDb | undefined): Record<string, 
 
 // type PostgreSQL d’une colonne, par exemple « character varying(254) » ou « timestamp without time zone »
 const attributeKind = (type: string): AttributeKind => {
+    // tableau ou intervalle de valeurs : type non reconnu, saisie libre
+    if (/\[\]$|range$/i.test(type)) return "other";
     if (/char|text|uuid|citext/i.test(type)) return "text";
-    if (/int|numeric|decimal|real|double|serial|float/i.test(type)) return "number";
+    // « int » en mot entier : ni interval, ni point
+    if (/\b(small|big)?int(eger|\d)?\b|numeric|decimal|real|double|serial|float/i.test(type)) return "number";
     // un timestamp se compare à minuit : les filtres l’écrivent en intervalle d’un jour ; une heure seule reste en saisie libre
     if (/timestamp/i.test(type)) return "datetime";
     if (/date/i.test(type)) return "date";
