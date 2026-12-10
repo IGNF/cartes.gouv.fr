@@ -40,7 +40,6 @@ type StatsProps = {
 
 export default function Stats({ scope }: StatsProps) {
     const { t } = useTranslation("Stats");
-    const { t: tBreadcrumb } = useTranslation("Breadcrumb");
 
     const scopeConfig: StatsScopeConfig | undefined = scope ? statsConfig[scope] : undefined;
     const entities = scopeConfig?.entities ?? {};
@@ -127,16 +126,6 @@ export default function Stats({ scope }: StatsProps) {
             title={t("scope_title", { scope })}
             classes={{
                 container: fr.cx("fr-container", "fr-mb-4v"),
-            }}
-            customBreadcrumbProps={{
-                homeLinkProps: { to: "/tableau-de-bord" },
-                segments: [
-                    {
-                        label: tBreadcrumb("discover_publish"),
-                        linkProps: { to: "/publier-une-donnee" },
-                    },
-                ],
-                currentPageLabel: t("scope_title", { scope }),
             }}
         >
             <h1>{t("scope_title", { scope })}</h1>
