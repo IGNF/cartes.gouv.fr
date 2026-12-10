@@ -328,4 +328,24 @@ describe("tableAttributes", () => {
         expect(Object.keys(attributes.parcelles)).toEqual(["actif", "creation", "forme", "heure", "maj", "nom", "surface"]);
         expect(tableAttributes(undefined)).toEqual({});
     });
+
+    it.each([
+        ["smallint", "number"],
+        ["bigint", "number"],
+        ["int4", "number"],
+        ["numeric(10,2)", "number"],
+        ["interval", "other"],
+        ["point", "other"],
+        ["geography(Point,4326)", "other"],
+        ["int4range", "other"],
+        ["daterange", "other"],
+        ["integer[]", "other"],
+        ["text[]", "other"],
+    ])("range une colonne %s en « %s »", (type, kind) => {
+        const vectorDb = {
+            type_infos: { relations: [{ name: "t", attributes: { a: type, geom: "geometry(Point)" }, type: "TABLE" }] },
+        } as unknown as VectorDb;
+
+        expect(tableAttributes(vectorDb)).toEqual({ t: { a: kind } });
+    });
 });
