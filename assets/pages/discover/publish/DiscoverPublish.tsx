@@ -5,7 +5,6 @@ import ButtonsGroup, { ButtonsGroupProps } from "@codegouvfr/react-dsfr/ButtonsG
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { sandboxCommunityId } from "@/env";
 import useUserQuery from "@/hooks/queries/useUserQuery";
 import { externalUrls } from "@/router/externalUrls";
 
@@ -36,12 +35,6 @@ export default function DiscoverPublish() {
             void navigate({ to: "/publier-une-donnee", replace: true });
         }
     }, [login_failed, navigate, user]);
-
-    // au moins un entrepôt hors bac à sable : lien direct vers la page de stats des entrepôts
-    const hasNonSandboxDatastore = (user?.communities_member ?? []).some(
-        (cm) => cm.community?.datastore && (sandboxCommunityId === null || cm.community._id !== sandboxCommunityId)
-    );
-    const statsLinkProps = { to: "/tableau-de-bord/statistiques-de-consommation", search: hasNonSandboxDatastore ? { scope: "datastore" } : {} } as const;
 
     return (
         <Main
@@ -87,7 +80,7 @@ export default function DiscoverPublish() {
                                     user
                                         ? {
                                               children: "Mes statistiques de consommation",
-                                              linkProps: statsLinkProps,
+                                              linkProps: { to: "/tableau-de-bord/statistiques-de-consommation" },
                                               priority: "secondary",
                                           }
                                         : null,

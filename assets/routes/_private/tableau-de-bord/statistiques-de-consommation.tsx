@@ -1,7 +1,6 @@
 import { createFileRoute, SearchSchemaInput } from "@tanstack/react-router";
 
 import Stats from "@/entrepot/pages/stats/Stats";
-import StatsIndex from "@/entrepot/pages/stats/StatsIndex";
 import { statsScopes, type StatsScope } from "@/entrepot/pages/stats/stats.types";
 import { enumParam } from "@/router/searchParams";
 
@@ -14,7 +13,7 @@ export const Route = createFileRoute("/_private/tableau-de-bord/statistiques-de-
 });
 
 function RouteComponent() {
-    // sans périmètre : choix du périmètre
+    // périmètre absent ou inconnu : entrepôts
     const { scope } = Route.useSearch();
-    return scope === undefined ? <StatsIndex /> : <Stats scope={scope} />;
+    return <Stats scope={scope ?? "datastore"} />;
 }
