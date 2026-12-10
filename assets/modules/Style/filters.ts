@@ -329,11 +329,7 @@ const readNode = (filter: unknown, attributes?: TableAttributes): FilterNode | u
         case "!": {
             // pas de négation de groupe : seul un opérateur négatif de condition porte un « NON », le reste est gardé en lecture
             const inner = args.length === 1 ? readNode(args[0], attributes) : undefined;
-            if (inner?.kind !== "condition") return undefined;
-            // « différent de » le dernier jour d’un timestamp, écrit sans borne de fin
-            const lastDay = inner.operator === "gte" && isDate(inner.value) && !isDate(shiftDay(inner.value, 1));
-            if (lastDay && kindOf(attributes, inner.attribute) === "datetime") return { ...inner, operator: "ne" };
-            return NEGATED[inner.operator] ? { ...inner, operator: NEGATED[inner.operator]! } : undefined;
+            return inner?.kind === "condition" && NEGATED[inner.operator] ? { ...inner, operator: NEGATED[inner.operator]! } : undefined;
         }
         case "*=": {
             const [attribute, pattern] = args;
@@ -351,7 +347,9 @@ const readNode = (filter: unknown, attributes?: TableAttributes): FilterNode | u
             if (!read) return undefined;
             const [symbol, attribute, value] = read;
             if (value === null) return symbol === "==" ? condition(attribute, "null") : undefined;
-            return condition(attribute, READ_COMPARISON[symbol], { value: String(value) });
+            // « égal à » le dernier jour d’un timestamp, écrit sans borne de fin
+            const lastDay = symbol === ">=" && isDate(String(value)) && !isDate(shiftDay(String(value), 1)) && kindOf(attributes, attribute) === "datetime";
+            return condition(attribute, lastDay ? "eq" : READ_COMPARISON[symbol], { value: String(value) });
         }
     }
 };

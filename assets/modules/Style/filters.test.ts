@@ -202,8 +202,13 @@ describe("toFilter et toFilterTree", () => {
         expect(toFilter(cond("surface", "eq", { value: "1e-7" }), attributes)).toEqual(["==", "surface", 1e-7]);
     });
 
-    it("écrit le 31/12/9999 d’un timestamp sans borne de fin", () => {
-        expect(toFilter(cond("maj", "eq", { value: "9999-12-31" }), attributes)).toEqual([">=", "maj", "9999-12-31"]);
+    it("écrit le 31/12/9999 d’un timestamp sans borne de fin, relu « égal à »", () => {
+        const condition = cond("maj", "eq", { value: "9999-12-31" });
+        const filter = toFilter(condition, attributes);
+        expect(filter).toEqual([">=", "maj", "9999-12-31"]);
+        expect(shape(toFilterTree(filter, attributes))).toEqual(shape(condition));
+        expect(toFilterTree([">=", "creation", "9999-12-31"] as unknown as Filter, attributes)).toMatchObject({ operator: "gte" });
+        expect(toFilterTree([">=", "maj", "2024-01-01"] as unknown as Filter, attributes)).toMatchObject({ operator: "gte" });
     });
 
     it("relit « différent de » le 31/12/9999 d’un timestamp, seul « NON » lu autour d’une comparaison", () => {
