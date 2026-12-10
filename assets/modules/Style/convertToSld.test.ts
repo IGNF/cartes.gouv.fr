@@ -180,6 +180,17 @@ describe("convertToSld", () => {
             expect(report.losses).toEqual([{ rule: "Bois", key: "filter" }]);
         });
 
+        it.each([
+            ["égal à", "&quot;type&quot; = ''"],
+            ["différent de", "&quot;type&quot; &lt;&gt; ''"],
+            ["IN", "&quot;type&quot; IN ('A', '')"],
+        ])("retire et signale une règle « %s » un texte vide, que la relecture du SLD perdrait", async (_, filter) => {
+            const { sld, report } = converted(await convertToSld(withFilter(filter), "qml", "troncon", "fr"));
+
+            expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Bois", key: "filter" }] });
+            expect(sld).not.toContain("<ogc:Literal/>");
+        });
+
         it("garde les règles IN d’un QML PLU", async () => {
             const { sld, style, report } = converted(await convertToSld(pluInFiltersQml, "qml", "prescription_lin", "fr"));
 
@@ -249,6 +260,14 @@ describe("convertToSld", () => {
             const between =
                 "<ogc:Filter><ogc:PropertyIsBetween><ogc:PropertyName>date</ogc:PropertyName><ogc:LowerBoundary><ogc:Literal>2024-01-01</ogc:Literal></ogc:LowerBoundary><ogc:UpperBoundary><ogc:Literal>2024-12-31</ogc:Literal></ogc:UpperBoundary></ogc:PropertyIsBetween></ogc:Filter>";
             const text = likeWildcardsSld.replace(/<ogc:Filter>[\s\S]*?<\/ogc:Filter>/, between);
+            const { report } = converted(await convertToSld(text, "sld", "troncon", "fr"));
+
+            expect(report).toMatchObject({ keptRules: 1, losses: [{ rule: "Export QGIS", key: "filter" }] });
+        });
+
+        it("retire et signale une comparaison à un Literal vide", async () => {
+            const empty = "<ogc:Filter><ogc:PropertyIsEqualTo><ogc:PropertyName>nom</ogc:PropertyName><ogc:Literal/></ogc:PropertyIsEqualTo></ogc:Filter>";
+            const text = likeWildcardsSld.replace(/<ogc:Filter>[\s\S]*?<\/ogc:Filter>/, empty);
             const { report } = converted(await convertToSld(text, "sld", "troncon", "fr"));
 
             expect(report).toMatchObject({ keptRules: 1, losses: [{ rule: "Export QGIS", key: "filter" }] });

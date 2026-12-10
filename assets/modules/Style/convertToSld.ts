@@ -176,6 +176,9 @@ const translateQmlFilter = (filter: unknown): unknown => {
 const hasUnreadableBetween = (filter: unknown): boolean =>
     Array.isArray(filter) && (filter[0] === "<=x<=" ? !Number.isFinite(filter[2]) || !Number.isFinite(filter[3]) : filter.some(hasUnreadableBetween));
 
+// shortcut: geostyler-sld-parser écrit un texte vide en Literal vide et le relit sans valeur, la règle disparaîtrait au « Modifier » suivant ; à retirer quand il le relit
+const hasEmptyText = (filter: unknown): boolean => Array.isArray(filter) && filter.some((item) => item === "" || hasEmptyText(item));
+
 // shortcut: geostyler-qgis-parser rend mal ELSE, éléments masqués, « autres valeurs » et catégories fusionnées ; repérés par position pour être retirés, à revoir quand il les gère
 const inspectQmlRenderer = (renderer: Element): { flags: Map<number, RuleFlag>; filtered: Set<number>; labels: Map<number, string> } => {
     const flags = new Map<number, RuleFlag>();
@@ -440,7 +443,8 @@ export async function convertToSld(text: string, format: ConvertibleStyleFormat,
     const readRules = translated.filter((rule, index) => {
         // shortcut: geostyler-qgis-parser rend vide un filtre qu’il ne sait pas lire (la règle dessinerait tout) ou garde un arbre que l’écriture SLD vide (IN, LIKE, <>), à retirer quand il le signale
         const unreadable =
-            (filtered.has(index) && rule.filter === undefined) || (rule.filter !== undefined && (!isFilter(rule.filter) || hasUnreadableBetween(rule.filter)));
+            (filtered.has(index) && rule.filter === undefined) ||
+            (rule.filter !== undefined && (!isFilter(rule.filter) || hasUnreadableBetween(rule.filter) || hasEmptyText(rule.filter)));
         const key = flags.get(index) ?? (unreadable ? "filter" : undefined);
         if (!key) {
             // borne illisible mêlée à une borne lisible : gardée par le lecteur, signalée par convertRule
