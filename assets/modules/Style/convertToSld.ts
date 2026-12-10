@@ -176,8 +176,9 @@ const translateQmlFilter = (filter: unknown): unknown => {
 const hasUnreadableBetween = (filter: unknown): boolean =>
     Array.isArray(filter) && (filter[0] === "<=x<=" ? !Number.isFinite(filter[2]) || !Number.isFinite(filter[3]) : filter.some(hasUnreadableBetween));
 
-// shortcut: geostyler-sld-parser écrit un texte vide en Literal vide et le relit sans valeur, la règle disparaîtrait au « Modifier » suivant ; à retirer quand il le relit
-const hasEmptyText = (filter: unknown): boolean => Array.isArray(filter) && filter.some((item) => item === "" || hasEmptyText(item));
+// shortcut: geostyler-sld-parser relit sans valeur un texte vide ou fait d’espaces, la règle disparaîtrait au « Modifier » suivant ; à retirer quand il le relit
+const hasEmptyText = (filter: unknown): boolean =>
+    Array.isArray(filter) && filter.some((item) => (typeof item === "string" ? item.trim() === "" : hasEmptyText(item)));
 
 // shortcut: geostyler-qgis-parser rend mal ELSE, éléments masqués, « autres valeurs » et catégories fusionnées ; repérés par position pour être retirés, à revoir quand il les gère
 const inspectQmlRenderer = (renderer: Element): { flags: Map<number, RuleFlag>; filtered: Set<number>; labels: Map<number, string> } => {

@@ -181,10 +181,11 @@ describe("convertToSld", () => {
         });
 
         it.each([
-            ["égal à", "&quot;type&quot; = ''"],
-            ["différent de", "&quot;type&quot; &lt;&gt; ''"],
-            ["IN", "&quot;type&quot; IN ('A', '')"],
-        ])("retire et signale une règle « %s » un texte vide, que la relecture du SLD perdrait", async (_, filter) => {
+            ["égale à un texte vide", "&quot;type&quot; = ''"],
+            ["différente d’un texte vide", "&quot;type&quot; &lt;&gt; ''"],
+            ["IN à valeur vide", "&quot;type&quot; IN ('A', '')"],
+            ["égale à un texte fait d’espaces", "&quot;type&quot; = '  '"],
+        ])("retire et signale une règle %s, que la relecture du SLD perdrait", async (_, filter) => {
             const { sld, report } = converted(await convertToSld(withFilter(filter), "qml", "troncon", "fr"));
 
             expect(report).toEqual({ sourceRules: 2, keptRules: 1, losses: [{ rule: "Bois", key: "filter" }] });
