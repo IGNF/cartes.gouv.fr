@@ -72,7 +72,7 @@ export const tableGeometries = (vectorDb: VectorDb | undefined): Record<string, 
 
 // type PostgreSQL d’une colonne, par exemple « character varying(254) » ou « timestamp without time zone »
 const attributeKind = (type: string): AttributeKind => {
-    // tableau ou intervalle de valeurs : pas de comparaison à une valeur seule
+    // tableau ou intervalle de valeurs : type non reconnu, saisie libre
     if (/\[\]$|range$/i.test(type)) return "other";
     if (/char|text|uuid|citext/i.test(type)) return "text";
     // « int » en mot entier : ni interval, ni point
