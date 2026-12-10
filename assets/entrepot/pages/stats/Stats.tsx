@@ -40,7 +40,6 @@ type StatsProps = {
 
 export default function Stats({ scope }: StatsProps) {
     const { t } = useTranslation("Stats");
-    const { t: tBreadcrumb } = useTranslation("Breadcrumb");
 
     const scopeConfig: StatsScopeConfig | undefined = scope ? statsConfig[scope] : undefined;
     const entities = scopeConfig?.entities ?? {};
@@ -128,20 +127,6 @@ export default function Stats({ scope }: StatsProps) {
             classes={{
                 container: fr.cx("fr-container", "fr-mb-4v"),
             }}
-            customBreadcrumbProps={{
-                homeLinkProps: { to: "/tableau-de-bord" },
-                segments: [
-                    {
-                        label: tBreadcrumb("discover_publish"),
-                        linkProps: { to: "/publier-une-donnee" },
-                    },
-                    {
-                        label: tBreadcrumb("stats_scope_selection"),
-                        linkProps: { to: "/tableau-de-bord/statistiques-de-consommation" },
-                    },
-                ],
-                currentPageLabel: t("scope_title", { scope }),
-            }}
         >
             <h1>{t("scope_title", { scope })}</h1>
 
@@ -171,7 +156,7 @@ export default function Stats({ scope }: StatsProps) {
                             {entityTypeKeys.length > 1 && (
                                 <div className={fr.cx("fr-col-12", "fr-col-md-4")}>
                                     <Select
-                                        label={t("entity_select_label", { scope })}
+                                        label={t("entity_select_label")}
                                         options={entityTypeOptions}
                                         nativeSelectProps={{
                                             value: entityTypeKey ?? "",

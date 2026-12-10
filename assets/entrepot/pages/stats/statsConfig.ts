@@ -55,26 +55,6 @@ const datastorePermissionIdParam = p({
     toOptions: (perms) => perms.map((perm) => ({ value: perm._id, label: perm.licence || perm._id })).sort((a, b) => a.label.localeCompare(b.label)),
 });
 
-const userPermissionQuery = {
-    personal: true,
-    community: false,
-};
-const userPermissionIdParam = p({
-    key: "permissionId",
-    label: (t) => t("param_permission_label"),
-    queryKey: () => RQKeys.my_permissions(userPermissionQuery),
-    queryFn: (_, options) => api.user.getMyPermissions(userPermissionQuery, options),
-    toOptions: (perms) => perms.map((perm) => ({ value: perm._id, label: perm.licence || perm._id })).sort((a, b) => a.label.localeCompare(b.label)),
-});
-
-const userKeyIdParam = p({
-    key: "keyId",
-    label: (t) => t("param_key_label"),
-    queryKey: () => RQKeys.my_keys(),
-    queryFn: (_, options) => api.user.getMyKeys(options),
-    toOptions: (keys) => keys.map((key) => ({ value: key._id, label: key.name })).sort((a, b) => a.label.localeCompare(b.label)),
-});
-
 // ---------- sélecteur Service fusionné (offerings + agrégats endpoint) ----------
 
 const supportedServiceTypes = new Set<string>([EndpointTypeEnum.WFS, EndpointTypeEnum.WMSRASTER, EndpointTypeEnum.WMSVECTOR, EndpointTypeEnum.WMTSTMS]);
@@ -163,26 +143,6 @@ export const statsConfig: Record<StatsScope, StatsScopeConfig> = {
                 label: (t) => t("entity_datastore_permission"),
                 params: [datastorePermissionIdParam],
                 getStatsRequest: simpleRequest("cartesgouvfr_api_datastore_get_permission_stats", ["datastoreId", "permissionId"]),
-            },
-        },
-    },
-    user: {
-        param: null,
-        entities: {
-            me: {
-                label: (t) => t("entity_user_me"),
-                params: [],
-                getStatsRequest: simpleRequest("cartesgouvfr_api_user_me_stats", []),
-            },
-            permission: {
-                label: (t) => t("entity_user_permission"),
-                params: [userPermissionIdParam],
-                getStatsRequest: simpleRequest("cartesgouvfr_api_user_permission_stats", ["permissionId"]),
-            },
-            key: {
-                label: (t) => t("entity_user_key"),
-                params: [userKeyIdParam],
-                getStatsRequest: simpleRequest("cartesgouvfr_api_user_key_stats", ["keyId"]),
             },
         },
     },
