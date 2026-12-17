@@ -2,6 +2,7 @@
 
 namespace App\Tests\Double;
 
+use App\Services\AlertsRssFeed;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -12,6 +13,7 @@ final class EntrepotMockResponseFactory
 {
     public const USER_ID = 'entrepot-user-1';
     public const DATASTORE_ID = 'ds-1';
+    public const ALERTS_ANNEXE_ID = 'annexe-alerts';
     // fichier de métadonnée dont l’Entrepôt répond 502 en texte brut
     public const METADATA_ID_UPSTREAM_DOWN = 'upstream-down';
     private const ENTREPOT_HOST = 'entrepot.test';
@@ -31,6 +33,9 @@ final class EntrepotMockResponseFactory
     private static bool $usersMeMember = false;
     private static int $datastoreCalls = 0;
     private static bool $datastoreForbidden = false;
+    // corps de l’annexe publique des alertes ; null : annexe indisponible
+    private static ?string $publicAlertsBody = '[]';
+    private static bool $alertsAnnexeExists = false;
 
     public static function reset(): void
     {
@@ -41,6 +46,26 @@ final class EntrepotMockResponseFactory
         self::$usersMeMember = false;
         self::$datastoreCalls = 0;
         self::$datastoreForbidden = false;
+        self::$publicAlertsBody = '[]';
+        self::$alertsAnnexeExists = false;
+    }
+
+    // la recherche d’annexe par chemin trouve l’annexe des alertes jusqu’au prochain reset()
+    public static function addAlertsAnnexe(): void
+    {
+        self::$alertsAnnexeExists = true;
+    }
+
+    // l’annexe publique des alertes répond 503 jusqu’au prochain reset()
+    public static function takePublicAlertsDown(): void
+    {
+        self::$publicAlertsBody = null;
+    }
+
+    // l’annexe publique des alertes répond ce corps jusqu’au prochain reset()
+    public static function servePublicAlerts(string $body): void
+    {
+        self::$publicAlertsBody = $body;
     }
 
     // GET users/me répond avec une appartenance à l’entrepôt de test jusqu’au prochain reset()
@@ -98,6 +123,11 @@ final class EntrepotMockResponseFactory
             return $this->geocaptchaValidation($path, $options);
         }
 
+        // annexe publique : lue sans jeton
+        if (self::ENTREPOT_HOST === $host && 'GET' === $method && str_ends_with($path, AlertsRssFeed::ANNEXE_PATH)) {
+            return null === self::$publicAlertsBody ? $this->json(['error' => 'Service Unavailable'], 503) : new MockResponse(self::$publicAlertsBody);
+        }
+
         // l’Entrepôt autorise par le jeton de l’utilisateur : une requête sans le jeton attendu est refusée comme en vrai
         $authorization = $options['normalized_headers']['authorization'][0] ?? '';
         if ('Authorization: Bearer '.FakeKeycloakClient::ACCESS_TOKEN !== $authorization) {
@@ -138,6 +168,21 @@ final class EntrepotMockResponseFactory
                 'community' => ['_id' => 'community-1'],
                 'endpoints' => [['endpoint' => ['_id' => 'endpoint-1', 'type' => 'WFS', 'open' => true]]],
             ]);
+        }
+
+        if (self::ENTREPOT_HOST === $host && 'GET' === $method && $datastorePath.'/annexes' === $path && self::$alertsAnnexeExists) {
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            if (AlertsRssFeed::ANNEXE_PATH === ($query['path'] ?? null)) {
+                return $this->json([$this->alertsAnnexe()], 200, ['content-range' => '0-0/1']);
+            }
+        }
+
+        $isAlertsAnnexeAdd = 'POST' === $method && $datastorePath.'/annexes' === $path;
+        $isAlertsAnnexeReplace = 'PUT' === $method && $datastorePath.'/annexes/'.self::ALERTS_ANNEXE_ID === $path;
+        if (self::ENTREPOT_HOST === $host && ($isAlertsAnnexeAdd || $isAlertsAnnexeReplace)) {
+            self::$writeRequests[] = ['method' => $method, 'path' => $path, 'body' => $this->drainBody($options['body'] ?? '')];
+
+            return $this->json($this->alertsAnnexe());
         }
 
         // listes vides : entrepôt sans contenu
@@ -187,6 +232,12 @@ final class EntrepotMockResponseFactory
         }
 
         return new MockResponse((string) file_get_contents($fixture), ['http_code' => 200, 'response_headers' => ['content-type' => 'application/xml']]);
+    }
+
+    /** @return array<string, mixed> */
+    private function alertsAnnexe(): array
+    {
+        return ['_id' => self::ALERTS_ANNEXE_ID, 'paths' => [AlertsRssFeed::ANNEXE_PATH], 'published' => true];
     }
 
     // le corps multipart arrive sous forme de générateur : on le lit en entier pour pouvoir l’inspecter
