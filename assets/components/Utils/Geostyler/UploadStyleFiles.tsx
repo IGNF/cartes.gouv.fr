@@ -12,7 +12,7 @@ import Panels from "@/components/Layout/Panels";
 import { useStyleForm } from "@/contexts/StyleFormContext";
 import { useTranslation } from "@/i18n";
 import { encodeKey, get } from "@/utils";
-import { getParserForFormat, getParsersForExtensions } from "@/utils/geostyler";
+import { getParserForFormat, getParsersForExtensions } from "@/modules/Style/parsers";
 import UploadStyleFile from "./UploadStyleFile";
 
 import "@/sass/components/upload-style-files.css";

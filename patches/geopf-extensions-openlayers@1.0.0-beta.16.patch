@@ -1,0 +1,18 @@
+--- a/src/packages/Controls/LayerSwitcher/LayerSwitcher.js	
++++ b/src/packages/Controls/LayerSwitcher/LayerSwitcher.js	
+@@ -632,11 +632,12 @@
+         if (stylediv && stylediv.classList.contains("GPlayerStyleOpened")) {
+             document.getElementById(this._addUID("GPlayerStylePanel")).classList.add("GPlayerStylePanelClosed", "gpf-hidden");
+         }
+         // remove layer div
+-        var layerDiv = document.getElementById(this._addUID("GPlayerSwitcher_ID_" + layerID));
+-        if (layerDiv) {
+-            this._layerListContainer.removeChild(layerDiv);
++        // div stockée : document.getElementById ne la trouve pas quand le contrôle est hors du document (carte sans cible)
++        var layerDiv = this._layers[layerID] && this._layers[layerID].div;
++        if (layerDiv && layerDiv.parentNode) {
++            layerDiv.parentNode.removeChild(layerDiv);
+         }
+ 
+         var layerIndex = Math.abs(layer.getZIndex() - this._lastZIndex);
+         // on retire la couche de la liste ordonnée des layers

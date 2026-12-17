@@ -1,21 +1,16 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import { Range } from "@codegouvfr/react-dsfr/Range";
-import { cx } from "@codegouvfr/react-dsfr/tools/cx";
-import Map, { type MapOptions } from "ol/Map";
-import View, { ViewOptions } from "ol/View";
 import { ScaleLine } from "ol/control";
-import BaseLayer from "ol/layer/Base";
-import TileLayer from "ol/layer/Tile";
 import { fromLonLat } from "ol/proj";
-import WMTS, { optionsFromCapabilities } from "ol/source/WMTS";
-import { FC, memo, ReactNode, useCallback, useEffect, useRef } from "react";
+import { FC, memo, ReactNode, useEffect } from "react";
+import { tss } from "tss-react";
 
-import olDefaults from "../../data/ol-defaults.json";
-import useCapabilities from "../../hooks/useCapabilities";
+import { OlControl, OlLayer, OlMap, useConst, useOlMap } from "@/lib/react-ol";
+import usePlanIgnWmtsLayer from "@/modules/map/usePlanIgnWmtsLayer";
+
+import olDefaults from "@/data/ol-defaults.json";
 
 import "ol/ol.css";
-
-import "../../sass/components/zoom-range.scss";
 
 type ZoomRangeProps = {
     label?: ReactNode;
@@ -29,92 +24,31 @@ type ZoomRangeProps = {
     center?: number[];
 };
 
+const ZoomLevel: FC<{ zoom: number; center: number[] }> = ({ zoom, center }) => {
+    const map = useOlMap();
+
+    useEffect(() => {
+        map.getView().setZoom(zoom);
+    }, [map, zoom]);
+
+    useEffect(() => {
+        map.getView().setCenter(fromLonLat(center));
+    }, [map, center]);
+
+    return null;
+};
+
 const ZoomRange: FC<ZoomRangeProps> = (props) => {
-    const { data: capabilities } = useCapabilities();
-
     const { label, hintText, min, max, disableSlider, values, onChange, small = false, center = olDefaults.center } = props;
+    const { classes, cx } = useStyles();
 
-    // References sur les deux cartes
-    const leftMapRef = useRef<Map | undefined>(undefined);
-    const leftMapTargetRef = useRef<HTMLDivElement>(null);
+    // une couche ne vit que sur une carte : un fond par carte
+    const leftBgLayer = usePlanIgnWmtsLayer();
+    const rightBgLayer = usePlanIgnWmtsLayer();
+    const leftScaleLine = useConst(() => new ScaleLine());
+    const rightScaleLine = useConst(() => new ScaleLine());
 
-    const rightMapRef = useRef<Map | undefined>(undefined);
-    const rightMapTargetRef = useRef<HTMLDivElement>(null);
-
-    const getBgLayer = useCallback(() => {
-        if (!capabilities) return;
-
-        const wmtsOptions = optionsFromCapabilities(capabilities, {
-            layer: olDefaults.default_background_layer,
-        });
-
-        if (!wmtsOptions) return;
-
-        const bgLayer = new TileLayer();
-        bgLayer.setSource(new WMTS(wmtsOptions));
-
-        return bgLayer;
-    }, [capabilities]);
-
-    const getMapOptions = useCallback((bgLayer: BaseLayer) => {
-        const controls = [new ScaleLine()];
-        const mapOptions: MapOptions = {
-            layers: [bgLayer],
-            controls: controls,
-            interactions: [],
-        };
-        return mapOptions;
-    }, []);
-
-    const getViewOptions = useCallback(
-        (zoomLevel: number) => {
-            const viewOptions: ViewOptions = {
-                projection: olDefaults.projection,
-                center: fromLonLat(center),
-                zoom: zoomLevel,
-            };
-            return viewOptions;
-        },
-        [center]
-    );
-
-    const createMap = useCallback(
-        (target: string | HTMLElement, zoomLevel: number) => {
-            const bgLayer = getBgLayer();
-
-            if (!bgLayer) return;
-
-            return new Map({
-                ...getMapOptions(bgLayer),
-                target,
-                view: new View(getViewOptions(zoomLevel)),
-            });
-        },
-        [getBgLayer, getViewOptions, getMapOptions]
-    );
-
-    useEffect(() => {
-        if (leftMapTargetRef.current) {
-            leftMapRef.current = createMap(leftMapTargetRef.current, Math.max(min, olDefaults.zoom_levels.TOP));
-        }
-
-        if (rightMapTargetRef.current) {
-            rightMapRef.current = createMap(rightMapTargetRef.current, Math.min(max, olDefaults.zoom_levels.BOTTOM));
-        }
-
-        return () => {
-            leftMapRef.current?.setTarget(undefined);
-            rightMapRef.current?.setTarget(undefined);
-        };
-    }, [min, max, createMap]);
-
-    useEffect(() => {
-        leftMapRef.current?.getView().setZoom(values[0]);
-        rightMapRef.current?.getView().setZoom(values[1]);
-
-        leftMapRef.current?.updateSize();
-        rightMapRef.current?.updateSize();
-    }, [values]);
+    const mapClassName = cx(classes.map, small && classes.small);
 
     return (
         <div className={fr.cx("fr-my-2v")}>
@@ -124,9 +58,27 @@ const ZoomRange: FC<ZoomRangeProps> = (props) => {
                     {hintText && <span className={"fr-hint-text"}>{hintText}</span>}
                 </label>
             )}
-            <div className="frx-zoom-range">
-                <div ref={leftMapTargetRef} className={cx("frx-top-zoom", small && "frx-zoom-range-sm")} />
-                <div ref={rightMapTargetRef} className={cx("frx-bottom-zoom", small && "frx-zoom-range-sm")} />
+            <div className={classes.maps}>
+                <OlMap
+                    className={mapClassName}
+                    view={{ projection: olDefaults.projection, center: fromLonLat(center), zoom: values[0] }}
+                    defaultControls={false}
+                    defaultInteractions={false}
+                >
+                    <OlLayer layer={leftBgLayer} />
+                    <OlControl control={leftScaleLine} />
+                    <ZoomLevel zoom={values[0]} center={center} />
+                </OlMap>
+                <OlMap
+                    className={cx(mapClassName, classes.right)}
+                    view={{ projection: olDefaults.projection, center: fromLonLat(center), zoom: values[1] }}
+                    defaultControls={false}
+                    defaultInteractions={false}
+                >
+                    <OlLayer layer={rightBgLayer} />
+                    <OlControl control={rightScaleLine} />
+                    <ZoomLevel zoom={values[1]} center={center} />
+                </OlMap>
             </div>
             <Range
                 label={null}
@@ -160,3 +112,21 @@ const ZoomRange: FC<ZoomRangeProps> = (props) => {
 };
 
 export default memo(ZoomRange);
+
+const useStyles = tss.withName({ ZoomRange }).create({
+    maps: {
+        display: "flex",
+    },
+    map: {
+        height: 300,
+        border: "1px solid lightgray",
+        flex: "0 1 50%",
+        margin: "0 1em",
+    },
+    right: {
+        marginLeft: 0,
+    },
+    small: {
+        height: 150,
+    },
+});
