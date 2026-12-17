@@ -5,12 +5,12 @@ namespace App\Controller\Entrepot;
 use App\Constants\EntrepotApi\CommonTags;
 use App\Controller\ApiControllerInterface;
 use App\Controller\Traits\PaginatedHeadersTrait;
+use App\Services\AlertsRssFeed;
 use App\Services\CswMetadataXmlReader;
 use App\Services\CswMetadataXmlWriter;
 use App\Services\EntrepotApi\AnnexeApiService;
 use App\Services\EntrepotApi\CartesMetadataApiService;
 use App\Services\EntrepotApi\MetadataApiService;
-use App\Services\RSSFeed\RSSFeed;
 use App\Utils;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -37,7 +37,7 @@ class AnnexeController extends AbstractController implements ApiControllerInterf
         private CartesMetadataApiService $cartesMetadataApiService,
         private CswMetadataXmlReader $cswMetadataReader,
         private CswMetadataXmlWriter $cswMetadataWriter,
-        private RSSFeed $rssFeed,
+        private AlertsRssFeed $rssFeed,
     ) {
     }
 

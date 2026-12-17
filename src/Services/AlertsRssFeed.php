@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\RSSFeed;
+namespace App\Services;
 
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -10,8 +10,10 @@ use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Twig\Environment as TwigEnvironment;
 
-class RSSFeed
+class AlertsRssFeed
 {
+    public const ANNEXE_PATH = '/public/alerts.json';
+
     private readonly string $alertsJsonUrl;
     private readonly HttpClientInterface $httpClient;
 
@@ -25,7 +27,7 @@ class RSSFeed
         $this->httpClient = $httpClient->withOptions([
             'proxy' => $parameters->get('http_proxy'),
         ]);
-        $this->alertsJsonUrl = $parameters->get('annexes_url').'/'.$parameters->get('config')['technical_name'].'/public/alerts.json';
+        $this->alertsJsonUrl = $parameters->get('annexes_url').'/'.$parameters->get('config')['technical_name'].self::ANNEXE_PATH;
     }
 
     public function renderRssAlerts(): string
@@ -46,7 +48,7 @@ class RSSFeed
             return $alert;
         }, $alerts);
 
-        $link = $this->router->generate('cartesgouvfr_rss_feed_alerts', [], RouterInterface::ABSOLUTE_URL);
+        $link = $this->router->generate('cartesgouvfr_alerts_rss', [], RouterInterface::ABSOLUTE_URL);
 
         return $this->twig->render('rss/alerts.xml.twig', [
             'alerts' => $alerts,

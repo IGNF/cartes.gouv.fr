@@ -5278,21 +5278,6 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_rss_feed_alerts": {
-            "tokens": [
-                [
-                    "text",
-                    "\/rss\/alertes"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
         "cartesgouvfr_security_login": {
             "tokens": [
                 [

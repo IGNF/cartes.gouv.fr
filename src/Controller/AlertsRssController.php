@@ -2,26 +2,20 @@
 
 namespace App\Controller;
 
-use App\Services\RSSFeed\RSSFeed;
+use App\Services\AlertsRssFeed;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route(
-    '/rss',
-    name: 'cartesgouvfr_rss_feed_',
-    options: ['expose' => true],
-    methods: ['GET']
-)]
-class RSSFeedController extends AbstractController
+class AlertsRssController extends AbstractController
 {
-    #[Route('/alertes', name: 'alerts')]
+    #[Route('/rss/alertes', name: 'cartesgouvfr_alerts_rss', methods: ['GET'])]
     #[Cache(public: true, maxage: 3600, mustRevalidate: true)]
-    public function alerts(RSSFeed $rssFeed): Response
+    public function alerts(AlertsRssFeed $alertsRssFeed): Response
     {
         try {
-            $xml = $rssFeed->renderRssAlerts();
+            $xml = $alertsRssFeed->renderRssAlerts();
 
             return new Response($xml, Response::HTTP_OK, [
                 'Content-Type' => 'application/xml',
