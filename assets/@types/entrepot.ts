@@ -2119,29 +2119,6 @@ export interface DatastoreListWithStorageUsageResponseDto {
     update: string;
 }
 
-/** Informations sur l'entrepôt partagé */
-export interface DatastoreSharingResponseDto {
-    /**
-     * Identifiant technique
-     * @format uuid
-     */
-    _id: string;
-    active: boolean;
-    /**
-     * Date de création
-     * @format date-time
-     */
-    creation: string;
-    description?: string;
-    name: string;
-    technical_name: string;
-    /**
-     * Date de dernière mise à jour
-     * @format date-time
-     */
-    update: string;
-}
-
 /** Informations sur le stockage */
 export interface DatastoreStorageDto {
     /**
