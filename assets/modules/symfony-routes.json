@@ -213,32 +213,6 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_annexe_add": {
-            "tokens": [
-                [
-                    "text",
-                    "\/annexe\/add"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
         "cartesgouvfr_api_annexe_get_file_content": {
             "tokens": [
                 [
@@ -275,41 +249,6 @@
             "hosttokens": [],
             "methods": [
                 "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_annexe_replace_file": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "annexeId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/annexe"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "annexeId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "POST"
             ],
             "schemes": []
         },

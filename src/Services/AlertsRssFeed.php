@@ -69,11 +69,6 @@ class AlertsRssFeed
         });
     }
 
-    public function clearCache(): void
-    {
-        $this->cache->delete($this->getCacheKey());
-    }
-
     private function getCacheKey(): string
     {
         return 'alerts-'.$this->parameters->get('config')['technical_name'];
