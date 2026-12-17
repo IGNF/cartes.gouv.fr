@@ -6,6 +6,7 @@ namespace App\Tests\Functional;
 
 use App\Tests\Double\EntrepotMockResponseFactory;
 use App\Tests\Support\KeycloakLoginTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -67,14 +68,24 @@ final class AlertsSaveTest extends WebTestCase
         self::assertCount(1, EntrepotMockResponseFactory::writeRequests());
     }
 
-    public function testRejectsABodyThatIsNotAList(): void
+    #[DataProvider('notAListProvider')]
+    public function testRejectsABodyThatIsNotAList(string $body): void
     {
         $client = self::createClient();
         $this->logIn($client);
 
-        $client->xmlHttpRequest('PUT', self::URL, content: '{"title":"Maintenance"}');
+        $client->xmlHttpRequest('PUT', self::URL, content: $body);
 
         self::assertResponseStatusCodeSame(400);
         self::assertSame([], EntrepotMockResponseFactory::writeRequests());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function notAListProvider(): iterable
+    {
+        yield 'objet' => ['{"title":"Maintenance"}'];
+        yield 'objet vide' => ['{}'];
+        yield 'objet à clés numériques' => ['{"0":{"id":"a1"}}'];
+        yield 'JSON invalide' => ['pas du JSON'];
     }
 }

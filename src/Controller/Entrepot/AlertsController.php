@@ -31,8 +31,9 @@ class AlertsController extends AbstractController
     public function save(string $datastoreId, Request $request): Response
     {
         $content = $request->getContent();
-        $alerts = json_decode($content, true);
-        if (!is_array($alerts) || !array_is_list($alerts)) {
+        // sans décodage associatif, un objet JSON reste un objet et ne passe pas pour une liste
+        $alerts = json_decode($content);
+        if (!is_array($alerts)) {
             throw new AppException('Liste des alertes invalide', Response::HTTP_BAD_REQUEST, ['message' => 'Liste des alertes invalide']);
         }
 
