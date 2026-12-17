@@ -20,4 +20,18 @@ class PublicFileController extends AbstractController
         // Le job catalog-sitemap-scraping dépose ce fichier sur le S3
         return $this->forward(CartesS3Controller::class.'::getContent', ['path' => 'catalog/sitemap.xml']);
     }
+
+    #[Route('/rss/actualites', name: 'articles')]
+    #[Route('/rss/actualites.json', name: 'articles_json')]
+    public function articles(): Response
+    {
+        // Le scraper des articles dépose ce fichier sur le S3 ; la passerelle S3 fournit le cache et le 404
+        $response = $this->forward(CartesS3Controller::class.'::getContent', ['path' => 'articles/rss.json']);
+
+        if ($response->isSuccessful()) {
+            $response->headers->set('Content-Type', 'application/feed+json');
+        }
+
+        return $response;
+    }
 }
