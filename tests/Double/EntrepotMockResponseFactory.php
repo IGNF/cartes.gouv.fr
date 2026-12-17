@@ -2,6 +2,7 @@
 
 namespace App\Tests\Double;
 
+use App\Services\AlertsRssFeed;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -31,6 +32,8 @@ final class EntrepotMockResponseFactory
     private static bool $usersMeMember = false;
     private static int $datastoreCalls = 0;
     private static bool $datastoreForbidden = false;
+    // corps de l’annexe publique des alertes ; null : annexe indisponible
+    private static ?string $publicAlertsBody = '[]';
 
     public static function reset(): void
     {
@@ -41,6 +44,19 @@ final class EntrepotMockResponseFactory
         self::$usersMeMember = false;
         self::$datastoreCalls = 0;
         self::$datastoreForbidden = false;
+        self::$publicAlertsBody = '[]';
+    }
+
+    // l’annexe publique des alertes répond 503 jusqu’au prochain reset()
+    public static function takePublicAlertsDown(): void
+    {
+        self::$publicAlertsBody = null;
+    }
+
+    // l’annexe publique des alertes répond ce corps jusqu’au prochain reset()
+    public static function servePublicAlerts(string $body): void
+    {
+        self::$publicAlertsBody = $body;
     }
 
     // GET users/me répond avec une appartenance à l’entrepôt de test jusqu’au prochain reset()
@@ -96,6 +112,11 @@ final class EntrepotMockResponseFactory
 
         if (self::GEOCAPTCHA_HOST === $host) {
             return $this->geocaptchaValidation($path, $options);
+        }
+
+        // annexe publique : lue sans jeton
+        if (self::ENTREPOT_HOST === $host && 'GET' === $method && str_ends_with($path, AlertsRssFeed::ANNEXE_PATH)) {
+            return null === self::$publicAlertsBody ? $this->json(['error' => 'Service Unavailable'], 503) : new MockResponse(self::$publicAlertsBody);
         }
 
         // l’Entrepôt autorise par le jeton de l’utilisateur : une requête sans le jeton attendu est refusée comme en vrai

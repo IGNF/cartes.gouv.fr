@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
@@ -64,12 +63,8 @@ class AlertsRssFeed
         return $this->cache->get($this->getCacheKey(), function (ItemInterface $item) {
             $item->expiresAfter(3600);
 
-            $response = $this->httpClient->request('GET', $this->alertsJsonUrl);
-            if (Response::HTTP_OK !== $response->getStatusCode()) {
-                throw new \Exception('Une erreur est survenue, veuillez réessayer ultérieurement');
-            }
-
-            return $response->toArray();
+            // toArray() lève une HttpExceptionInterface sur une réponse hors 2xx
+            return $this->httpClient->request('GET', $this->alertsJsonUrl)->toArray();
         });
     }
 
