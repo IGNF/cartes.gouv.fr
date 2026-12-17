@@ -61,7 +61,8 @@ class AlertsRssFeed
     private function getAlerts(): array
     {
         return $this->cache->get($this->getCacheKey(), function (ItemInterface $item) {
-            $item->expiresAfter(3600);
+            // durée courte plutôt qu’un vidage : le cache APCu est propre à chaque pod
+            $item->expiresAfter(300);
 
             // toArray() lève une HttpExceptionInterface sur une réponse hors 2xx
             return $this->httpClient->request('GET', $this->alertsJsonUrl)->toArray();

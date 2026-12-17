@@ -128,6 +128,32 @@
             ],
             "schemes": []
         },
+        "cartesgouvfr_api_alerts_save": {
+            "tokens": [
+                [
+                    "text",
+                    "\/alerts"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": [],
+            "hosttokens": [],
+            "methods": [
+                "PUT"
+            ],
+            "schemes": []
+        },
         "cartesgouvfr_api_annexe_get_list": {
             "tokens": [
                 [
