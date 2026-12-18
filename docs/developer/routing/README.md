@@ -28,6 +28,7 @@ Le front utilise [TanStack Router](https://tanstack.com/router) en routage par f
 - Seules les pages qui lisent le DTO complet l’attendent, avec `useSuspenseQuery` (consommation, formulaires de service, fiche communauté). Pendant l’attente, `defaultPendingComponent` occupe la zone de la page ; l’en-tête et les onglets restent affichés.
 - Une erreur levée sous un entrepôt ou une communauté arrive à `ApiErrorPage` : page 404 pour un 404, sinon erreur générique avec bouton « Réessayer ».
 - Le client de requêtes ne réessaie pas une erreur 4xx et réessaie au plus 3 fois les autres (`assets/modules/queryClient.ts`).
+- Une erreur HTML de Symfony (hors debug) rend `app.html.twig` avec `data-error-status`, sans utilisateur (`templates/bundles/TwigBundle/Exception/error.html.twig`). Le `beforeLoad` de la racine lève alors une erreur : aucune route ne se charge, la racine affiche `ServerError` (ou la page 404), une autre adresse recharge la page. Aperçu en dev : `/_error/503`.
 
 ## Paramètres de recherche
 

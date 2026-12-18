@@ -8,7 +8,16 @@
         {% if config is defined and config.community_id is defined and config.community_id is not empty %}data-config-community-id="{{ config.community_id }}"{% endif %}
         {% if config is defined and config.technical_name is defined and config.technical_name is not empty %}data-config-technical-name="{{ config.technical_name }}"{% endif %}
         {% if sandbox is defined and sandbox.community_id is defined and sandbox.community_id is not empty %}data-sandbox-community-id="{{ sandbox.community_id }}"{% endif %}
-    ></div>
+        {% if error_status is defined %}data-error-status="{{ error_status }}"{% endif %}
+    >
+        {# page d’erreur sans JavaScript : remplacée par React au montage #}
+        {% if error_status is defined %}
+            <div class="fr-container fr-my-7w">
+                <h1>Erreur {{ error_status }}</h1>
+                <p class="fr-text--lead">La page n’a pas pu s’afficher. Réessayez dans quelques instants.</p>
+            </div>
+        {% endif %}
+    </div>
 
     {% if user_payload is defined and user_payload is not null %}
         <div id="user" data-user="{{ user_payload|json_encode }}"></div>

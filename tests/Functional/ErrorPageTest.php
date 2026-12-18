@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\Tests\Double\EntrepotMockResponseFactory;
+use App\Tests\Double\FakeKeycloakClient;
+use App\Tests\Support\KeycloakLoginTrait;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * Page d’erreur HTML hors debug : l’application React l’affiche, sans données utilisateur.
+ */
+final class ErrorPageTest extends WebTestCase
+{
+    use KeycloakLoginTrait;
+
+    protected function setUp(): void
+    {
+        FakeKeycloakClient::reset();
+        EntrepotMockResponseFactory::reset();
+    }
+
+    public function testEntrepotOutageRendersTheErrorPageWithoutTheUser(): void
+    {
+        // en debug, Symfony affiche sa page de débogage au lieu du gabarit
+        $client = self::createClient(['debug' => false]);
+        $this->logIn($client);
+        EntrepotMockResponseFactory::rejectAllTokens();
+
+        $crawler = $client->request('GET', self::BASE.'/publier-une-donnee');
+
+        self::assertResponseStatusCodeSame(503);
+        self::assertSame('503', $crawler->filter('#root')->attr('data-error-status'));
+        self::assertSame('Erreur 503', $crawler->filter('#root h1')->text());
+        self::assertCount(0, $crawler->filter('#user'));
+    }
+
+    public function testAnonymousPageHasNoErrorStatus(): void
+    {
+        $client = self::createClient(['debug' => false]);
+
+        $crawler = $client->request('GET', self::BASE.'/publier-une-donnee');
+
+        self::assertResponseIsSuccessful();
+        self::assertNull($crawler->filter('#root')->attr('data-error-status'));
+        self::assertCount(0, $crawler->filter('#root h1'));
+    }
+}
