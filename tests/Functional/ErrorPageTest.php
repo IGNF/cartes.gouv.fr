@@ -39,6 +39,19 @@ final class ErrorPageTest extends WebTestCase
         self::assertNotNull($crawler->filter('#root')->attr('data-error-authenticated'));
     }
 
+    public function testAnyProfileErrorRendersTheUnavailablePage(): void
+    {
+        $client = self::createClient(['debug' => false]);
+        $this->logIn($client);
+        EntrepotMockResponseFactory::takeUsersMeDown(404);
+
+        $crawler = $client->request('GET', self::BASE.'/publier-une-donnee');
+
+        // sans quoi la racine afficherait « Page non trouvée » sur toutes les adresses
+        self::assertResponseStatusCodeSame(503);
+        self::assertSame('503', $crawler->filter('#root')->attr('data-error-status'));
+    }
+
     public function testAnonymousPageHasNoErrorStatus(): void
     {
         $client = self::createClient(['debug' => false]);

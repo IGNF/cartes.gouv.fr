@@ -29,7 +29,7 @@ final class EntrepotMockResponseFactory
     private static array $writeRequests = [];
 
     private static int $usersMeCalls = 0;
-    private static bool $usersMeDown = false;
+    private static ?int $usersMeErrorStatus = null;
     private static string $usersMeId = self::USER_ID;
     private static bool $usersMeMember = false;
     private static int $datastoreCalls = 0;
@@ -48,7 +48,7 @@ final class EntrepotMockResponseFactory
         self::$userinfoCalls = 0;
         self::$writeRequests = [];
         self::$usersMeCalls = 0;
-        self::$usersMeDown = false;
+        self::$usersMeErrorStatus = null;
         self::$usersMeId = self::USER_ID;
         self::$usersMeMember = false;
         self::$datastoreCalls = 0;
@@ -125,10 +125,10 @@ final class EntrepotMockResponseFactory
         return self::$usersMeCalls;
     }
 
-    // GET users/me répond 503 jusqu’au prochain reset()
-    public static function takeUsersMeDown(): void
+    // GET users/me répond ce statut d’erreur jusqu’au prochain reset()
+    public static function takeUsersMeDown(int $status = 503): void
     {
-        self::$usersMeDown = true;
+        self::$usersMeErrorStatus = $status;
     }
 
     /** @return list<array{method: string, path: string, body: string}> */
@@ -174,8 +174,8 @@ final class EntrepotMockResponseFactory
 
         if (self::ENTREPOT_HOST === $host && 'GET' === $method && str_ends_with($path, '/users/me')) {
             ++self::$usersMeCalls;
-            if (self::$usersMeDown) {
-                return $this->json(['error' => 'Service Unavailable'], 503);
+            if (null !== self::$usersMeErrorStatus) {
+                return $this->json(['error' => 'Entrepôt en erreur'], self::$usersMeErrorStatus);
             }
 
             return $this->json([
