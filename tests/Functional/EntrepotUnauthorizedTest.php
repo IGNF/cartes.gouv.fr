@@ -52,7 +52,7 @@ final class EntrepotUnauthorizedTest extends WebTestCase
         self::assertResponseHeaderSame('content-type', 'application/problem+json');
         $problem = $this->jsonResponse($client);
         self::assertSame('L’Entrepôt est temporairement indisponible.', $problem['detail']);
-        self::assertSame("L’Entrepôt refuse un jeton que Keycloak ne refuse pas (Entrepôt 401, Keycloak $keycloakStatus)", $problem['details']['diagnostic']);
+        self::assertSame("L’Entrepôt refuse le jeton (Entrepôt 401, Keycloak $keycloakStatus)", $problem['details']['diagnostic']);
         self::assertNull($this->authCookie($client));
         // sans rejeu, même sur 503 ou erreur réseau
         self::assertSame(1, EntrepotMockResponseFactory::userinfoCalls());

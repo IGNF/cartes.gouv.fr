@@ -33,7 +33,7 @@ final class ErrorPageTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(503);
         self::assertSame('503', $crawler->filter('#root')->attr('data-error-status'));
-        self::assertSame('Erreur 503', $crawler->filter('#root h1')->text());
+        self::assertStringStartsWith('Erreur 503 :', $crawler->filter('noscript p')->first()->text());
         self::assertCount(0, $crawler->filter('#user'));
     }
 
@@ -45,6 +45,6 @@ final class ErrorPageTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertNull($crawler->filter('#root')->attr('data-error-status'));
-        self::assertCount(0, $crawler->filter('#root h1'));
+        self::assertStringStartsWith('JavaScript', $crawler->filter('noscript p')->first()->text());
     }
 }

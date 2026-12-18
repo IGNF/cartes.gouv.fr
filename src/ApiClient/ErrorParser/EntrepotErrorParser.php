@@ -64,7 +64,7 @@ class EntrepotErrorParser implements ErrorParserInterface
         }
 
         // diagnostic dans les journaux (exception précédente) et dans la console du navigateur (details)
-        $diagnostic = "L’Entrepôt refuse un jeton que Keycloak ne refuse pas (Entrepôt 401, Keycloak $keycloakStatus)";
+        $diagnostic = "L’Entrepôt refuse le jeton (Entrepôt 401, Keycloak $keycloakStatus)";
 
         return new ApiException('L’Entrepôt est temporairement indisponible.', Response::HTTP_SERVICE_UNAVAILABLE, ['diagnostic' => $diagnostic], new \RuntimeException($diagnostic));
     }

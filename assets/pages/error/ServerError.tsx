@@ -22,10 +22,6 @@ const ServerError: FC<ServerErrorProps> = ({ status }) => {
         { children: t("home"), linkProps: { href: externalUrls.discover_cartesgouvfr } },
         { children: t("contact"), linkProps: { href: externalUrls.contact_us }, priority: "secondary" },
     ];
-    // relancer le routeur ne servirait à rien : l’erreur vient du chargement de la page
-    if (status >= 500) {
-        buttons.unshift({ children: t("retry"), onClick: () => window.location.reload() });
-    }
 
     return (
         <Main title={t(`${kind}_title`)}>
@@ -45,9 +41,9 @@ const ServerError: FC<ServerErrorProps> = ({ status }) => {
 
                     <p className={fr.cx("fr-text--sm", "fr-mb-3w")}>{t("error_code", { status })}</p>
 
-                    <p className={fr.cx("fr-text--lead", "fr-mb-3w")}>{t(`${kind}_lead`)}</p>
+                    <p className={fr.cx("fr-text--lead", kind === "unavailable" ? "fr-mb-5w" : "fr-mb-3w")}>{t(`${kind}_lead`)}</p>
 
-                    <p className={fr.cx("fr-text--sm", "fr-mb-5w")}>{t(`${kind}_text`)}</p>
+                    {kind === "unexpected" && <p className={fr.cx("fr-text--sm", "fr-mb-5w")}>{t("unexpected_text")}</p>}
 
                     <ButtonsGroup buttons={buttons} inlineLayoutWhen="md and up" />
                 </div>
