@@ -9,6 +9,7 @@ use App\ApiClient\ErrorParser\EntrepotErrorParser;
 use App\ApiClient\ErrorParser\EspaceCoErrorParser;
 use App\ApiClient\ErrorParser\GeocaptchaErrorParser;
 use App\Security\KeycloakTokenManager;
+use App\Security\KeycloakUserinfoCheck;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpClient\RetryableHttpClient;
@@ -25,6 +26,7 @@ final readonly class ApiClientFactory
         private KeycloakTokenManager $tokenManager,
         private LoggerInterface $logger,
         private CacheInterface $cache,
+        private KeycloakUserinfoCheck $userinfoCheck,
     ) {
     }
 
@@ -32,7 +34,7 @@ final readonly class ApiClientFactory
     {
         $authenticated = $this->buildAuthenticatedClient('api_entrepot_url');
 
-        return new ApiClient($authenticated, new EntrepotErrorParser(), $this->logger);
+        return new ApiClient($authenticated, new EntrepotErrorParser($this->userinfoCheck), $this->logger);
     }
 
     public function createEspaceCoClient(): ApiClient

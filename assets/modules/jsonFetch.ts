@@ -55,9 +55,15 @@ export async function apiFetch(
     // corps non-JSON (page d'erreur proxy...) : erreur normalisée à partir du status HTTP
     const data = (await response.json().catch(() => null)) as Partial<ApiError> | null;
 
-    // session expirée ou jamais connecté (pas un 401 relayé d'une API amont) : l'alerte ne s'affiche que si un utilisateur est connu
+    // session expirée, jamais connecté ou jeton refusé aussi par Keycloak (pas un 401 relayé d'une API amont) : l'alerte ne s'affiche que si un utilisateur est connu
     if (response.status === 401 && data?.type === ApiErrorType.ANONYMOUS) {
         useAuthStore.getState().setSessionExpired(true);
+    }
+
+    // cause technique réservée aux développeurs, le message affiché reste court
+    const diagnostic = (data?.details as { diagnostic?: unknown } | undefined)?.diagnostic;
+    if (typeof diagnostic === "string") {
+        console.error(diagnostic);
     }
 
     const apiError: ApiError = {

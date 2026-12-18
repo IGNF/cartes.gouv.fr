@@ -82,4 +82,15 @@ describe("jsonFetch", () => {
         await jsonFetch("http://localhost/api/test");
         expect(useAuthStore.getState().sessionExpired).toBe(true);
     });
+
+    it("écrit le diagnostic dans la console et garde le message court", async () => {
+        const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+        stubFetch(problem({ status: 503, title: "Service Unavailable", detail: "Court", details: { diagnostic: "Cause technique" } }, 503));
+
+        const error = await caught(jsonFetch("http://localhost/api/test"));
+
+        expect(error.detail).toBe("Court");
+        expect(consoleError).toHaveBeenCalledWith("Cause technique");
+        consoleError.mockRestore();
+    });
 });

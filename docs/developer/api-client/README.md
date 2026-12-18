@@ -242,6 +242,13 @@ Toutes les méthodes de consommation (`->array()`, `->text()`, `->await()`, `->r
 
 Les erreurs réseau (DNS, connexion refusée, timeout) lèvent `ApiException` avec le statut 503 avant toute réponse HTTP.
 
+Un 401 de l'Entrepôt ne dit pas si le jeton est en cause : l'Entrepôt valide les jetons hors ligne et répond le même corps qu'à une requête anonyme, y compris pendant ses pannes (mesuré le 18/12/2026). Sur le client au jeton de l'utilisateur (`createEntrepotClient`), `EntrepotErrorParser` demande alors l'avis de Keycloak (`userinfo`, via [`KeycloakUserinfoCheck`](../../../src/Security/KeycloakUserinfoCheck.php)) :
+
+- Keycloak refuse aussi le jeton (401) : le cookie est effacé et `AuthenticationExpiredException` renvoie au login (pages) ou produit le 401 `/errors/anonymous` (API) ;
+- toute autre réponse (200, 403, 5xx, délai dépassé), ou refus d'un jeton émis il y a moins de 60 s (qui bouclerait sur le login) : `ApiException` 503 au message court. La cause technique (statuts Entrepôt et Keycloak) va dans les journaux et dans `details.diagnostic`, que `jsonFetch` écrit dans la console du navigateur.
+
+L'appel à Keycloak est borné à 2 s sans rejeu. Sa réponse est gardée pour la requête, et 30 s par jeton sauf le 401. Le compte de service et l'espace collaboratif relaient leurs 401 tels quels.
+
 Le retry (max 3 tentatives, sur 500/502/503/504) est configuré au niveau du HttpClient de Symfony dans `config/packages/framework.yaml` et est transparent pour la couche service.
 
 Chaque appel est borné à 100 s, retries compris (`max_duration` dans `config/packages/framework.yaml`), sous le `max_execution_time` de 120 s : un appel trop long lève `ApiException` 503. La limite ne vaut que par appel : une requête qui enchaîne plusieurs appels lents peut encore finir en erreur fatale. Les envois de fichiers (`sendFile`/`sendFiles`) ont leur propre limite. Le client du compte de service est borné à 10 s par appel (`ApiClientFactory::createSandboxServiceAccountClient`) : la demande de token et l'appel Entrepôt ont chacun leur limite, soit environ 20 s au pire, plus un rejeu après un 401.

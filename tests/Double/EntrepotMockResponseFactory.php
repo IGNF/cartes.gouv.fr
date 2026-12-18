@@ -18,6 +18,7 @@ final class EntrepotMockResponseFactory
     public const METADATA_ID_UPSTREAM_DOWN = 'upstream-down';
     private const ENTREPOT_HOST = 'entrepot.test';
     private const GEOCAPTCHA_HOST = 'geocaptcha.test';
+    private const KEYCLOAK_HOST = 'sso.test';
     public const GEOCAPTCHA_RESOLVED_TOKEN = 'resolved-token';
     public const GEOCAPTCHA_UNRESOLVED_TOKEN = 'unresolved-token';
     public const GEOCAPTCHA_DOWN_TOKEN = 'down-token';
@@ -36,9 +37,15 @@ final class EntrepotMockResponseFactory
     // corps de l’annexe publique des alertes ; null : annexe indisponible
     private static ?string $publicAlertsBody = '[]';
     private static bool $alertsAnnexeExists = false;
+    private static bool $entrepotRejectsTokens = false;
+    private static int $userinfoStatus = 200;
+    private static int $userinfoCalls = 0;
 
     public static function reset(): void
     {
+        self::$entrepotRejectsTokens = false;
+        self::$userinfoStatus = 200;
+        self::$userinfoCalls = 0;
         self::$writeRequests = [];
         self::$usersMeCalls = 0;
         self::$usersMeDown = false;
@@ -48,6 +55,23 @@ final class EntrepotMockResponseFactory
         self::$datastoreForbidden = false;
         self::$publicAlertsBody = '[]';
         self::$alertsAnnexeExists = false;
+    }
+
+    // l’Entrepôt répond 401 à toute requête jusqu’au prochain reset()
+    public static function rejectAllTokens(): void
+    {
+        self::$entrepotRejectsTokens = true;
+    }
+
+    // userinfo de Keycloak répond ce statut (0 : erreur réseau) jusqu’au prochain reset()
+    public static function answerUserinfoWith(int $status): void
+    {
+        self::$userinfoStatus = $status;
+    }
+
+    public static function userinfoCalls(): int
+    {
+        return self::$userinfoCalls;
     }
 
     // la recherche d’annexe par chemin trouve l’annexe des alertes jusqu’au prochain reset()
@@ -121,6 +145,20 @@ final class EntrepotMockResponseFactory
 
         if (self::GEOCAPTCHA_HOST === $host) {
             return $this->geocaptchaValidation($path, $options);
+        }
+
+        if (self::KEYCLOAK_HOST === $host && 'GET' === $method && str_ends_with($path, '/protocol/openid-connect/userinfo')) {
+            ++self::$userinfoCalls;
+            if (0 === self::$userinfoStatus) {
+                return new MockResponse('', ['error' => 'Keycloak injoignable']);
+            }
+
+            return $this->json(self::$userinfoStatus < 300 ? ['sub' => self::USER_ID] : ['error' => 'invalid_token'], self::$userinfoStatus);
+        }
+
+        // panne mesurée le 18/12/2026 : tout jeton refusé, avec le corps Spring d’une requête anonyme
+        if (self::ENTREPOT_HOST === $host && self::$entrepotRejectsTokens) {
+            return $this->json(['timestamp' => '2026-12-18T11:44:25.381Z', 'status' => 401, 'error' => 'Unauthorized', 'path' => $path], 401);
         }
 
         // annexe publique : lue sans jeton
