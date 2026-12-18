@@ -2,11 +2,11 @@ import { useQuery, UseQueryOptions } from "@tanstack/react-query";
 
 import { CartesUser } from "@/@types/app";
 import api from "@/entrepot/api";
-import { serverErrorStatus } from "@/env";
 import RQKeys from "@/modules/entrepot/RQKeys";
 import { ApiError } from "@/modules/jsonFetch";
 import { useAuthStore } from "@/stores/AuthStore";
 import { delta } from "@/utils/delta";
+import { serverError } from "@/utils/serverError";
 
 /**
  * Seule source de vérité pour les données de l'utilisateur.
@@ -20,6 +20,6 @@ export default function useUserQuery(options?: Partial<UseQueryOptions<CartesUse
         staleTime: delta.minutes(5),
         ...options,
         // en pause pendant l’expiration (le dernier utilisateur reste en cache et la page reste montée) et sur la page d’erreur Symfony
-        enabled: !useAuthStore((state) => state.sessionExpired) && serverErrorStatus === null,
+        enabled: !useAuthStore((state) => state.sessionExpired) && serverError === null,
     });
 }

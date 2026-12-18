@@ -35,6 +35,8 @@ final class ErrorPageTest extends WebTestCase
         self::assertSame('503', $crawler->filter('#root')->attr('data-error-status'));
         self::assertStringStartsWith('Erreur 503 :', $crawler->filter('noscript p')->first()->text());
         self::assertCount(0, $crawler->filter('#user'));
+        // seule la déconnexion reste proposée
+        self::assertNotNull($crawler->filter('#root')->attr('data-error-authenticated'));
     }
 
     public function testAnonymousPageHasNoErrorStatus(): void
@@ -45,6 +47,7 @@ final class ErrorPageTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertNull($crawler->filter('#root')->attr('data-error-status'));
+        self::assertNull($crawler->filter('#root')->attr('data-error-authenticated'));
         self::assertStringStartsWith('JavaScript', $crawler->filter('noscript p')->first()->text());
     }
 }

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Route } from "../routes/__root";
 
-vi.mock("@/env", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/env")>()), serverErrorStatus: 503 }));
+vi.mock("@/utils/serverError", () => ({ serverError: { status: 503, authenticated: false } }));
 
 function beforeLoadAt(publicHref: string): unknown {
     try {

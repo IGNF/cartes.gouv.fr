@@ -15,7 +15,3 @@ export const configCommunityId = rootDataset?.["configCommunityId"] ?? null;
 export const configTechnicalName = rootDataset?.["configTechnicalName"] ?? null;
 export const sandboxCommunityId = rootDataset?.["sandboxCommunityId"] ?? null;
 export const annexesUrl = rootDataset?.["annexesUrl"] ?? "https://data.geopf.fr/annexes";
-
-// statut HTTP de la page d’erreur rendue par Symfony (templates/bundles/TwigBundle/Exception), null hors erreur
-const errorStatus = Number(rootDataset?.["errorStatus"]);
-export const serverErrorStatus = Number.isInteger(errorStatus) && errorStatus >= 400 ? errorStatus : null;

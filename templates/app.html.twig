@@ -9,6 +9,7 @@
         {% if config is defined and config.technical_name is defined and config.technical_name is not empty %}data-config-technical-name="{{ config.technical_name }}"{% endif %}
         {% if sandbox is defined and sandbox.community_id is defined and sandbox.community_id is not empty %}data-sandbox-community-id="{{ sandbox.community_id }}"{% endif %}
         {% if error_status is defined %}data-error-status="{{ error_status }}"{% endif %}
+        {% if error_status is defined and app.user %}data-error-authenticated{% endif %}
     ></div>
 
     {% if user_payload is defined and user_payload is not null %}
