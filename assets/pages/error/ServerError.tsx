@@ -11,7 +11,8 @@ interface ServerErrorProps {
 const ServerError: FC<ServerErrorProps> = ({ status }) => {
     const { t } = useTranslation("ServerError");
 
-    const kind = status === 503 ? "unavailable" : "unexpected";
+    // indisponibilité ou surcharge en amont : même texte que le 503
+    const kind = [429, 502, 503, 504].includes(status) ? "unavailable" : "unexpected";
 
     return <ErrorPage title={t(`${kind}_title`)} code={t("error_code", { status })} description={t(`${kind}_description`)} />;
 };
