@@ -11,11 +11,9 @@ interface ServerErrorProps {
 const ServerError: FC<ServerErrorProps> = ({ status }) => {
     const { t } = useTranslation("ServerError");
 
-    return status === 503 ? (
-        <ErrorPage title={t("unavailable_title")} code={t("error_code", { status })} lead={t("unavailable_lead")} />
-    ) : (
-        <ErrorPage title={t("unexpected_title")} code={t("error_code", { status })} lead={t("unexpected_lead")} text={t("unexpected_text")} />
-    );
+    const kind = status === 503 ? "unavailable" : "unexpected";
+
+    return <ErrorPage title={t(`${kind}_title`)} code={t("error_code", { status })} lead={t(`${kind}_lead`)} text={t(`${kind}_text`)} />;
 };
 
 export default ServerError;
