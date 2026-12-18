@@ -27,10 +27,20 @@ final class FakeKeycloakClient extends KeycloakClient
     /** @var array<string, string> claims de l’ID token des prochains jetons */
     private static array $idTokenClaims = self::DEFAULT_RESOURCE_OWNER;
 
+    // âge des prochains jetons (claim iat de l’ID token)
+    private static int $tokenAgeSeconds = 3600;
+
     public static function reset(): void
     {
         self::$nextTokenException = null;
         self::$idTokenClaims = self::DEFAULT_RESOURCE_OWNER;
+        self::$tokenAgeSeconds = 3600;
+    }
+
+    // les prochains jetons viennent d’être émis, jusqu’au prochain reset()
+    public static function issueFreshTokens(): void
+    {
+        self::$tokenAgeSeconds = 0;
     }
 
     // les prochains jetons portent un ID token sans ce claim, jusqu’au prochain reset()
@@ -49,7 +59,7 @@ final class FakeKeycloakClient extends KeycloakClient
         return new AccessToken([
             'access_token' => self::ACCESS_TOKEN,
             'expires' => time() + $lifetimeSeconds,
-            'id_token' => self::idToken(self::$idTokenClaims),
+            'id_token' => self::idToken(self::$idTokenClaims + ['iat' => time() - self::$tokenAgeSeconds]),
         ]);
     }
 

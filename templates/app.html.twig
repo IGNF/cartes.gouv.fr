@@ -8,6 +8,8 @@
         {% if config is defined and config.community_id is defined and config.community_id is not empty %}data-config-community-id="{{ config.community_id }}"{% endif %}
         {% if config is defined and config.technical_name is defined and config.technical_name is not empty %}data-config-technical-name="{{ config.technical_name }}"{% endif %}
         {% if sandbox is defined and sandbox.community_id is defined and sandbox.community_id is not empty %}data-sandbox-community-id="{{ sandbox.community_id }}"{% endif %}
+        {% if error_status is defined %}data-error-status="{{ error_status }}"{% endif %}
+        {% if error_status is defined and app.user %}data-error-authenticated{% endif %}
     ></div>
 
     {% if user_payload is defined and user_payload is not null %}
@@ -15,6 +17,9 @@
     {% endif %}
 
     <noscript>
+        {% if error_status is defined %}
+            <p>Erreur {{ error_status }} : la page est temporairement inaccessible. Nous mettons tout en œuvre pour la rétablir dès que possible. Merci de votre compréhension.</p>
+        {% endif %}
         <p>JavaScript semble être désactivé sur votre navigateur, ce qui est nécessaire pour le bon fonctionnement de ce site. Veuillez activer JavaScript sur votre navigateur.</p>
     </noscript>
 {% endblock %}

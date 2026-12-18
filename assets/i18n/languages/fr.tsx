@@ -67,11 +67,13 @@ import { mapboxStyleValidationFrTranslations } from "../../validations/mapbox/Ma
 import { SldStyleValidationErrorsFrTranslations } from "../../validations/sld/SldStyleValidation.locale";
 import { commonFrTranslations } from "../Common.locale";
 import { ApiErrorFrTranslations } from "../../modules/apiError.locale";
+import { ServerErrorFrTranslations } from "../../pages/error/ServerError.locale";
 import type { Translations } from "../types";
 
 export const translations: Translations<"fr"> = {
     Common: commonFrTranslations,
     ApiError: ApiErrorFrTranslations,
+    ServerError: ServerErrorFrTranslations,
     Breadcrumb: BreadcrumbFrTranslations,
     Rights: RightsFrTranslations,
     Style: StyleFrTranslations,

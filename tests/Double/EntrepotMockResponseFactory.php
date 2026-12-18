@@ -18,6 +18,7 @@ final class EntrepotMockResponseFactory
     public const METADATA_ID_UPSTREAM_DOWN = 'upstream-down';
     private const ENTREPOT_HOST = 'entrepot.test';
     private const GEOCAPTCHA_HOST = 'geocaptcha.test';
+    private const KEYCLOAK_HOST = 'sso.test';
     public const GEOCAPTCHA_RESOLVED_TOKEN = 'resolved-token';
     public const GEOCAPTCHA_UNRESOLVED_TOKEN = 'unresolved-token';
     public const GEOCAPTCHA_DOWN_TOKEN = 'down-token';
@@ -28,7 +29,7 @@ final class EntrepotMockResponseFactory
     private static array $writeRequests = [];
 
     private static int $usersMeCalls = 0;
-    private static bool $usersMeDown = false;
+    private static ?int $usersMeErrorStatus = null;
     private static string $usersMeId = self::USER_ID;
     private static bool $usersMeMember = false;
     private static int $datastoreCalls = 0;
@@ -36,18 +37,41 @@ final class EntrepotMockResponseFactory
     // corps de l’annexe publique des alertes ; null : annexe indisponible
     private static ?string $publicAlertsBody = '[]';
     private static bool $alertsAnnexeExists = false;
+    private static bool $entrepotRejectsTokens = false;
+    private static int $userinfoStatus = 200;
+    private static int $userinfoCalls = 0;
 
     public static function reset(): void
     {
+        self::$entrepotRejectsTokens = false;
+        self::$userinfoStatus = 200;
+        self::$userinfoCalls = 0;
         self::$writeRequests = [];
         self::$usersMeCalls = 0;
-        self::$usersMeDown = false;
+        self::$usersMeErrorStatus = null;
         self::$usersMeId = self::USER_ID;
         self::$usersMeMember = false;
         self::$datastoreCalls = 0;
         self::$datastoreForbidden = false;
         self::$publicAlertsBody = '[]';
         self::$alertsAnnexeExists = false;
+    }
+
+    // l’Entrepôt répond 401 à toute requête jusqu’au prochain reset()
+    public static function rejectAllTokens(): void
+    {
+        self::$entrepotRejectsTokens = true;
+    }
+
+    // userinfo de Keycloak répond ce statut (0 : erreur réseau) jusqu’au prochain reset()
+    public static function answerUserinfoWith(int $status): void
+    {
+        self::$userinfoStatus = $status;
+    }
+
+    public static function userinfoCalls(): int
+    {
+        return self::$userinfoCalls;
     }
 
     // la recherche d’annexe par chemin trouve l’annexe des alertes jusqu’au prochain reset()
@@ -101,10 +125,10 @@ final class EntrepotMockResponseFactory
         return self::$usersMeCalls;
     }
 
-    // GET users/me répond 503 jusqu’au prochain reset()
-    public static function takeUsersMeDown(): void
+    // GET users/me répond ce statut d’erreur jusqu’au prochain reset()
+    public static function takeUsersMeDown(int $status = 503): void
     {
-        self::$usersMeDown = true;
+        self::$usersMeErrorStatus = $status;
     }
 
     /** @return list<array{method: string, path: string, body: string}> */
@@ -123,6 +147,20 @@ final class EntrepotMockResponseFactory
             return $this->geocaptchaValidation($path, $options);
         }
 
+        if (self::KEYCLOAK_HOST === $host && 'GET' === $method && str_ends_with($path, '/protocol/openid-connect/userinfo')) {
+            ++self::$userinfoCalls;
+            if (0 === self::$userinfoStatus) {
+                return new MockResponse('', ['error' => 'Keycloak injoignable']);
+            }
+
+            return $this->json(self::$userinfoStatus < 300 ? ['sub' => self::USER_ID] : ['error' => 'invalid_token'], self::$userinfoStatus);
+        }
+
+        // panne mesurée le 18/12/2026 : tout jeton refusé, avec le corps Spring d’une requête anonyme
+        if (self::ENTREPOT_HOST === $host && self::$entrepotRejectsTokens) {
+            return $this->json(['timestamp' => '2026-12-18T11:44:25.381Z', 'status' => 401, 'error' => 'Unauthorized', 'path' => $path], 401);
+        }
+
         // annexe publique : lue sans jeton
         if (self::ENTREPOT_HOST === $host && 'GET' === $method && str_ends_with($path, AlertsRssFeed::ANNEXE_PATH)) {
             return null === self::$publicAlertsBody ? $this->json(['error' => 'Service Unavailable'], 503) : new MockResponse(self::$publicAlertsBody);
@@ -136,8 +174,8 @@ final class EntrepotMockResponseFactory
 
         if (self::ENTREPOT_HOST === $host && 'GET' === $method && str_ends_with($path, '/users/me')) {
             ++self::$usersMeCalls;
-            if (self::$usersMeDown) {
-                return $this->json(['error' => 'Service Unavailable'], 503);
+            if (null !== self::$usersMeErrorStatus) {
+                return $this->json(['error' => 'Entrepôt en erreur'], self::$usersMeErrorStatus);
             }
 
             return $this->json([
