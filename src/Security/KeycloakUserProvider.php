@@ -34,7 +34,7 @@ class KeycloakUserProvider implements UserProviderInterface
             throw new TokenNotFoundException();
         }
 
-        $claims = $this->decodeIdToken((string) $this->tokenManager->getIdToken());
+        $claims = $this->tokenManager->getIdTokenClaims();
         foreach (['sub', 'email', 'preferred_username'] as $claim) {
             if (!is_string($claims[$claim] ?? null) || '' === $claims[$claim]) {
                 throw new \UnexpectedValueException("ID token sans claim $claim");
@@ -48,19 +48,6 @@ class KeycloakUserProvider implements UserProviderInterface
             is_string($claims['given_name'] ?? null) ? $claims['given_name'] : null,
             is_string($claims['family_name'] ?? null) ? $claims['family_name'] : null,
         );
-    }
-
-    /**
-     * Charge de l'ID token sans vérifier la signature : le cookie scellé en garantit l'origine.
-     *
-     * @return array<mixed>
-     */
-    private function decodeIdToken(string $idToken): array
-    {
-        $payload = explode('.', $idToken)[1] ?? '';
-        $claims = json_decode((string) base64_decode(strtr($payload, '-_', '+/'), true), true);
-
-        return is_array($claims) ? $claims : [];
     }
 
     /**

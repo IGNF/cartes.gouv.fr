@@ -7,6 +7,7 @@ namespace App\Security;
 use League\OAuth2\Client\Token\AccessToken;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Exception\AuthenticationExpiredException;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -46,8 +47,29 @@ class KeycloakUserinfoCheck implements ResetInterface
         ]);
     }
 
-    // statut de userinfo (0 sans jeton ni réponse), gardé 30 s sauf le 401, après lequel le cookie est effacé
-    public function status(): int
+    /**
+     * Statut de userinfo (0 sans jeton ni réponse), gardé 30 s sauf un 401.
+     *
+     * @throws AuthenticationExpiredException Keycloak refuse un jeton de plus de 60 s : le cookie est effacé
+     */
+    public function statusOrExpire(): int
+    {
+        $status = $this->status();
+        // jeton de moins de 60 s : renvoyer au login bouclerait sur un nouveau jeton refusé (émetteur, horloge)
+        if (Response::HTTP_UNAUTHORIZED === $status && !$this->isRecentToken()) {
+            $this->tokenManager->clearAccessToken();
+            throw new AuthenticationExpiredException('Jeton refusé par Keycloak');
+        }
+
+        return $status;
+    }
+
+    public function reset(): void
+    {
+        $this->statusByKey = [];
+    }
+
+    private function status(): int
     {
         $token = $this->tokenManager->getAccessToken();
         if (!$token instanceof AccessToken) {
@@ -65,24 +87,11 @@ class KeycloakUserinfoCheck implements ResetInterface
         });
     }
 
-    // jeton de moins de 60 s : renvoyer au login bouclerait sur un nouveau jeton refusé (émetteur, horloge)
-    public function isRecentToken(): bool
+    private function isRecentToken(): bool
     {
-        $payload = explode('.', (string) $this->tokenManager->getIdToken())[1] ?? '';
-        $claims = json_decode((string) base64_decode(strtr($payload, '-_', '+/'), true), true);
-        $issuedAt = is_array($claims) && is_int($claims['iat'] ?? null) ? $claims['iat'] : null;
+        $issuedAt = $this->tokenManager->getIdTokenClaims()['iat'] ?? null;
 
-        return null !== $issuedAt && time() - $issuedAt < self::RECENT_TOKEN_SECONDS;
-    }
-
-    public function clearToken(): void
-    {
-        $this->tokenManager->clearAccessToken();
-    }
-
-    public function reset(): void
-    {
-        $this->statusByKey = [];
+        return is_int($issuedAt) && time() - $issuedAt < self::RECENT_TOKEN_SECONDS;
     }
 
     private function fetchStatus(AccessToken $token): int

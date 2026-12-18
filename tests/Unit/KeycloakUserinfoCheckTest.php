@@ -33,8 +33,8 @@ final class KeycloakUserinfoCheckTest extends TestCase
 
     public function testAcceptedTokenIsNotAskedAgainInTheNextRequest(): void
     {
-        $this->requestWithToken('a')->status();
-        $status = $this->requestWithToken('a')->status();
+        $this->requestWithToken('a')->statusOrExpire();
+        $status = $this->requestWithToken('a')->statusOrExpire();
 
         self::assertSame(200, $status);
         self::assertSame(['a'], $this->calls);
@@ -45,19 +45,19 @@ final class KeycloakUserinfoCheckTest extends TestCase
         $this->status = 401;
 
         $check = $this->requestWithToken('a');
-        $check->status();
-        $check->status();
-        $this->requestWithToken('a')->status();
+        $check->statusOrExpire();
+        $check->statusOrExpire();
+        $this->requestWithToken('a')->statusOrExpire();
 
         self::assertSame(['a', 'a'], $this->calls);
     }
 
     public function testEachTokenGetsItsOwnAnswer(): void
     {
-        $this->requestWithToken('a')->status();
+        $this->requestWithToken('a')->statusOrExpire();
         $this->status = 401;
 
-        self::assertSame(401, $this->requestWithToken('b')->status());
+        self::assertSame(401, $this->requestWithToken('b')->statusOrExpire());
         self::assertSame(['a', 'b'], $this->calls);
     }
 
@@ -65,7 +65,9 @@ final class KeycloakUserinfoCheckTest extends TestCase
     {
         $requestStack = new RequestStack([new Request()]);
         $tokenManager = new KeycloakTokenManager($requestStack, new AuthCookieCipher('test-secret'));
-        $tokenManager->setAccessToken(new AccessToken(['access_token' => $token, 'expires' => time() + 3600]));
+        // jeton récent : un 401 rend son statut au lieu d’effacer le cookie
+        $idToken = 'e30.'.rtrim(strtr(base64_encode((string) json_encode(['iat' => time()])), '+/', '-_'), '=').'.sig';
+        $tokenManager->setAccessToken(new AccessToken(['access_token' => $token, 'expires' => time() + 3600, 'id_token' => $idToken]));
 
         $http = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
             $this->calls[] = substr((string) $options['normalized_headers']['authorization'][0], strlen('Authorization: Bearer '));

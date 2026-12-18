@@ -57,12 +57,7 @@ class EntrepotErrorParser implements ErrorParserInterface
             return new ApiException($message, $statusCode, $details);
         }
 
-        $keycloakStatus = $this->userinfoCheck->status();
-        if (Response::HTTP_UNAUTHORIZED === $keycloakStatus && !$this->userinfoCheck->isRecentToken()) {
-            $this->userinfoCheck->clearToken();
-            throw new AuthenticationExpiredException('Jeton refusé par l’Entrepôt et par Keycloak');
-        }
-
+        $keycloakStatus = $this->userinfoCheck->statusOrExpire();
         // diagnostic dans les journaux (exception précédente) et dans la console du navigateur (details)
         $diagnostic = "L’Entrepôt refuse le jeton (Entrepôt 401, Keycloak $keycloakStatus)";
 

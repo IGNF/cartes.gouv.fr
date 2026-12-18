@@ -6,16 +6,13 @@ namespace App\Tests\Functional;
 
 use App\Exception\ApiErrorType;
 use App\Exception\ApiException;
-use App\Security\Cookie\AuthCookieResponseListener;
 use App\Security\KeycloakTokenManager;
 use App\Services\EntrepotApi\UserApiService;
 use App\Tests\Double\EntrepotMockResponseFactory;
 use App\Tests\Double\FakeKeycloakClient;
 use App\Tests\Support\KeycloakLoginTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -116,24 +113,5 @@ final class EntrepotUnauthorizedTest extends WebTestCase
         }
 
         self::assertSame(1, EntrepotMockResponseFactory::userinfoCalls());
-    }
-
-    private function loggedInClient(): KernelBrowser
-    {
-        $client = self::createClient();
-        $this->logIn($client);
-
-        return $client;
-    }
-
-    private function authCookie(KernelBrowser $client): ?Cookie
-    {
-        foreach ($client->getResponse()->headers->getCookies() as $cookie) {
-            if (AuthCookieResponseListener::COOKIE_NAME === $cookie->getName()) {
-                return $cookie;
-            }
-        }
-
-        return null;
     }
 }
