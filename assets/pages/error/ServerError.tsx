@@ -13,7 +13,7 @@ const ServerError: FC<ServerErrorProps> = ({ status }) => {
 
     const kind = status === 503 ? "unavailable" : "unexpected";
 
-    return <ErrorPage title={t(`${kind}_title`)} code={t("error_code", { status })} lead={t(`${kind}_lead`)} text={t(`${kind}_text`)} />;
+    return <ErrorPage title={t(`${kind}_title`)} code={t("error_code", { status })} description={t(`${kind}_description`)} />;
 };
 
 export default ServerError;

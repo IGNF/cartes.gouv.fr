@@ -13,12 +13,12 @@ import technicalErrorSvgUrl from "@codegouvfr/react-dsfr/dsfr/artwork/pictograms
 interface ErrorPageProps {
     title: string;
     code: string;
-    lead: string;
-    text?: ReactNode;
+    // paragraphes sous le code d’erreur
+    description: ReactNode;
 }
 
 // modèle de page d’erreur du DSFR
-const ErrorPage: FC<ErrorPageProps> = ({ title, code, lead, text }) => {
+const ErrorPage: FC<ErrorPageProps> = ({ title, code, description }) => {
     const { t } = useTranslation("ServerError");
     useSeoMeta({ robots: "noindex" }, { tagPriority: "high" });
 
@@ -40,9 +40,7 @@ const ErrorPage: FC<ErrorPageProps> = ({ title, code, lead, text }) => {
 
                     <p className={fr.cx("fr-text--sm", "fr-mb-3w")}>{code}</p>
 
-                    <p className={fr.cx("fr-text--lead", text ? "fr-mb-3w" : "fr-mb-5w")}>{lead}</p>
-
-                    {text && <p className={fr.cx("fr-text--sm", "fr-mb-5w")}>{text}</p>}
+                    {description}
 
                     <ButtonsGroup
                         buttons={[
