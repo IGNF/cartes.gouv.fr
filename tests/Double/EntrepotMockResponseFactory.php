@@ -2,6 +2,7 @@
 
 namespace App\Tests\Double;
 
+use App\Services\AlertsRssFeed;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -12,6 +13,7 @@ final class EntrepotMockResponseFactory
 {
     public const USER_ID = 'entrepot-user-1';
     public const DATASTORE_ID = 'ds-1';
+    public const ALERTS_ANNEXE_ID = 'annexe-alerts';
     // fichier de métadonnée dont l’Entrepôt répond 502 en texte brut
     public const METADATA_ID_UPSTREAM_DOWN = 'upstream-down';
     public const METADATA_ENDPOINT_ID = 'endpoint-metadata';
@@ -27,6 +29,7 @@ final class EntrepotMockResponseFactory
     public const LEGEND_PNG = "\x89PNG légende";
     private const ENTREPOT_HOST = 'entrepot.test';
     private const GEOCAPTCHA_HOST = 'geocaptcha.test';
+    private const KEYCLOAK_HOST = 'sso.test';
     public const GEOCAPTCHA_RESOLVED_TOKEN = 'resolved-token';
     public const GEOCAPTCHA_UNRESOLVED_TOKEN = 'unresolved-token';
     public const GEOCAPTCHA_DOWN_TOKEN = 'down-token';
@@ -62,12 +65,17 @@ final class EntrepotMockResponseFactory
     private static string $datastoreCommunityId = 'community-1';
 
     private static int $usersMeCalls = 0;
-    private static bool $usersMeDown = false;
+    private static ?int $usersMeErrorStatus = null;
     private static string $usersMeId = self::USER_ID;
     private static bool $usersMeMember = false;
     private static int $datastoreCalls = 0;
     private static int $endpointsCalls = 0;
     private static bool $datastoreForbidden = false;
+    // corps de l’annexe publique des alertes ; null : annexe indisponible
+    private static ?string $publicAlertsBody = '[]';
+    private static bool $entrepotRejectsTokens = false;
+    private static int $userinfoStatus = 200;
+    private static int $userinfoCalls = 0;
 
     /**
      * @param array<string, string> $prefixes metadata_file_identifier_prefix, configuration_layer_name_prefix
@@ -86,6 +94,9 @@ final class EntrepotMockResponseFactory
     public static function reset(): void
     {
         self::$datastoreCommunityId = 'community-1';
+        self::$entrepotRejectsTokens = false;
+        self::$userinfoStatus = 200;
+        self::$userinfoCalls = 0;
         self::$writeRequests = [];
         self::$store = [];
         self::$metadataFiles = [];
@@ -97,12 +108,48 @@ final class EntrepotMockResponseFactory
         self::$nextId = 1;
         self::$datastorePrefixes = [];
         self::$usersMeCalls = 0;
-        self::$usersMeDown = false;
+        self::$usersMeErrorStatus = null;
         self::$usersMeId = self::USER_ID;
         self::$usersMeMember = false;
         self::$datastoreCalls = 0;
         self::$endpointsCalls = 0;
         self::$datastoreForbidden = false;
+        self::$publicAlertsBody = '[]';
+    }
+
+    // l’Entrepôt répond 401 à toute requête jusqu’au prochain reset()
+    public static function rejectAllTokens(): void
+    {
+        self::$entrepotRejectsTokens = true;
+    }
+
+    // userinfo de Keycloak répond ce statut (0 : erreur réseau) jusqu’au prochain reset()
+    public static function answerUserinfoWith(int $status): void
+    {
+        self::$userinfoStatus = $status;
+    }
+
+    public static function userinfoCalls(): int
+    {
+        return self::$userinfoCalls;
+    }
+
+    // l’annexe des alertes existe dans l’entrepôt jusqu’au prochain reset()
+    public static function addAlertsAnnexe(): void
+    {
+        self::$store['annexes'][] = ['_id' => self::ALERTS_ANNEXE_ID, 'paths' => [AlertsRssFeed::ANNEXE_PATH], 'published' => true];
+    }
+
+    // l’annexe publique des alertes répond 503 jusqu’au prochain reset()
+    public static function takePublicAlertsDown(): void
+    {
+        self::$publicAlertsBody = null;
+    }
+
+    // l’annexe publique des alertes répond ce corps jusqu’au prochain reset()
+    public static function servePublicAlerts(string $body): void
+    {
+        self::$publicAlertsBody = $body;
     }
 
     // GET users/me répond avec une appartenance à l’entrepôt de test jusqu’au prochain reset()
@@ -207,10 +254,10 @@ final class EntrepotMockResponseFactory
         return self::$usersMeCalls;
     }
 
-    // GET users/me répond 503 jusqu’au prochain reset()
-    public static function takeUsersMeDown(): void
+    // GET users/me répond ce statut d’erreur jusqu’au prochain reset()
+    public static function takeUsersMeDown(int $status = 503): void
     {
-        self::$usersMeDown = true;
+        self::$usersMeErrorStatus = $status;
     }
 
     /** @return list<array{method: string, path: string, body: string}> */
@@ -250,6 +297,25 @@ final class EntrepotMockResponseFactory
             return $this->geocaptchaValidation($path, $options);
         }
 
+        if (self::KEYCLOAK_HOST === $host && 'GET' === $method && str_ends_with($path, '/protocol/openid-connect/userinfo')) {
+            ++self::$userinfoCalls;
+            if (0 === self::$userinfoStatus) {
+                return new MockResponse('', ['error' => 'Keycloak injoignable']);
+            }
+
+            return $this->json(self::$userinfoStatus < 300 ? ['sub' => self::USER_ID] : ['error' => 'invalid_token'], self::$userinfoStatus);
+        }
+
+        // panne mesurée le 18/12/2026 : tout jeton refusé, avec le corps Spring d’une requête anonyme
+        if (self::ENTREPOT_HOST === $host && self::$entrepotRejectsTokens) {
+            return $this->json(['timestamp' => '2026-12-18T11:44:25.381Z', 'status' => 401, 'error' => 'Unauthorized', 'path' => $path], 401);
+        }
+
+        // annexe publique : lue sans jeton
+        if (self::ENTREPOT_HOST === $host && 'GET' === $method && str_ends_with($path, AlertsRssFeed::ANNEXE_PATH)) {
+            return null === self::$publicAlertsBody ? $this->json(['error' => 'Service Unavailable'], 503) : new MockResponse(self::$publicAlertsBody);
+        }
+
         // l’Entrepôt autorise par le jeton de l’utilisateur : une requête sans le jeton attendu est refusée comme en vrai
         $authorization = $options['normalized_headers']['authorization'][0] ?? '';
         if ('Authorization: Bearer '.FakeKeycloakClient::ACCESS_TOKEN !== $authorization) {
@@ -258,8 +324,8 @@ final class EntrepotMockResponseFactory
 
         if (self::ENTREPOT_HOST === $host && 'GET' === $method && str_ends_with($path, '/users/me')) {
             ++self::$usersMeCalls;
-            if (self::$usersMeDown) {
-                return $this->json(['error' => 'Service Unavailable'], 503);
+            if (null !== self::$usersMeErrorStatus) {
+                return $this->json(['error' => 'Entrepôt en erreur'], self::$usersMeErrorStatus);
             }
 
             return $this->json([

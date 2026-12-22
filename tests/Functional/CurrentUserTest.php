@@ -5,7 +5,6 @@ namespace App\Tests\Functional;
 use App\Tests\Double\EntrepotMockResponseFactory;
 use App\Tests\Double\FakeKeycloakClient;
 use App\Tests\Support\KeycloakLoginTrait;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -82,13 +81,5 @@ final class CurrentUserTest extends WebTestCase
         $client->xmlHttpRequest('GET', self::BASE.'/api/users/me');
 
         self::assertResponseStatusCodeSame(500);
-    }
-
-    private function loggedInClient(): KernelBrowser
-    {
-        $client = self::createClient();
-        $this->logIn($client);
-
-        return $client;
     }
 }

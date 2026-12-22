@@ -4,7 +4,8 @@ import { useIsDark } from "@codegouvfr/react-dsfr/useIsDark";
 import { FC, memo } from "react";
 
 import { externalUrls } from "@/router/externalUrls";
-import { HeaderMenuHelp, HeaderMenuServices, HeaderMenuUser } from "./Header/HeaderMenus";
+import { serverError } from "@/utils/serverError";
+import { HeaderMenuHelp, HeaderMenuServices, HeaderMenuUser, logout } from "./Header/HeaderMenus";
 import SiteBadge from "./Header/SiteBadge";
 
 import "../../sass/components/header.scss";
@@ -35,16 +36,16 @@ const AppHeader: FC<AppHeaderProps> = ({ navItems }) => {
                 orientation: "horizontal",
                 alt: "Logo cartes.gouv.fr",
             }}
-            serviceTitle={
-                <>
-                    cartes.gouv.fr <SiteBadge />
-                </>
-            }
+            serviceTitle={<>cartes.gouv.fr {serverError === null && <SiteBadge />}</>}
             serviceTagline="Notre territoire commun"
+            // page d’erreur Symfony : pas de menu utilisateur (ses données viennent de l’Entrepôt), seulement la déconnexion
             quickAccessItems={[
                 <HeaderMenuHelp key="header-menu-help" />,
                 <HeaderMenuServices key="header-menu-services" />,
-                <HeaderMenuUser key="header-menu-user" />,
+                ...(serverError === null ? [<HeaderMenuUser key="header-menu-user" />] : []),
+                ...(serverError?.authenticated
+                    ? [{ iconId: "fr-icon-logout-box-r-line" as const, text: "Se déconnecter", buttonProps: { onClick: () => void logout() } }]
+                    : []),
             ]}
             // renderSearchInput={({ className, id, name, placeholder, type }) => (
             //     <input className={className} id={id} name={name} placeholder={placeholder} type={type} />

@@ -6,6 +6,7 @@ use App\ApiClient\ErrorParser\ErrorParserInterface;
 use App\Exception\ApiException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Exception\AuthenticationExpiredException;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -25,6 +26,7 @@ final readonly class ResponsePromise
      * @return array<mixed>
      *
      * @throws ApiException
+     * @throws AuthenticationExpiredException 401 de l'Entrepôt confirmé par Keycloak
      */
     public function array(): array
     {
@@ -48,6 +50,7 @@ final readonly class ResponsePromise
      * Consomme la réponse comme une chaîne de texte brute.
      *
      * @throws ApiException
+     * @throws AuthenticationExpiredException 401 de l'Entrepôt confirmé par Keycloak
      */
     public function text(): string
     {
@@ -64,6 +67,7 @@ final readonly class ResponsePromise
      * Consomme la réponse comme un tableau JSON parsé, et retourne aussi les headers de la réponse (pour les endpoints paginés).
      *
      * @throws ApiException
+     * @throws AuthenticationExpiredException 401 de l'Entrepôt confirmé par Keycloak
      */
     public function arrayWithHeaders(): PaginatedResponse
     {
@@ -76,6 +80,7 @@ final readonly class ResponsePromise
      * @return array<mixed>
      *
      * @throws ApiException
+     * @throws AuthenticationExpiredException 401 de l'Entrepôt confirmé par Keycloak
      */
     public function await(): array
     {
@@ -188,6 +193,7 @@ final readonly class ResponsePromise
      * Vérifie le statut de la réponse et lève une ApiException si ce n'est pas un code 2xx.
      *
      * @throws ApiException
+     * @throws AuthenticationExpiredException 401 de l'Entrepôt confirmé par Keycloak
      */
     private function assertSuccess(): void
     {

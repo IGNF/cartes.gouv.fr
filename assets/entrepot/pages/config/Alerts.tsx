@@ -3,12 +3,12 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import Button from "@codegouvfr/react-dsfr/Button";
 import ToggleSwitch from "@codegouvfr/react-dsfr/ToggleSwitch";
 import { createModal } from "@codegouvfr/react-dsfr/Modal";
-import { FC, useMemo, useState } from "react";
+import { FC, useState } from "react";
 import { symToStr } from "tsafe/symToStr";
 import { Controller, useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { IAlert } from "../../../@types/alert";
 import CreateAlert, { alertSchema } from "../../../components/Modal/CreateAlert/CreateAlert";
@@ -16,7 +16,6 @@ import Wait from "../../../components/Utils/Wait";
 import LoadingIcon from "../../../components/Utils/LoadingIcon";
 import { useTranslation } from "../../../i18n";
 import { formatDateTime } from "../../../utils";
-import { Annexe } from "../../../@types/app";
 import { ApiError } from "../../../modules/jsonFetch";
 import RQKeys from "../../../modules/entrepot/RQKeys";
 import { useAlertStore } from "../../../stores/AlertStore";
@@ -63,8 +62,6 @@ const modal = createModal({
     isOpenedByDefault: false,
 });
 
-const { annexePath, fileName } = api.alerts;
-
 interface INotification {
     severity: "success" | "warning" | "error";
     title: string;
@@ -78,26 +75,12 @@ const Alerts: FC<{ datastoreId: string }> = ({ datastoreId }) => {
     const [notification, setNotification] = useState<INotification | null>(null);
     const queryClient = useQueryClient();
 
-    // Load annex list and find annex matching the given path
-    const { data } = useQuery<Annexe[], ApiError>({
-        queryKey: RQKeys.datastore_annexe_list(datastoreId),
-        queryFn: ({ signal }) => api.annexe.getAll(datastoreId, { signal }),
-    });
-    const annexe = useMemo(() => data?.find((annexe) => annexe.paths.includes(annexePath)), [data]);
-
     // Update alerts mutation
-    const { mutate, isPending } = useMutation<Annexe | undefined, ApiError, IAlert[]>({
+    const { mutate, isPending } = useMutation<null, ApiError, IAlert[]>({
         mutationFn: (alerts) => {
             const data = alerts.map((alert) => ({ ...alert, date: alert.date.toISOString() }));
-            const blob = new Blob([JSON.stringify(data)], {
-                type: "application/json",
-            });
-            const file = new File([blob], fileName);
             queryClient.setQueryData(RQKeys.alerts(), () => data);
-            if (annexe?._id) {
-                return api.annexe.replaceFile(datastoreId, annexe?._id, file);
-            }
-            return api.annexe.add(datastoreId, annexePath, file);
+            return api.alerts.save(datastoreId, data);
         },
         onError: (error) => {
             setNotification({ severity: "error", title: t("alerts_update_error") });
@@ -106,6 +89,7 @@ const Alerts: FC<{ datastoreId: string }> = ({ datastoreId }) => {
         },
         onSuccess: () => {
             setNotification({ severity: "success", title: t("alerts_updated") });
+            void queryClient.invalidateQueries({ queryKey: RQKeys.datastore_annexe_list(datastoreId) });
         },
     });
 

@@ -90,6 +90,15 @@ export function HeaderMenuServices() {
     );
 }
 
+export async function logout() {
+    await queryClient.cancelQueries();
+    void queryClient.invalidateQueries();
+    queryClient.clear();
+    localStorage.removeItem("REACT_QUERY_OFFLINE_CACHE");
+
+    window.location.href = SymfonyRouting.generate("cartesgouvfr_security_logout");
+}
+
 export function HeaderMenuUser() {
     const { data: user } = useUserQuery();
 
@@ -110,15 +119,6 @@ export function HeaderMenuUser() {
     if (userDisplayName.replace(/\s+/g, "") === "") {
         userDisplayName = user.user_name;
     }
-
-    const logout = async () => {
-        await queryClient.cancelQueries();
-        void queryClient.invalidateQueries();
-        queryClient.clear();
-        localStorage.removeItem("REACT_QUERY_OFFLINE_CACHE");
-
-        window.location.href = SymfonyRouting.generate("cartesgouvfr_security_logout");
-    };
 
     return (
         <HeaderMenu

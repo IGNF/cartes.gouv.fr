@@ -128,6 +128,32 @@
             ],
             "schemes": []
         },
+        "cartesgouvfr_api_alerts_save": {
+            "tokens": [
+                [
+                    "text",
+                    "\/alerts"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": [],
+            "hosttokens": [],
+            "methods": [
+                "PUT"
+            ],
+            "schemes": []
+        },
         "cartesgouvfr_api_annexe_get_list": {
             "tokens": [
                 [
@@ -151,32 +177,6 @@
             "hosttokens": [],
             "methods": [
                 "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_annexe_add": {
-            "tokens": [
-                [
-                    "text",
-                    "\/annexe\/add"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
             ],
             "schemes": []
         },
@@ -216,41 +216,6 @@
             "hosttokens": [],
             "methods": [
                 "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_annexe_replace_file": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "annexeId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/annexe"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "annexeId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "POST"
             ],
             "schemes": []
         },
@@ -4294,51 +4259,6 @@
             "hosttokens": [],
             "methods": [
                 "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_rss_feed_alerts": {
-            "tokens": [
-                [
-                    "text",
-                    "\/rss\/alertes"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_rss_feed_articles": {
-            "tokens": [
-                [
-                    "text",
-                    "\/rss\/actualites"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_rss_feed_articles_json": {
-            "tokens": [
-                [
-                    "text",
-                    "\/rss\/actualites.json"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
             ],
             "schemes": []
         },

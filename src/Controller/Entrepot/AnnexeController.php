@@ -5,7 +5,6 @@ namespace App\Controller\Entrepot;
 use App\Controller\ApiControllerInterface;
 use App\Controller\Traits\PaginatedHeadersTrait;
 use App\Services\EntrepotApi\AnnexeApiService;
-use App\Services\RSSFeed\RSSFeed;
 use App\Utils;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -27,7 +26,6 @@ class AnnexeController extends AbstractController implements ApiControllerInterf
 
     public function __construct(
         private AnnexeApiService $annexeApiService,
-        private RSSFeed $rssFeed,
     ) {
     }
 
@@ -57,21 +55,6 @@ class AnnexeController extends AbstractController implements ApiControllerInterf
         return $response;
     }
 
-    #[Route('/add', name: 'add', methods: ['POST'])]
-    public function add(string $datastoreId, Request $request): JsonResponse
-    {
-        $file = $request->files->get('file');
-        $name = $file->getClientOriginalName();
-        $path = $request->request->getString('path');
-
-        // Clear RSSFeed cache
-        if (str_contains($name, 'alerts.json')) {
-            $this->rssFeed->clearCache();
-        }
-
-        return new JsonResponse($this->annexeApiService->add($datastoreId, $file->getRealPath(), [$path]));
-    }
-
     #[Route('/{annexeId}/file', name: 'get_file_content', methods: ['GET'], requirements: ['annexeId' => Requirement::UUID_V4])]
     public function getFileContent(string $datastoreId, string $annexeId): Response
     {
@@ -83,25 +66,6 @@ class AnnexeController extends AbstractController implements ApiControllerInterf
         $response->headers->set('Content-Length', ''.strlen($fileContent));
 
         return $response;
-    }
-
-    /**
-     * Requirement::UUID_V4 : sinon cette route intercepte `POST /add`.
-     */
-    #[Route('/{annexeId}', name: 'replace_file', methods: ['POST'], requirements: ['annexeId' => Requirement::UUID_V4])]
-    public function replaceFile(string $datastoreId, string $annexeId, Request $request): JsonResponse
-    {
-        $file = $request->files->get('file');
-        $name = $file->getClientOriginalName();
-
-        // Clear RSSFeed cache
-        if (str_contains($name, 'alerts.json')) {
-            $this->rssFeed->clearCache();
-        }
-
-        return $this->json(
-            $this->annexeApiService->replaceFile($datastoreId, $annexeId, $file->getRealPath())
-        );
     }
 
     #[Route('/{annexeId}', name: 'delete', methods: ['DELETE'])]

@@ -54,6 +54,19 @@ final readonly class KeycloakTokenManager
         return $this->getAccessToken()?->getValues()['id_token'] ?? null;
     }
 
+    /**
+     * Charge de l'ID token sans vérifier la signature : le cookie scellé en garantit l'origine.
+     *
+     * @return array<mixed>
+     */
+    public function getIdTokenClaims(): array
+    {
+        $payload = explode('.', (string) $this->getIdToken())[1] ?? '';
+        $claims = json_decode((string) base64_decode(strtr($payload, '-_', '+/'), true), true);
+
+        return is_array($claims) ? $claims : [];
+    }
+
     public function setAccessToken(AccessToken $token): void
     {
         $request = $this->requestStack->getCurrentRequest();
