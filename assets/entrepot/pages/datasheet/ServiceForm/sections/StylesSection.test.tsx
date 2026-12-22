@@ -346,7 +346,7 @@ describe("StylesSection", () => {
             await openRule();
             await chooseKind("styles.symbols.kind_Text");
             const textarea = document.body.querySelector<HTMLTextAreaElement>(".ant-modal textarea")!;
-            textarea.focus();
+            act(() => textarea.focus());
 
             // rc-mentions ouvre sa liste au relâchement de Maj ou d’AltGr (touches qui tapent `{`), pas à celui de `{`
             await act(async () => {
