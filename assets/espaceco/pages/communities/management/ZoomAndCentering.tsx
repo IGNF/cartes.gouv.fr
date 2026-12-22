@@ -17,8 +17,9 @@ import ActionButtonsCreation from "./ActionButtonsCreation";
 import ActionButtonsEdition from "./ActionButtonsEdition";
 import DisplayExtent from "./ZoomAndCentering/DisplayExtent";
 import { ExtentDialog, ExtentDialogModal } from "./ZoomAndCentering/ExtentDialog";
-import RMap from "./ZoomAndCentering/RMap";
+import CenteringMap from "./ZoomAndCentering/CenteringMap";
 import Search from "./ZoomAndCentering/Search";
+import { clampZoom } from "./ZoomAndCentering/viewSync";
 import { getApiErrorMessage } from "../../../../modules/apiError";
 
 const fields: (keyof ZoomAndCenteringFormType)[] = ["position", "zoom", "minZoom", "maxZoom", "extent"];
@@ -43,6 +44,9 @@ const ZoomAndCentering: FC = () => {
 
     const position = watch("position");
     const extent = watch("extent");
+    const zoom = watch("zoom");
+    const minZoom = watch("minZoom");
+    const maxZoom = watch("maxZoom");
 
     useEffect(() => {
         if (position.length && extent?.length) {
@@ -140,10 +144,9 @@ const ZoomAndCentering: FC = () => {
                         max={20}
                         values={[getFormValues("minZoom"), getFormValues("maxZoom")]}
                         onChange={(v) => {
-                            const oldZoom = getFormValues("zoom");
                             setFormValue("minZoom", v[0]);
                             setFormValue("maxZoom", v[1]);
-                            setFormValue("zoom", oldZoom < v[1] ? oldZoom : v[1]);
+                            setFormValue("zoom", clampZoom(getFormValues("zoom"), v[0], v[1]));
                         }}
                     />
                     <div className={fr.cx("fr-grid-row", "fr-grid-row--center")}>
@@ -160,10 +163,14 @@ const ZoomAndCentering: FC = () => {
                     {extent && <DisplayExtent extent={extent} onRemove={() => setFormValue("extent", null)} />}
                 </div>
                 <div className={fr.cx("fr-col-7")}>
-                    <RMap
-                        form={form}
-                        onPositionChanged={(position) => setFormValue("position", position)}
-                        onZoomChanged={(zoom) => setFormValue("zoom", zoom)}
+                    <CenteringMap
+                        position={position}
+                        zoom={zoom}
+                        minZoom={minZoom}
+                        maxZoom={maxZoom}
+                        extent={extent}
+                        onPositionChange={(position) => setFormValue("position", position)}
+                        onZoomChange={(zoom) => setFormValue("zoom", zoom)}
                     />
                 </div>
                 <ExtentDialog

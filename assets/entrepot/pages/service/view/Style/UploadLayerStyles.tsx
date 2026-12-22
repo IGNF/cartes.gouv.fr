@@ -1,14 +1,14 @@
 import { fr } from "@codegouvfr/react-dsfr";
-import Layer from "ol/layer/Layer";
 import { FC, useEffect, useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { GeostylerStyles, Service, StyleFormatEnum } from "@/@types/app";
 import UploadStyleFiles from "@/components/Utils/Geostyler/UploadStyleFiles";
-import RMap from "@/components/Utils/RMap";
+import ServiceMap from "@/components/Utils/ServiceMap";
+import ServiceMapAlert from "@/components/Utils/ServiceMapAlert";
 import { useStyleForm } from "@/contexts/StyleFormContext";
-import TMSStyleTools from "@/modules/Style/TMSStyleFilesManager/TMSStyleTools";
-import getWebService from "@/modules/WebServices/WebServices";
+import { buildMbStyle, getMbStyleFromSLDQML } from "@/modules/Style/tmsStyle";
+import { useServiceLayers } from "@/modules/WebServices";
 import { decodeKeys } from "@/utils";
 
 type StyleFilesFormType = {
@@ -20,20 +20,14 @@ type UploadLayerStylesProps = {
     names: string[];
 };
 
-const tmsStyleTools = new TMSStyleTools();
-
 const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
     const { names, service } = props;
     const { control } = useFormContext<StyleFilesFormType>();
 
     const { isMapbox, isTms, styleFormats } = useStyleForm();
 
-    const [olLayers, setOlLayers] = useState<Layer[]>([]);
-
-    useEffect(() => {
-        if (!service) return;
-        void getWebService(service).getLayers().then(setOlLayers);
-    }, [service]);
+    const bbox = "bbox" in service.configuration.type_infos ? service.configuration.type_infos.bbox : undefined;
+    const { layers: olLayers, error } = useServiceLayers(service);
 
     const styleFiles = useWatch({
         name: "style_files",
@@ -49,7 +43,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
             if (isTms) {
                 if (isMapbox) {
                     if (!cancelled && styleFiles?.["mapbox"]) {
-                        const mbStyle = tmsStyleTools.buildMbStyle(service, styleFiles?.["mapbox"]);
+                        const mbStyle = buildMbStyle(service, styleFiles?.["mapbox"]);
                         setCurrentStyle([
                             {
                                 format: StyleFormatEnum.Mapbox,
@@ -58,7 +52,7 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                         ]);
                     }
                 } else {
-                    const mbStyle = await tmsStyleTools.getMbStyleFromSLDQML(service, names, styleFiles ?? {}, styleFormats ?? {});
+                    const mbStyle = await getMbStyleFromSLDQML(service, names, styleFiles ?? {}, styleFormats ?? {});
                     if (!cancelled) {
                         setCurrentStyle([
                             {
@@ -80,7 +74,10 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                 }
             }
         }
-        void computeCurrentStyle();
+        // fichier illisible : aucun style, la couche revient au style par défaut
+        computeCurrentStyle().catch(() => {
+            if (!cancelled) setCurrentStyle([]);
+        });
         return () => {
             cancelled = true;
         };
@@ -93,10 +90,10 @@ const UploadLayerStyles: FC<UploadLayerStylesProps> = (props) => {
                     <div className={fr.cx("fr-grid-row", "fr-mt-10v")}>
                         <h2 className={fr.cx("fr-mb-4v")}>Aperçu</h2>
                     </div>
+                    <ServiceMapAlert error={error} />
                     <div className={fr.cx("fr-grid-row", "fr-mb-4v")}>
-                        {"bbox" in service.configuration.type_infos && service.configuration.type_infos.bbox !== undefined && (
-                            <RMap layers={olLayers} type={service.type} currentStyle={currentStyle} bbox={service.configuration.type_infos.bbox} />
-                        )}
+                        {/* sans emprise : carte au centre par défaut */}
+                        <ServiceMap key={service._id} layers={olLayers} type={service.type} currentStyle={currentStyle} bbox={bbox} />
                     </div>
                 </>
             )}

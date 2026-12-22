@@ -180,39 +180,6 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_annexe_modify": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "annexeId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/annexe"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "PATCH"
-            ],
-            "schemes": []
-        },
         "cartesgouvfr_api_annexe_get_file_content": {
             "tokens": [
                 [
@@ -249,72 +216,6 @@
             "hosttokens": [],
             "methods": [
                 "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_annexe_thumbnail_add": {
-            "tokens": [
-                [
-                    "text",
-                    "\/annexe\/thumbnail_add"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_annexe_thumbnail_delete": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "annexeId",
-                    true
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datasheetName",
-                    true
-                ],
-                [
-                    "text",
-                    "\/annexe\/thumbnail_delete"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "DELETE"
             ],
             "schemes": []
         },
@@ -501,6 +402,174 @@
                 [
                     "text",
                     "\/api\/community"
+                ]
+            ],
+            "defaults": [],
+            "requirements": [],
+            "hosttokens": [],
+            "methods": [
+                "DELETE"
+            ],
+            "schemes": []
+        },
+        "cartesgouvfr_api_configuration_delete": {
+            "tokens": [
+                [
+                    "variable",
+                    "\/",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    "configurationId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/configurations"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": {
+                "configurationId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+            },
+            "hosttokens": [],
+            "methods": [
+                "DELETE"
+            ],
+            "schemes": []
+        },
+        "cartesgouvfr_api_datasheet_add": {
+            "tokens": [
+                [
+                    "text",
+                    "\/datasheet"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": [],
+            "hosttokens": [],
+            "methods": [
+                "POST"
+            ],
+            "schemes": []
+        },
+        "cartesgouvfr_api_datasheet_replace": {
+            "tokens": [
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datasheetName",
+                    true
+                ],
+                [
+                    "text",
+                    "\/datasheet"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": [],
+            "hosttokens": [],
+            "methods": [
+                "POST"
+            ],
+            "schemes": []
+        },
+        "cartesgouvfr_api_datasheet_publish": {
+            "tokens": [
+                [
+                    "text",
+                    "\/publish"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datasheetName",
+                    true
+                ],
+                [
+                    "text",
+                    "\/datasheet"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": [],
+            "hosttokens": [],
+            "methods": [
+                "POST"
+            ],
+            "schemes": []
+        },
+        "cartesgouvfr_api_datasheet_unpublish": {
+            "tokens": [
+                [
+                    "text",
+                    "\/publish"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datasheetName",
+                    true
+                ],
+                [
+                    "text",
+                    "\/datasheet"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
                 ]
             ],
             "defaults": [],
@@ -754,7 +823,7 @@
             "requirements": [],
             "hosttokens": [],
             "methods": [
-                "PATCH"
+                "POST"
             ],
             "schemes": []
         },
@@ -1149,6 +1218,32 @@
             ],
             "schemes": []
         },
+        "cartesgouvfr_api_metadata_check_file_identifier_availability": {
+            "tokens": [
+                [
+                    "text",
+                    "\/metadata"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": [],
+            "hosttokens": [],
+            "methods": [
+                "HEAD"
+            ],
+            "schemes": []
+        },
         "cartesgouvfr_api_metadata_get_list": {
             "tokens": [
                 [
@@ -1169,67 +1264,6 @@
             ],
             "defaults": [],
             "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_metadata_add": {
-            "tokens": [
-                [
-                    "text",
-                    "\/metadata\/"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_metadata_get": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "metadataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/metadata"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "metadataId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
             "hosttokens": [],
             "methods": [
                 "GET"
@@ -1339,22 +1373,11 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_metadata_unpublish": {
+        "cartesgouvfr_api_offering_list": {
             "tokens": [
                 [
                     "text",
-                    "\/unpublish"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "metadataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/metadata"
+                    "\/offerings"
                 ],
                 [
                     "variable",
@@ -1372,15 +1395,26 @@
             "requirements": [],
             "hosttokens": [],
             "methods": [
-                "DELETE"
+                "GET"
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_processing_get_list": {
+        "cartesgouvfr_api_offering_stats": {
             "tokens": [
                 [
                     "text",
-                    "\/processing"
+                    "\/stats"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    "offeringId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/offerings"
                 ],
                 [
                     "variable",
@@ -1395,7 +1429,9 @@
                 ]
             ],
             "defaults": [],
-            "requirements": [],
+            "requirements": {
+                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+            },
             "hosttokens": [],
             "methods": [
                 "GET"
@@ -1454,250 +1490,6 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_pyramid_raster_wms_raster_wmts_add": {
-            "tokens": [
-                [
-                    "text",
-                    "\/wms-raster-wmts"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "pyramidId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-raster"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_raster_wms_raster_wmts_edit": {
-            "tokens": [
-                [
-                    "text",
-                    "\/edit"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wms-raster-wmts"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "pyramidId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-raster"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_raster_get_offerings_list": {
-            "tokens": [
-                [
-                    "text",
-                    "\/pyramid-raster"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_raster_get_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-raster"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_raster_get_service_stats": {
-            "tokens": [
-                [
-                    "text",
-                    "\/stats"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-raster"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_raster_unpublish_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-raster"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "DELETE"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_raster_get_existing_layer_names": {
-            "tokens": [
-                [
-                    "text",
-                    "\/pyramid-raster\/layernames"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
         "cartesgouvfr_api_pyramid_vector_add": {
             "tokens": [
                 [
@@ -1724,22 +1516,11 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_pyramid_vector_tms_add": {
+        "cartesgouvfr_api_service_publish_service": {
             "tokens": [
                 [
                     "text",
-                    "\/tms"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "pyramidId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-vector"
+                    "\/services"
                 ],
                 [
                     "variable",
@@ -1758,239 +1539,6 @@
             "hosttokens": [],
             "methods": [
                 "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_vector_tms_edit": {
-            "tokens": [
-                [
-                    "text",
-                    "\/edit"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/tms"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "pyramidId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-vector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_vector_get_offerings_list": {
-            "tokens": [
-                [
-                    "text",
-                    "\/pyramid-vector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_vector_get_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-vector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_vector_get_service_stats": {
-            "tokens": [
-                [
-                    "text",
-                    "\/stats"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-vector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_vector_unpublish_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/pyramid-vector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "DELETE"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_pyramid_vector_get_existing_layer_names": {
-            "tokens": [
-                [
-                    "text",
-                    "\/pyramid-vector\/layernames"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_service_get_offerings_list": {
-            "tokens": [
-                [
-                    "text",
-                    "\/offerings"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
             ],
             "schemes": []
         },
@@ -2005,7 +1553,7 @@
                 ],
                 [
                     "text",
-                    "\/offerings"
+                    "\/services"
                 ],
                 [
                     "variable",
@@ -2029,12 +1577,8 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_service_get_service_stats": {
+        "cartesgouvfr_api_service_edit_service": {
             "tokens": [
-                [
-                    "text",
-                    "\/stats"
-                ],
                 [
                     "variable",
                     "\/",
@@ -2044,7 +1588,7 @@
                 ],
                 [
                     "text",
-                    "\/offerings"
+                    "\/services"
                 ],
                 [
                     "variable",
@@ -2064,7 +1608,7 @@
             },
             "hosttokens": [],
             "methods": [
-                "GET"
+                "POST"
             ],
             "schemes": []
         },
@@ -2079,7 +1623,7 @@
                 ],
                 [
                     "text",
-                    "\/offerings"
+                    "\/services"
                 ],
                 [
                     "variable",
@@ -2105,7 +1649,7 @@
             "tokens": [
                 [
                     "text",
-                    "\/offerings\/layernames"
+                    "\/services\/layernames"
                 ],
                 [
                     "variable",
@@ -2315,16 +1859,16 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_stored_data_get_report_data": {
+        "cartesgouvfr_api_stored_data_get_details": {
             "tokens": [
                 [
                     "text",
-                    "\/report"
+                    "\/details"
                 ],
                 [
                     "variable",
                     "\/",
-                    "[^\/]++",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
                     "storedDataId",
                     true
                 ],
@@ -2345,7 +1889,60 @@
                 ]
             ],
             "defaults": [],
-            "requirements": [],
+            "requirements": {
+                "storedDataId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+            },
+            "hosttokens": [],
+            "methods": [
+                "GET"
+            ],
+            "schemes": []
+        },
+        "cartesgouvfr_api_stored_data_get_processing_logs": {
+            "tokens": [
+                [
+                    "text",
+                    "\/logs"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    "executionId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/processing_executions"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    "storedDataId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/stored_data"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": {
+                "storedDataId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                "executionId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+            },
             "hosttokens": [],
             "methods": [
                 "GET"
@@ -2585,44 +2182,11 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_upload_get": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "uploadId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/upload"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_upload_get_file_tree": {
+        "cartesgouvfr_api_upload_integration": {
             "tokens": [
                 [
                     "text",
-                    "\/file_tree"
+                    "\/integration"
                 ],
                 [
                     "variable",
@@ -2655,11 +2219,11 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_upload_integration_progress": {
+        "cartesgouvfr_api_upload_integration_advance": {
             "tokens": [
                 [
                     "text",
-                    "\/integration_progress"
+                    "\/integration"
                 ],
                 [
                     "variable",
@@ -2688,7 +2252,7 @@
             "requirements": [],
             "hosttokens": [],
             "methods": [
-                "GET"
+                "POST"
             ],
             "schemes": []
         },
@@ -2725,16 +2289,16 @@
             ],
             "schemes": []
         },
-        "cartesgouvfr_api_upload_get_upload_report": {
+        "cartesgouvfr_api_upload_get_details": {
             "tokens": [
                 [
                     "text",
-                    "\/upload-report"
+                    "\/details"
                 ],
                 [
                     "variable",
                     "\/",
-                    "[^\/]++",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
                     "uploadId",
                     true
                 ],
@@ -2755,7 +2319,60 @@
                 ]
             ],
             "defaults": [],
-            "requirements": [],
+            "requirements": {
+                "uploadId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+            },
+            "hosttokens": [],
+            "methods": [
+                "GET"
+            ],
+            "schemes": []
+        },
+        "cartesgouvfr_api_upload_get_check_logs": {
+            "tokens": [
+                [
+                    "text",
+                    "\/logs"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    "executionId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/check_executions"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    "uploadId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/upload"
+                ],
+                [
+                    "variable",
+                    "\/",
+                    "[^\/]++",
+                    "datastoreId",
+                    true
+                ],
+                [
+                    "text",
+                    "\/api\/datastores"
+                ]
+            ],
+            "defaults": [],
+            "requirements": {
+                "uploadId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                "executionId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+            },
             "hosttokens": [],
             "methods": [
                 "GET"
@@ -3248,604 +2865,6 @@
             "hosttokens": [],
             "methods": [
                 "DELETE"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wfs_add": {
-            "tokens": [
-                [
-                    "text",
-                    "\/wfs\/"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wfs_edit": {
-            "tokens": [
-                [
-                    "text",
-                    "\/edit"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wfs"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wfs_get_offerings_list": {
-            "tokens": [
-                [
-                    "text",
-                    "\/wfs"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wfs_get_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wfs"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wfs_get_service_stats": {
-            "tokens": [
-                [
-                    "text",
-                    "\/stats"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wfs"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wfs_unpublish_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wfs"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "DELETE"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wfs_get_existing_layer_names": {
-            "tokens": [
-                [
-                    "text",
-                    "\/wfs\/layernames"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wmsvector_add": {
-            "tokens": [
-                [
-                    "text",
-                    "\/wmsvector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wmsvector_edit": {
-            "tokens": [
-                [
-                    "text",
-                    "\/edit"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wmsvector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "POST"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wmsvector_get_offerings_list": {
-            "tokens": [
-                [
-                    "text",
-                    "\/wmsvector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wmsvector_get_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wmsvector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wmsvector_get_service_stats": {
-            "tokens": [
-                [
-                    "text",
-                    "\/stats"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wmsvector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": {
-                "offeringId": "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-            },
-            "hosttokens": [],
-            "methods": [
-                "GET"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wmsvector_unpublish_service": {
-            "tokens": [
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "offeringId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/wmsvector"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "DELETE"
-            ],
-            "schemes": []
-        },
-        "cartesgouvfr_api_wmsvector_get_existing_layer_names": {
-            "tokens": [
-                [
-                    "text",
-                    "\/wmsvector\/layernames"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "storedDataId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/stored_data"
-                ],
-                [
-                    "variable",
-                    "\/",
-                    "[^\/]++",
-                    "datastoreId",
-                    true
-                ],
-                [
-                    "text",
-                    "\/api\/datastores"
-                ]
-            ],
-            "defaults": [],
-            "requirements": [],
-            "hosttokens": [],
-            "methods": [
-                "GET"
             ],
             "schemes": []
         },

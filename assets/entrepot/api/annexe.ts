@@ -1,5 +1,4 @@
 import { AnnexStandardListResponseDto } from "@/@types/entrepot";
-import { Annexe, DatasheetThumbnailAnnexe } from "../../@types/app";
 import SymfonyRouting, { type QueryParams } from "../../modules/Routing";
 import { apiFetch, jsonFetch } from "../../modules/jsonFetch";
 
@@ -24,28 +23,6 @@ const getFileContent = async (datastoreId: string, annexeId: string, otherOption
     return await response.text();
 };
 
-const modify = (datastoreId: string, annexeId: string, data: object) => {
-    const url = SymfonyRouting.generate("cartesgouvfr_api_annexe_modify", { datastoreId, annexeId });
-    return jsonFetch<Annexe>(url, { method: "PATCH" }, data);
-};
-
-const addThumbnail = (datastoreId: string, data: FormData) => {
-    const url = SymfonyRouting.generate("cartesgouvfr_api_annexe_thumbnail_add", { datastoreId });
-    return jsonFetch<DatasheetThumbnailAnnexe>(
-        url,
-        {
-            method: "POST",
-        },
-        data,
-        true
-    );
-};
-
-const removeThumbnail = (datastoreId: string, datasheetName: string, annexeId: string) => {
-    const url = SymfonyRouting.generate("cartesgouvfr_api_annexe_thumbnail_delete", { datastoreId, datasheetName, annexeId });
-    return jsonFetch<null>(url, { method: "DELETE" });
-};
-
 const remove = (datastoreId: string, annexeId: string) => {
     const url = SymfonyRouting.generate("cartesgouvfr_api_annexe_delete", { datastoreId, annexeId });
     return jsonFetch<null>(url, { method: "DELETE" });
@@ -54,8 +31,5 @@ const remove = (datastoreId: string, annexeId: string) => {
 export default {
     getList,
     getFileContent,
-    modify,
-    addThumbnail,
-    removeThumbnail,
     remove,
 };
