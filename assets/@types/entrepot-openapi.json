@@ -9930,7 +9930,7 @@
     "description": "Ce service permet de téléverser, transformer et diffuser des données géographiques (raster, vecteur, archives, index...).",
     "termsOfService": "https://cartes.gouv.fr/cgu",
     "title": "API Géoplateforme - Alimentation, traitement et publication",
-    "version": "5.21.1"
+    "version": "5.21.2"
   },
   "openapi": "3.1.0",
   "paths": {
