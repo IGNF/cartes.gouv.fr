@@ -60,6 +60,7 @@ const TextCopyToClipboard: FC<TextCopyToClipboardProps> = (props) => {
                 <div className={classes.label}>
                     {label}
                     <Button
+                        type="button"
                         className={classes.button}
                         disabled={disabled}
                         iconId={copied ? "fr-icon-check-line" : "ri-file-copy-line"}

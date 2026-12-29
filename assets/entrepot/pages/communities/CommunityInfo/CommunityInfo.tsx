@@ -17,6 +17,7 @@ import * as yup from "yup";
 import { CommunityDetailResponseDto, CommunityMemberDtoRightsEnum } from "@/@types/entrepot";
 import DatastoreMain from "@/components/Layout/DatastoreMain";
 import LoadingIcon from "@/components/Utils/LoadingIcon";
+import TextCopyToClipboard from "@/components/Utils/TextCopyToClipboard";
 import Wait from "@/components/Utils/Wait";
 import api from "@/entrepot/api";
 import { sandboxCommunityId } from "@/env";
@@ -205,6 +206,8 @@ export default function CommunityInfo({ communityId }: { communityId: string }) 
                         nativeInputProps={register("name")}
                         disabled={!canModifyCommunity}
                     />
+
+                    {datastoreId && <TextCopyToClipboard className={fr.cx("fr-mb-6v")} label={t("form.datastore_id.label")} text={datastoreId} />}
 
                     <Input
                         label={t("form.desc.label")}
