@@ -6,6 +6,7 @@ export const { i18n } = declareComponentKeys<
     | "section_title"
     | "form.name.label"
     | "form.name.error.required"
+    | "form.datastore_id.label"
     | "form.desc.label"
     | "form.desc.hint"
     | "form.desc.info_max_length"
@@ -30,6 +31,7 @@ export const CommunityInfoFrTranslations: Translations<"fr">["CommunityInfo"] = 
     section_title: "Informations",
     "form.name.label": "Nom",
     "form.name.error.required": "Le nom est obligatoire.",
+    "form.datastore_id.label": "Identifiant de l’entrepôt",
     "form.desc.label": "Description",
     "form.desc.hint": "Ajouter quelques mots pour présenter votre espace de travail.",
     "form.desc.info_max_length": "300 caractères maximum",
@@ -54,6 +56,7 @@ export const CommunityInfoEnTranslations: Translations<"en">["CommunityInfo"] = 
     section_title: "Information",
     "form.name.label": undefined,
     "form.name.error.required": undefined,
+    "form.datastore_id.label": undefined,
     "form.desc.label": undefined,
     "form.desc.hint": undefined,
     "form.desc.info_max_length": undefined,
