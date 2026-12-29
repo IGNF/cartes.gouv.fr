@@ -11,9 +11,9 @@ import { tss } from "tss-react";
 import { StyleFormatEnum } from "@/@types/app";
 import { useStyleForm } from "@/contexts/StyleFormContext";
 import { useTranslation } from "@/i18n";
-import TMSStyleTools from "@/modules/Style/TMSStyleFilesManager/TMSStyleTools";
+import { buildMbStyle } from "@/modules/Style/tmsStyle";
 import { encodeKey, getFileExtension } from "@/utils";
-import { getParserForExtension, mbParser, sldParser } from "@/utils/geostyler";
+import { getParserForExtension, mbParser, sldParser } from "@/modules/Style/parsers";
 import ConfirmDialog, { ConfirmDialogModal } from "../ConfirmDialog";
 import LoadingText from "../LoadingText";
 import useStylesHandler from "./useStylesHandler";
@@ -54,8 +54,6 @@ function getDefaultStyle(currentTable: string): GsStyle {
         ],
     };
 }
-
-const tmsStyleTools = new TMSStyleTools();
 
 const UploadStyleFile: FC<UploadStyleFileProps> = (props) => {
     const { onChange, onFormatChange, parser = sldParser, parsers, value, acceptedFileExtensions = ["sld"] } = props;
@@ -169,7 +167,7 @@ const UploadStyleFile: FC<UploadStyleFileProps> = (props) => {
         if (service && isMapbox) {
             const output = (await mbParser.writeStyle(defaultStyle)).output;
             if (output) {
-                const finalMbStyle = tmsStyleTools.buildMbStyle(service, output);
+                const finalMbStyle = buildMbStyle(service, output);
                 defaultStyle = (await mbParser.readStyle(finalMbStyle)).output as GsStyle;
             }
         }

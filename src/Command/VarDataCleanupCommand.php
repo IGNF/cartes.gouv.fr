@@ -18,6 +18,9 @@ use Symfony\Component\Finder\SplFileInfo;
 )]
 class VarDataCleanupCommand extends Command
 {
+    // fichiers verrous de l'application (framework.lock) : jamais supprimés, un verrou tenu ne change pas la date de son fichier
+    public const LOCKS_DIR_NAME = 'locks';
+
     private readonly string $directory;
     private readonly Filesystem $fs;
 
@@ -57,6 +60,7 @@ class VarDataCleanupCommand extends Command
         $finder
             ->date('before 1 day ago')
             ->in($this->directory)
+            ->exclude(self::LOCKS_DIR_NAME)
             ->files()
         ;
 
@@ -74,6 +78,7 @@ class VarDataCleanupCommand extends Command
 
         $finder
             ->in($this->directory)
+            ->exclude(self::LOCKS_DIR_NAME)
             ->directories()
             ->filter(function (SplFileInfo $directory) {
                 $tmpFinder = new Finder();
